@@ -6,6 +6,8 @@ import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
 import type { Exercise, Movement } from "../engine/types";
 import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
+import { saveFile } from "../lib/download";
+import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
@@ -333,16 +335,20 @@ function DataSection() {
       <p className="muted">{state.logs.length} logs, {state.items.length} plan items, {state.exercises.length} exercises.</p>
       <div className="actions">
         <button
-          onClick={() => {
-            const blob = new Blob([JSON.stringify({ version: 2, ...state }, null, 2)], { type: "application/json" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `garage-log-backup-${new Date().toISOString().slice(0, 10)}.json`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          onClick={async () => {
+            const day = new Date().toISOString().slice(0, 10);
+            setMsg(await saveFile(`garage-log-backup-${day}.json`, JSON.stringify({ version: 2, ...state }, null, 2), "application/json"));
           }}
         >
           Download backup
+        </button>
+        <button
+          onClick={async () => {
+            const day = new Date().toISOString().slice(0, 10);
+            setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs)]), "text/csv"));
+          }}
+        >
+          Download log (CSV)
         </button>
         <label className="button">
           Restore from backup

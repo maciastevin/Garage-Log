@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Exercise, Prescription, SetResult } from "../engine/types";
 import { CloseIcon } from "./Icons";
 import { RestTimer } from "./RestTimer";
+import { unlockAudio } from "../lib/sound";
 
 type Step =
   | { type: "warmup"; weightKg: number; index: number }
@@ -59,6 +60,7 @@ export function GuidedWorkout({
   const rest = prescription.kind === "work" ? prescription.restMinutes : ([2, 3] as [number, number]);
 
   const next = () => {
+    if (sound) unlockAudio();
     if (i === steps.length - 1) setFinished(true);
     else {
       // Rest after every working set; a short 90 s after warm-ups.

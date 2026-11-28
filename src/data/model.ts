@@ -1,0 +1,106 @@
+import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
+
+/** Collections in the shared database (same shape the Garage Log dashboard used). */
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings"] as const;
+export type CollectionName = (typeof COLLECTIONS)[number];
+
+export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
+export type ItemKind = "session" | "phase" | "milestone" | "task";
+export type Status = "todo" | "doing" | "done";
+
+/** A plan entry: a session, phase, milestone or task. */
+export interface PlanItem {
+  id: string;
+  title: string;
+  kind: ItemKind;
+  area: Area;
+  /** YYYY-MM-DD */
+  start: string;
+  /** YYYY-MM-DD */
+  end: string;
+  status: Status;
+  owner: "me" | "claude";
+  detail: string;
+  /** Workout log text, readable by Claude. */
+  results: string;
+  doneAt?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+  /** Optional explicit exercise ids for a strength session. */
+  exercises?: string[];
+}
+
+export interface ClaudeRequest {
+  id: string;
+  text: string;
+  status: "open" | "working" | "done";
+  createdAt: string;
+  reply?: string;
+}
+
+export interface ActivityEntry {
+  id: string;
+  at: string;
+  who: string;
+  text: string;
+}
+
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in";
+
+export interface LogEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  kind: LogKind;
+  createdAt: string;
+  source: "app" | "garmin" | "claude";
+  /** Plan item this log completes, if any. */
+  itemId?: string;
+  title?: string;
+  note?: string;
+  // strength
+  exerciseId?: string;
+  exerciseName?: string;
+  method?: Method;
+  sessionKind?: SessionKind;
+  sets?: SetResult[];
+  outcome?: string;
+  // run (canonical units: miles, minutes)
+  distanceMi?: number;
+  durationMin?: number;
+  avgHr?: number;
+  // weigh-in (canonical units: pounds)
+  weightLb?: number;
+  bodyFatPct?: number;
+}
+
+export interface Settings {
+  id: "app";
+  name?: string;
+  weightUnit: "lb" | "kg";
+  distanceUnit: "mi" | "km";
+  /** First Pull day of the 2-Set Method's 5-day cycle. */
+  cycleStart: string;
+  restSound: boolean;
+  drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  id: "app",
+  weightUnit: "lb",
+  distanceUnit: "mi",
+  cycleStart: "2027-05-16",
+  restSound: true,
+};
+
+export interface AppState {
+  items: PlanItem[];
+  requests: ClaudeRequest[];
+  activity: ActivityEntry[];
+  exercises: Exercise[];
+  logs: LogEntry[];
+  settings: Settings;
+}
+
+export const KM_PER_MI = 1.609344;
+export const KG_PER_LB = 0.45359237;

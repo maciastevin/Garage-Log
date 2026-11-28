@@ -1,7 +1,14 @@
 # Garage Log — notes for Claude
 
-- Stack: Vite + React 18 + TypeScript, vitest. No backend yet; data in localStorage (`garage-log:v1`).
+- Stack: Vite + React 18 + TypeScript, vitest. Built output is published as the Garage Log dashboard artifact
+  (slug `8c567568-6441-4017-ac4c-6c76af39423d`), so the app and the dashboard are the same page and database.
+- Data: `src/data/backend.ts` picks the artifact's shared db (`claude.use("db")`) when hosted in Claude, else
+  localStorage (`garage-log:v2:<collection>`) for `npm run dev`. Collections: items, requests, activity,
+  exercises, logs, settings (doc `app`). Shapes in `src/data/model.ts`.
 - Keep training rules in `src/engine/` as pure functions with tests. UI must not re-implement rules.
 - Any change to a rule: update `docs/barseagle-rules.md` and the tests in the same commit.
 - Before committing: `npm test` and `npm run build` must pass.
-- Units are kg; weights round to 2.5 kg.
+- Units: strength in kg (rounded to 2.5 kg); stored runs in miles + minutes, bodyweight in lb; display converts.
+- Connectors from the page (declared in the artifact): Google Drive `create_file`, Google Sheets `append_values`.
+- Publishing: `npm run build`, then publish `dist/` files to the slug above with `mode: "replace"`.
+  Declare capabilities before publishing code that needs new ones.

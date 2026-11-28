@@ -1,0 +1,84 @@
+import type { LogEntry, PlanItem } from "../data/model";
+import { addDays, weekStart } from "./dates";
+
+/** Days that count toward the streak: any log, or any plan session marked done. */
+export function activeDays(logs: LogEntry[], items: PlanItem[]): Set<string> {
+  const days = new Set<string>();
+  for (const l of logs) days.add(l.date);
+  for (const i of items) {
+    if (i.kind === "session" && i.status === "done") days.add((i.doneAt ?? i.end).slice(0, 10));
+  }
+  return days;
+}
+
+/**
+ * Consecutive active days ending today. Today not done yet doesn't break the
+ * streak, so it counts back from yesterday in that case.
+ */
+export function currentStreak(days: Set<string>, today: string): number {
+  let d = days.has(today) ? today : addDays(today, -1);
+  let n = 0;
+  while (days.has(d)) {
+    n++;
+    d = addDays(d, -1);
+  }
+  return n;
+}
+
+/** Miles per week (Mon–Sun) for the `weeks` weeks ending with the week of `today`. */
+export function weeklyMiles(logs: LogEntry[], today: string, weeks = 12): { week: string; miles: number }[] {
+  const last = weekStart(today);
+  const out = Array.from({ length: weeks }, (_, i) => ({ week: addDays(last, -7 * (weeks - 1 - i)), miles: 0 }));
+  const index = new Map(out.map((w, i) => [w.week, i]));
+  for (const l of logs) {
+    if (l.kind !== "run" || !l.distanceMi) continue;
+    const i = index.get(weekStart(l.date));
+    if (i != null) out[i].miles += l.distanceMi;
+  }
+  return out.map((w) => ({ ...w, miles: Math.round(w.miles * 10) / 10 }));
+}
+
+export interface Point {
+  date: string;
+  value: number;
+  label: string;
+}
+
+/** Strength trend for one exercise: tested maxes, working reps, or top-set kg. */
+export function strengthSeries(logs: LogEntry[], exerciseId: string): { tests: Point[]; work: Point[] } {
+  const mine = logs
+    .filter((l) => l.kind === "strength" && l.exerciseId === exerciseId && l.sets?.length)
+    .sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+  const tests: Point[] = [];
+  const work: Point[] = [];
+  for (const l of mine) {
+    const sets = l.sets!;
+    if (l.sessionKind === "test") {
+      tests.push({ date: l.date, value: sets[0].reps, label: `max ${sets[0].reps}` });
+    } else if (l.method === "two-set") {
+      const kg = sets[0].weightKg ?? 0;
+      work.push({ date: l.date, value: kg, label: `${kg} kg × ${sets[0].reps}` });
+    } else {
+      const reps = Math.min(...sets.map((s) => s.reps));
+      work.push({ date: l.date, value: reps, label: `${sets.length} × ${reps}` });
+    }
+  }
+  return { tests, work };
+}
+
+export function bodyweightSeries(logs: LogEntry[]): Point[] {
+  return logs
+    .filter((l) => l.kind === "weigh-in" && l.weightLb)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((l) => ({ date: l.date, value: l.weightLb!, label: `${l.weightLb} lb` }));
+}
+
+/** Share of this week's planned sessions that are done (or logged). */
+export function weekCompletion(items: PlanItem[], logs: LogEntry[], today: string): { done: number; planned: number } {
+  const start = weekStart(today);
+  const end = addDays(start, 6);
+  const sessions = items.filter((i) => i.kind === "session" && i.start >= start && i.start <= end);
+  const loggedIds = new Set(logs.map((l) => l.itemId).filter(Boolean));
+  const done = sessions.filter((s) => s.status === "done" || loggedIds.has(s.id)).length;
+  return { done, planned: sessions.length };
+}

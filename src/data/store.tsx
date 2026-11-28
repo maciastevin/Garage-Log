@@ -1,0 +1,224 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { applyStrength } from "../engine/session";
+import type { Exercise, SessionKind, SetResult } from "../engine/types";
+import { connect, dbMessage, type Row, type Runtime } from "./backend";
+import {
+  COLLECTIONS,
+  DEFAULT_SETTINGS,
+  type ActivityEntry,
+  type AppState,
+  type ClaudeRequest,
+  type CollectionName,
+  type LogEntry,
+  type PlanItem,
+  type Settings,
+} from "./model";
+
+export function newId(prefix = ""): string {
+  const raw = typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return prefix + raw;
+}
+
+const nowIso = () => new Date().toISOString();
+
+interface Actions {
+  updateItem(id: string, patch: Partial<PlanItem>): Promise<void>;
+  addLog(log: Omit<LogEntry, "id" | "createdAt" | "source"> & Partial<Pick<LogEntry, "id" | "source">>): Promise<void>;
+  addLogs(logs: LogEntry[]): Promise<number>;
+  removeLog(id: string): Promise<void>;
+  logStrength(args: {
+    exercise: Exercise;
+    kind: SessionKind;
+    sets: SetResult[];
+    date: string;
+    note?: string;
+    item?: PlanItem;
+  }): Promise<string>;
+  saveExercise(ex: Exercise): Promise<void>;
+  removeExercise(id: string): Promise<void>;
+  saveSettings(patch: Partial<Settings>): Promise<void>;
+  addRequest(text: string): Promise<void>;
+  replaceAll(state: Partial<AppState>): Promise<void>;
+}
+
+interface Ctx {
+  runtime: Runtime | null;
+  state: AppState;
+  loading: boolean;
+  stale: boolean;
+  error: string | null;
+  setError(msg: string | null): void;
+  actions: Actions;
+}
+
+const DataContext = createContext<Ctx | null>(null);
+
+const EMPTY: AppState = {
+  items: [],
+  requests: [],
+  activity: [],
+  exercises: [],
+  logs: [],
+  settings: DEFAULT_SETTINGS,
+};
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [runtime, setRuntime] = useState<Runtime | null>(null);
+  const [rows, setRows] = useState<Partial<Record<CollectionName, Row[]>>>({});
+  const [confirmed, setConfirmed] = useState<Set<CollectionName>>(new Set());
+  const [stale, setStale] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    connect().then((rt) => !cancelled && setRuntime(rt));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Subscribe once per collection when the backend is ready.
+  useEffect(() => {
+    if (!runtime) return;
+    const { backend } = runtime;
+    const timer = setTimeout(() => setStale(true), 10_000);
+    const unsubs = COLLECTIONS.map((c) =>
+      backend.subscribe(
+        c,
+        (r, ok) => {
+          setRows((prev) => ({ ...prev, [c]: r }));
+          if (ok)
+            setConfirmed((prev) => {
+              if (prev.has(c)) return prev;
+              const next = new Set(prev).add(c);
+              if (next.size === COLLECTIONS.length) {
+                clearTimeout(timer);
+                setStale(false);
+              }
+              return next;
+            });
+        },
+        (msg) => {
+          clearTimeout(timer);
+          setError(msg);
+        }
+      )
+    );
+    return () => {
+      clearTimeout(timer);
+      unsubs.forEach((u) => u());
+    };
+  }, [runtime]);
+
+  const state: AppState = useMemo(() => {
+    const settingsRow = rows.settings?.find((r) => r.id === "app");
+    return {
+      items: (rows.items ?? []) as unknown as PlanItem[],
+      requests: (rows.requests ?? []) as unknown as ClaudeRequest[],
+      activity: (rows.activity ?? []) as unknown as ActivityEntry[],
+      exercises: ((rows.exercises ?? []) as unknown as Exercise[]).sort((a, b) =>
+        a.movement === b.movement ? a.name.localeCompare(b.name) : "pull push legs".indexOf(a.movement) - "pull push legs".indexOf(b.movement)
+      ),
+      logs: (rows.logs ?? []) as unknown as LogEntry[],
+      settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
+    };
+  }, [rows]);
+
+  const guard = useCallback(async <T,>(p: Promise<T>): Promise<T> => {
+    try {
+      return await p;
+    } catch (e) {
+      setError(dbMessage(e));
+      throw e;
+    }
+  }, []);
+
+  const actions: Actions = useMemo(() => {
+    const b = runtime?.backend;
+    const need = () => {
+      if (!b) throw new Error("Not connected yet");
+      return b;
+    };
+    const activity = (text: string) =>
+      need().set("activity", newId("a-"), { at: nowIso(), who: "me", text }).catch(() => {});
+
+    return {
+      updateItem: (id, patch) =>
+        guard(need().merge("items", id, { ...patch, updatedAt: nowIso(), updatedBy: "me" })),
+
+      addLog: async (log) => {
+        const id = log.id ?? newId("l-");
+        await guard(need().set("logs", id, { source: "app", ...log, id, createdAt: nowIso() }));
+      },
+
+      addLogs: async (logs) => {
+        const existing = new Set(state.logs.map((l) => l.id));
+        const fresh = logs.filter((l) => !existing.has(l.id));
+        for (const l of fresh) await guard(need().set("logs", l.id, { ...l }));
+        if (fresh.length) await activity(`Imported ${fresh.length} run${fresh.length === 1 ? "" : "s"}`);
+        return fresh.length;
+      },
+
+      removeLog: (id) => guard(need().remove("logs", id)),
+
+      logStrength: async ({ exercise, kind, sets, date, note, item }) => {
+        const r = applyStrength(exercise, kind, sets);
+        await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
+        await guard(
+          need().set("logs", newId("l-"), {
+            date,
+            kind: "strength",
+            createdAt: nowIso(),
+            source: "app",
+            itemId: item?.id,
+            exerciseId: exercise.id,
+            exerciseName: exercise.name,
+            method: exercise.state.method,
+            sessionKind: kind,
+            sets,
+            outcome: r.outcome,
+            note: note?.trim() || undefined,
+          })
+        );
+        if (item) {
+          const results = item.results ? `${item.results}\n${r.summary}` : r.summary;
+          await guard(need().merge("items", item.id, { results, updatedAt: nowIso(), updatedBy: "me" }));
+        }
+        await activity(`Logged ${r.summary}`);
+        return r.outcome;
+      },
+
+      saveExercise: (ex) => guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>)),
+      removeExercise: (id) => guard(need().remove("exercises", id)),
+
+      // Whole-document write so a field set to undefined (e.g. drive) is really removed.
+      saveSettings: (patch) => guard(need().set("settings", "app", { ...state.settings, ...patch })),
+
+      addRequest: async (text) => {
+        await guard(need().set("requests", newId("r-"), { text, status: "open", createdAt: nowIso() }));
+        await activity(`Asked Claude: ${text.slice(0, 80)}`);
+      },
+
+      replaceAll: async (incoming) => {
+        const bk = need();
+        for (const c of COLLECTIONS) {
+          const list = c === "settings" ? (incoming.settings ? [incoming.settings] : []) : ((incoming[c] ?? []) as { id: string }[]);
+          for (const row of list) await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
+        }
+      },
+    };
+  }, [runtime, guard, state.logs, state.settings]);
+
+  const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
+
+  const value: Ctx = { runtime, state: runtime ? state : EMPTY, loading, stale, error, setError, actions };
+  return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
+}
+
+export function useData(): Ctx {
+  const ctx = useContext(DataContext);
+  if (!ctx) throw new Error("useData outside DataProvider");
+  return ctx;
+}

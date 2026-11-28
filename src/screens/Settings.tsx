@@ -1,0 +1,372 @@
+import { useEffect, useState } from "react";
+import { CloseIcon, PersonIcon } from "../components/Icons";
+import type { AppState, Settings as SettingsT } from "../data/model";
+import { newId, useData } from "../data/store";
+import { parseGarminCsv } from "../engine/garmin";
+import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
+import type { Exercise, Movement } from "../engine/types";
+import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
+
+export default function Settings({ onClose }: { onClose: () => void }) {
+  const { state, actions, runtime } = useData();
+  const s = state.settings;
+  const [me, setMe] = useState<{ name: string; avatarUrl: string } | null>(null);
+
+  useEffect(() => {
+    runtime?.user?.me().then((m) => setMe({ name: m.name, avatarUrl: m.avatarUrl })).catch(() => {});
+  }, [runtime]);
+
+  const displayName = s.name || me?.name || "You";
+  const cloud = runtime?.backend.mode === "cloud";
+
+  return (
+    <div className="overlay settings" role="dialog" aria-modal="true" aria-label="Settings">
+      <header className="overlay-head">
+        <h2>Settings</h2>
+        <button className="icon-btn" onClick={onClose} aria-label="Close settings"><CloseIcon /></button>
+      </header>
+      <div className="overlay-body scroll">
+        <article className="card profile">
+          {me?.avatarUrl ? <img src={me.avatarUrl} alt="" className="avatar" /> : <span className="avatar placeholder"><PersonIcon /></span>}
+          <div className="profile-text">
+            <h2>{displayName}</h2>
+            <p className="muted">
+              {cloud ? "Synced: phone, laptop and Claude see the same data." : runtime?.localReason === "dev"
+                ? "Local dev mode: data stays in this browser."
+                : "Signed out: data stays on this device."}
+            </p>
+          </div>
+        </article>
+
+        <article className="card">
+          <h2>Profile & units</h2>
+          <label className="set">
+            <span>Display name</span>
+            <input defaultValue={s.name ?? ""} placeholder={me?.name || "Your name"} onBlur={(e) => e.target.value !== (s.name ?? "") && actions.saveSettings({ name: e.target.value.trim() || undefined })} />
+          </label>
+          <div className="seg-row">
+            <Segmented label="Bodyweight" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
+            <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
+          </div>
+          <p className="muted">Strength weights stay in kg, as in the Barseagle program.</p>
+        </article>
+
+        <article className="card">
+          <h2>Training</h2>
+          <label className="toggle">
+            <input type="checkbox" checked={s.restSound} onChange={(e) => actions.saveSettings({ restSound: e.target.checked })} />
+            Beep when rest is over (phones also vibrate)
+          </label>
+          <label className="set">
+            <span>2-Set Method cycle start (first Pull day)</span>
+            <input type="date" value={s.cycleStart} onChange={(e) => e.target.value && actions.saveSettings({ cycleStart: e.target.value })} />
+          </label>
+        </article>
+
+        <ExercisesSection />
+        <DriveSection />
+        <GarminSection />
+        <DataSection />
+      </div>
+    </div>
+  );
+}
+
+function Segmented({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      <span className="muted">{label}</span>
+      <div>
+        {options.map((o) => (
+          <button key={o} className={o === value ? "on" : ""} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ExercisesSection() {
+  const { state, actions } = useData();
+  const pull = state.exercises.find((e) => e.isPullup);
+  const dip = state.exercises.find((e) => e.id === "dips") ?? state.exercises.find((e) => /dip/i.test(e.name));
+  const maxOf = (e?: Exercise) => (e?.state.method === "bodyweight" ? e.state.testedMax : null);
+  const unlocked = readyForTwoSet(maxOf(pull), maxOf(dip));
+  const [name, setName] = useState("");
+  const [movement, setMovement] = useState<Movement>("pull");
+
+  return (
+    <article className="card">
+      <h2>Exercises & level</h2>
+      <p className="muted">
+        {maxOf(pull) ?? "–"} pull-ups, {maxOf(dip) ?? "–"} dips. {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 and 20."}
+      </p>
+      {state.exercises.map((ex) => (
+        <ExerciseRow key={ex.id} ex={ex} unlocked={unlocked} />
+      ))}
+      <form
+        className="actions"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name.trim()) return;
+          actions.saveExercise({
+            id: newId("x-"),
+            name: name.trim(),
+            movement,
+            state: { method: "bodyweight", variation: name.trim(), testedMax: null, repsPerSet: null, needsRetest: false },
+          });
+          setName("");
+        }}
+      >
+        <input placeholder="Add exercise, e.g. Pike push-up" value={name} onChange={(e) => setName(e.target.value)} />
+        <select value={movement} onChange={(e) => setMovement(e.target.value as Movement)} aria-label="Movement">
+          <option value="pull">Pull</option>
+          <option value="push">Push</option>
+          <option value="legs">Legs</option>
+        </select>
+        <button type="submit">Add</button>
+      </form>
+    </article>
+  );
+}
+
+function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
+  const { actions } = useData();
+  const [open, setOpen] = useState(false);
+  const [startKg, setStartKg] = useState("0");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const s = ex.state;
+  const save = (next: Exercise) => actions.saveExercise(next);
+
+  return (
+    <div className="ex-row">
+      <button className="ex-summary" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span>{ex.name}</span>
+        <span className="muted">
+          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg} kg`}
+        </span>
+      </button>
+      {open && (
+        <div className="ex-edit">
+          <label className="set">
+            <span>Name</span>
+            <input defaultValue={ex.name} onBlur={(e) => e.target.value.trim() && e.target.value !== ex.name && save({ ...ex, name: e.target.value.trim() })} />
+          </label>
+          {s.method === "bodyweight" ? (
+            <>
+              <label className="set">
+                <span>Variation</span>
+                <input defaultValue={s.variation} onBlur={(e) => e.target.value !== s.variation && save({ ...ex, state: { ...s, variation: e.target.value } })} />
+              </label>
+              <label className="set">
+                <span>Working reps per set (override)</span>
+                <input
+                  inputMode="numeric"
+                  defaultValue={s.repsPerSet ?? ""}
+                  onBlur={(e) => {
+                    const n = parseInt(e.target.value, 10);
+                    if (Number.isFinite(n) && n !== s.repsPerSet) save({ ...ex, state: { ...s, repsPerSet: Math.max(1, Math.min(15, n)), testedMax: s.testedMax ?? n * 2 } });
+                  }}
+                />
+              </label>
+              <div className="actions">
+                <label className="set inline">
+                  <span>Start 2-Set at (kg added)</span>
+                  <input inputMode="decimal" value={startKg} onChange={(e) => setStartKg(e.target.value)} />
+                </label>
+                <button onClick={() => save(convertToTwoSet(ex, parseFloat(startKg) || 0))}>Switch to 2-Set</button>
+              </div>
+              {!unlocked && <p className="muted">The program says to switch once you hit 15 pull-ups and 20 dips.</p>}
+            </>
+          ) : (
+            <>
+              <label className="set">
+                <span>Working weight (kg)</span>
+                <input inputMode="decimal" defaultValue={s.weightKg} onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== s.weightKg) save({ ...ex, state: { ...s, weightKg: n } }); }} />
+              </label>
+              <label className="set">
+                <span>Jump when both targets are hit</span>
+                <select value={s.incrementKg} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
+                  <option value={5}>+5 kg</option>
+                  <option value={2.5}>+2.5 kg</option>
+                </select>
+              </label>
+            </>
+          )}
+          <label className="set">
+            <span>Movement</span>
+            <select value={ex.movement} onChange={(e) => save({ ...ex, movement: e.target.value as Movement })}>
+              <option value="pull">Pull</option>
+              <option value="push">Push</option>
+              <option value="legs">Legs</option>
+            </select>
+          </label>
+          <div className="actions">
+            {confirmDelete ? (
+              <>
+                <button className="danger" onClick={() => actions.removeExercise(ex.id)}>Delete {ex.name}</button>
+                <button onClick={() => setConfirmDelete(false)}>Keep</button>
+              </>
+            ) : (
+              <button className="link-btn" onClick={() => setConfirmDelete(true)}>Delete exercise</button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DriveSection() {
+  const { state, actions, runtime } = useData();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const drive = state.settings.drive;
+  const available = !!runtime?.mcp;
+
+  async function run() {
+    if (!runtime?.mcp) return;
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const r = await exportToDrive(runtime.mcp, state.logs, state.settings);
+      await actions.saveSettings({ drive: r.drive });
+      setMsg(drive ? (r.added ? `Added ${r.added} new row${r.added === 1 ? "" : "s"}.` : "Already up to date.") : `Created the sheet with ${r.added} rows.`);
+    } catch (e) {
+      setErr(mcpErrorText(e, (e as { server?: string })?.server ?? DRIVE));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="card">
+      <h2>Google Drive</h2>
+      <p className="muted">
+        {drive
+          ? `Exports to your "Garage Log — training log" sheet. Last sync ${drive.lastExportAt.slice(0, 10)}.`
+          : "Copy every log into a Google Sheet in your Drive. After that, each sync adds only new rows."}
+      </p>
+      {drive?.url.startsWith("https://") && (
+        <p><a href={drive.url} target="_blank" rel="noreferrer">Open the sheet</a></p>
+      )}
+      {available ? (
+        <div className="actions">
+          <button className="primary" onClick={run} disabled={busy}>{busy ? "Working…" : drive ? "Sync new logs" : "Create sheet"}</button>
+          {drive && (
+            <button className="link-btn" onClick={() => actions.saveSettings({ drive: undefined })}>Start a new sheet next time</button>
+          )}
+        </div>
+      ) : (
+        <p className="muted">Open Garage Log inside Claude to use Google Drive.</p>
+      )}
+      {msg && <p className="saved">{msg}</p>}
+      {err && <p className="error">{err}</p>}
+    </article>
+  );
+}
+
+function GarminSection() {
+  const { state, actions } = useData();
+  const [unit, setUnit] = useState<"mi" | "km">(state.settings.distanceUnit);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const garminRuns = state.logs.filter((l) => l.source === "garmin").length;
+
+  return (
+    <article className="card">
+      <h2>Garmin</h2>
+      <p>
+        <b>Automatic:</b> connect the <b>athletedata</b> connector in claude.ai → Settings → Connectors, then tell Claude
+        "pull my Garmin runs into Garage Log". Claude adds them here.
+      </p>
+      <p>
+        <b>Manual:</b> in Garmin Connect on the web, open Activities → All Activities → Export CSV, then import the file here.
+      </p>
+      <div className="actions">
+        <div className="segmented" role="group" aria-label="Export units">
+          <span className="muted">File units</span>
+          <div>
+            {(["mi", "km"] as const).map((u) => (
+              <button key={u} className={u === unit ? "on" : ""} aria-pressed={u === unit} onClick={() => setUnit(u)}>{u}</button>
+            ))}
+          </div>
+        </div>
+        <label className="button">
+          Import Garmin CSV
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              setErr(null);
+              setMsg(null);
+              try {
+                const runs = parseGarminCsv(await file.text(), unit);
+                const added = await actions.addLogs(runs);
+                setMsg(runs.length ? `Found ${runs.length} runs, added ${added} new.` : "No runs found in that file.");
+              } catch (x) {
+                setErr(x instanceof Error ? x.message : "Couldn't read that file.");
+              }
+            }}
+          />
+        </label>
+      </div>
+      {garminRuns > 0 && <p className="muted">{garminRuns} runs from Garmin so far.</p>}
+      {msg && <p className="saved">{msg}</p>}
+      {err && <p className="error">{err}</p>}
+    </article>
+  );
+}
+
+function DataSection() {
+  const { state, actions } = useData();
+  const [msg, setMsg] = useState<string | null>(null);
+
+  return (
+    <article className="card">
+      <h2>Backup</h2>
+      <p className="muted">{state.logs.length} logs, {state.items.length} plan items, {state.exercises.length} exercises.</p>
+      <div className="actions">
+        <button
+          onClick={() => {
+            const blob = new Blob([JSON.stringify({ version: 2, ...state }, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `garage-log-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          }}
+        >
+          Download backup
+        </button>
+        <label className="button">
+          Restore from backup
+          <input
+            type="file"
+            accept="application/json"
+            hidden
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              try {
+                const parsed = JSON.parse(await file.text()) as Partial<AppState> & { version?: number };
+                if (parsed.version !== 2) throw new Error("Not a Garage Log backup");
+                await actions.replaceAll(parsed);
+                setMsg("Restored. Records in the backup were added or replaced; nothing was deleted.");
+              } catch {
+                setMsg("That file isn't a Garage Log backup.");
+              }
+            }}
+          />
+        </label>
+      </div>
+      {msg && <p className="muted">{msg}</p>}
+    </article>
+  );
+}

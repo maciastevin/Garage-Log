@@ -1,44 +1,46 @@
 # Garage Log
 
-A training log that runs the Barseagle progression rules for you. Open it, see what today's session is, log your sets, and it works out next time's reps or weight.
+A training app that runs the Barseagle progression rules and your season plan. Open it, see today's sessions, log your sets, runs and weigh-ins, and it works out what comes next.
 
-It's an installable web app (PWA), so the same app runs on an Android phone, an iPad and a Mac. Data is saved on the device for now; there's an Export/Import backup in Setup.
+Garage Log is published as the **Garage Log dashboard** in Claude, so your phone, laptop and Claude all share one database. Claude can read your logs, answer the notes you leave it, and update the plan.
 
-## What it does today
-- **Today**: works out Pull / Rest / Push / Legs / Rest from your cycle start date, and shows the prescription for each exercise: baseline test, Bodyweight Method (4 sets) or 2-Set Method (top set + back-off, with warm-ups and rest times).
-- **Logging**: enter reps (and reps in reserve on the last Bodyweight set); the rules update the next prescription.
-- **History**: every test and session with its outcome.
-- **Setup**: cycle start, variations, the 15 pull-ups / 20 dips gate to the 2-Set Method, switching an exercise to 2-Set, backup and reset.
+## Screens
+- **Today**: the plan's sessions for the day (max tests, Bodyweight Method days, runs, Morning 15, weigh-ins).
+  - Strength sessions show each exercise's prescription and offer **Start guided**: set-by-set with big buttons, a rest timer that beeps and vibrates, and the screen kept on.
+  - Runs and weigh-ins have their own forms. Everything you log is written back to the plan item's results.
+  - **Ask Claude** leaves a note that Claude handles the next time you say "check the Garage Log".
+- **Plan**: current phase, the week, races and milestones with countdowns, the season timeline, and Claude's notes and to-dos.
+- **Progress**: streak, sessions done this week, weekly miles, bodyweight, strength trends, and progress toward the 2-Set Method unlock (15 pull-ups, 20 dips).
+- **Log**: every entry, filterable, with delete.
+- **Settings** (person icon): profile, units, rest beep, exercises and levels, Google Drive export, Garmin import, backup and restore.
 
-The rules are written down in [docs/barseagle-rules.md](docs/barseagle-rules.md).
+## Connections
+- **Google Drive**: creates a "Garage Log — training log" Google Sheet, then appends new rows on each sync.
+- **Garmin**: connect the *athletedata* connector in Claude and ask Claude to pull your runs in, or import Garmin Connect's Activities CSV export from Settings.
 
-## Run it
+## Run it locally
 
 Requires Node 20+.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (also on your LAN, so you can open it on your phone)
-npm test           # rule-engine unit tests
+npm run dev        # http://localhost:5173, also on your LAN for your phone
+npm test           # rule engine, stats, Garmin parser, sheet export
 npm run build      # type-check + production build into dist/
 ```
 
-## Project layout
+Locally the app saves to the browser (no sync, no connectors); hosted in Claude it uses the shared database.
+
+## Layout
 
 ```
 src/
-  engine/        pure rule engine + tests (no UI, no storage)
-    types.ts
-    progression.ts     Barseagle rules
-    session.ts         applies a logged session to app data
-  screens/       Today, History, Setup
-  store.ts       localStorage persistence
-public/          manifest, icon, service worker
-docs/            program rules
+  engine/       pure logic + tests: Barseagle rules, sessions, dates, stats, Garmin CSV, sheet rows
+  data/         model types, storage backends (Claude db / localStorage), React data provider
+  components/   guided workout, rest timer, strength card, forms, charts, icons
+  screens/      Today, Plan, Progress, Log, Settings
+  lib/          units, Google Drive export via connectors
+docs/           program rules
 ```
 
-## Roadmap
-- Sync with the Garage Log dashboard (phone + laptop) instead of device-only storage.
-- Rest timer.
-- Skill phases (Beast / Skill Mastery / Skill Legend) and the 5-Set and Powerlifting Methods.
-- Run, mobility and race-prep tracking.
+The rules are written down in [docs/barseagle-rules.md](docs/barseagle-rules.md).

@@ -1,0 +1,228 @@
+/**
+ * Storage backends. In Claude (published artifact) data lives in the artifact's
+ * shared database, so phone, laptop and Claude all see the same records.
+ * Running locally (npm run dev) it falls back to this browser's localStorage.
+ */
+import { defaultExercises } from "../engine/session";
+import { DEFAULT_SETTINGS, type CollectionName } from "./model";
+
+export type Row = Record<string, unknown> & { id: string };
+
+export interface Backend {
+  mode: "cloud" | "local";
+  subscribe(collection: CollectionName, next: (rows: Row[], confirmed: boolean) => void, error: (msg: string) => void): () => void;
+  set(collection: CollectionName, id: string, data: Record<string, unknown>): Promise<void>;
+  /** Merge fields into a document, creating it if missing. */
+  merge(collection: CollectionName, id: string, data: Record<string, unknown>): Promise<void>;
+  remove(collection: CollectionName, id: string): Promise<void>;
+}
+
+// ---------- minimal typing of the artifact runtime ----------
+
+interface DbError { code: string; message: string }
+interface DocSnap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
+interface QuerySnap { docs: DocSnap[]; metadata: { fromCache: boolean } }
+interface DocRef {
+  get(): Promise<DocSnap>;
+  set(d: Record<string, unknown>): Promise<void>;
+  update(d: Record<string, unknown>): Promise<void>;
+  delete(): Promise<void>;
+}
+interface CollRef {
+  doc(id: string): DocRef;
+  onSnapshot(next: (s: QuerySnap) => void, error: (e: DbError) => void): () => void;
+}
+export interface ArtifactDb { collection(path: string): CollRef }
+
+declare global {
+  interface Window {
+    claude?: { use(name: string): Promise<unknown> };
+  }
+}
+
+/** Serialize writes per document (the store wants one write at a time per doc). */
+function queue() {
+  const tails = new Map<string, Promise<unknown>>();
+  return <T>(key: string, job: () => Promise<T>): Promise<T> => {
+    const prev = tails.get(key) ?? Promise.resolve();
+    const run = prev.catch(() => {}).then(job);
+    tails.set(key, run);
+    run.finally(() => {
+      if (tails.get(key) === run) tails.delete(key);
+    }).catch(() => {});
+    return run;
+  };
+}
+
+function clean(data: Record<string, unknown>): Record<string, unknown> {
+  // The store takes plain JSON: drop undefined fields and the id.
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) if (v !== undefined && k !== "id") out[k] = v;
+  return JSON.parse(JSON.stringify(out));
+}
+
+export function cloudBackend(db: ArtifactDb): Backend {
+  const serial = queue();
+  const withRetry = async (fn: () => Promise<void>) => {
+    try {
+      await fn();
+    } catch (e) {
+      if ((e as DbError)?.code === "unavailable") {
+        await new Promise((r) => setTimeout(r, 400 + Math.random() * 600));
+        await fn();
+      } else throw e;
+    }
+  };
+  return {
+    mode: "cloud",
+    subscribe(collection, next, error) {
+      return db.collection(collection).onSnapshot(
+        (snap) =>
+          next(
+            snap.docs.filter((d) => d.exists).map((d) => ({ ...(d.data() ?? {}), id: d.id })),
+            !snap.metadata.fromCache
+          ),
+        (e) => error(dbMessage(e))
+      );
+    },
+    set(collection, id, data) {
+      return serial(`${collection}/${id}`, () => withRetry(() => db.collection(collection).doc(id).set(clean(data))));
+    },
+    merge(collection, id, data) {
+      return serial(`${collection}/${id}`, () =>
+        withRetry(async () => {
+          const ref = db.collection(collection).doc(id);
+          const snap = await ref.get();
+          if (snap.exists) await ref.update(clean(data));
+          else await ref.set(clean(data));
+        })
+      );
+    },
+    remove(collection, id) {
+      return serial(`${collection}/${id}`, () => withRetry(() => db.collection(collection).doc(id).delete()));
+    },
+  };
+}
+
+export function dbMessage(e: unknown): string {
+  const code = (e as DbError)?.code;
+  switch (code) {
+    case "quota_exceeded":
+      return "The database is full. Export a backup and delete old logs.";
+    case "resource_exhausted":
+      return "Too many changes at once. Wait a moment and try again.";
+    case "revoked":
+      return "Access to this app's data ended. Reopen it in Claude.";
+    case "invalid_argument":
+      return "That change wasn't allowed. You may only have view access.";
+    default:
+      return "Couldn't reach your data. Check your connection.";
+  }
+}
+
+// ---------- local fallback ----------
+
+const LOCAL_PREFIX = "garage-log:v2:";
+
+export function localBackend(): Backend {
+  const listeners = new Map<CollectionName, Set<(rows: Row[], confirmed: boolean) => void>>();
+  const read = (c: CollectionName): Record<string, Row> => {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_PREFIX + c) ?? "{}");
+    } catch {
+      return {};
+    }
+  };
+  const write = (c: CollectionName, map: Record<string, Row>) => {
+    try {
+      localStorage.setItem(LOCAL_PREFIX + c, JSON.stringify(map));
+    } catch {
+      /* quota or private mode */
+    }
+    const rows = Object.values(map);
+    listeners.get(c)?.forEach((fn) => fn(rows, true));
+  };
+
+  // First run on this device: starter exercises and settings.
+  if (!localStorage.getItem(LOCAL_PREFIX + "exercises")) {
+    write("exercises", Object.fromEntries(defaultExercises().map((e) => [e.id, e as unknown as Row])));
+  }
+  if (!localStorage.getItem(LOCAL_PREFIX + "settings")) {
+    write("settings", { app: { ...DEFAULT_SETTINGS } as unknown as Row });
+  }
+
+  return {
+    mode: "local",
+    subscribe(collection, next) {
+      if (!listeners.has(collection)) listeners.set(collection, new Set());
+      listeners.get(collection)!.add(next);
+      queueMicrotask(() => next(Object.values(read(collection)), true));
+      return () => listeners.get(collection)?.delete(next);
+    },
+    async set(collection, id, data) {
+      const map = read(collection);
+      map[id] = { ...(clean(data) as Row), id };
+      write(collection, map);
+    },
+    async merge(collection, id, data) {
+      const map = read(collection);
+      map[id] = { ...(map[id] ?? {}), ...(clean(data) as Row), id };
+      write(collection, map);
+    },
+    async remove(collection, id) {
+      const map = read(collection);
+      delete map[id];
+      write(collection, map);
+    },
+  };
+}
+
+// ---------- connection ----------
+
+export interface Runtime {
+  backend: Backend;
+  mcp: McpLike | null;
+  user: UserLike | null;
+  /** Why the app is on local storage, if it is. */
+  localReason?: string;
+}
+
+export interface McpLike {
+  callTool(server: string, tool: string, input?: unknown): Promise<{ payload?: unknown }>;
+}
+export interface UserLike {
+  me(): Promise<{ id: string | null; name: string; avatarUrl: string; isOwner: boolean }>;
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+}
+
+async function waitForClaude(ms: number): Promise<Window["claude"] | undefined> {
+  const start = Date.now();
+  while (Date.now() - start < ms) {
+    if (typeof window.claude?.use === "function") return window.claude;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return window.claude;
+}
+
+export async function connect(): Promise<Runtime> {
+  const claude = await waitForClaude(1500);
+  if (!claude) return { backend: localBackend(), mcp: null, user: null, localReason: "dev" };
+
+  const [db, mcp, user] = await Promise.all([
+    withTimeout(claude.use("db").catch(() => null), 10_000),
+    withTimeout(claude.use("mcp").catch(() => null), 10_000),
+    withTimeout(claude.use("user").catch(() => null), 10_000),
+  ]);
+  if (!db) {
+    return {
+      backend: localBackend(),
+      mcp: mcp as McpLike | null,
+      user: user as UserLike | null,
+      localReason: "signed-out",
+    };
+  }
+  return { backend: cloudBackend(db as ArtifactDb), mcp: mcp as McpLike | null, user: user as UserLike | null };
+}

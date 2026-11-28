@@ -1,0 +1,103 @@
+import { useMemo, useState } from "react";
+import { BarChart, LineChart, Meter } from "../components/Charts";
+import { useData } from "../data/store";
+import { localToday } from "../engine/dates";
+import { readyForTwoSet } from "../engine/progression";
+import { activeDays, bodyweightSeries, currentStreak, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
+import { KG_PER_LB, KM_PER_MI } from "../data/model";
+import { showDistance, showWeight } from "../lib/units";
+
+export default function Progress() {
+  const { state } = useData();
+  const { logs, items, exercises, settings } = state;
+  const today = localToday();
+  const [exId, setExId] = useState<string | null>(null);
+  const ex = exercises.find((e) => e.id === exId) ?? exercises[0];
+
+  const streak = useMemo(() => currentStreak(activeDays(logs, items), today), [logs, items, today]);
+  const week = useMemo(() => weekCompletion(items, logs, today), [items, logs, today]);
+  const miles = useMemo(() => weeklyMiles(logs, today, 12), [logs, today]);
+  const weights = useMemo(() => bodyweightSeries(logs), [logs]);
+  const series = useMemo(() => (ex ? strengthSeries(logs, ex.id) : { tests: [], work: [] }), [logs, ex]);
+
+  const pull = exercises.find((e) => e.isPullup);
+  const dip = exercises.find((e) => e.id === "dips") ?? exercises.find((e) => /dip/i.test(e.name));
+  const maxOf = (e?: typeof pull) => (e?.state.method === "bodyweight" ? e.state.testedMax ?? 0 : null);
+  const unlocked = pull?.state.method === "two-set" || readyForTwoSet(maxOf(pull), maxOf(dip));
+
+  const km = settings.distanceUnit === "km";
+  const kg = settings.weightUnit === "kg";
+
+  return (
+    <section>
+      <h1>Progress</h1>
+
+      <div className="tiles">
+        <div className="tile"><span className="tile-num">{streak}</span><span className="tile-label">day streak</span></div>
+        <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
+        <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
+        <div className="tile"><span className="tile-num">{weights.length ? showWeight(weights[weights.length - 1].value, settings) : "–"}</span><span className="tile-label">latest weight</span></div>
+      </div>
+
+      <article className="card">
+        <h2>Road to the 2-Set Method</h2>
+        {unlocked ? (
+          <p className="saved">Unlocked. Switch exercises to 2-Set in Settings.</p>
+        ) : (
+          <p className="muted">Bodyweight Method until 15 pull-ups and 20 dips in one set.</p>
+        )}
+        <Meter label="Pull-ups max" value={maxOf(pull) ?? 0} target={15} />
+        <Meter label="Dips max" value={maxOf(dip) ?? 0} target={20} />
+      </article>
+
+      <article className="card">
+        <h2>Strength</h2>
+        <div className="chips-row">
+          {exercises.map((e) => (
+            <button key={e.id} className={e.id === ex?.id ? "chip on" : "chip"} onClick={() => setExId(e.id)}>{e.name}</button>
+          ))}
+        </div>
+        {ex && (
+          <LineChart
+            title={`${ex.name} over time`}
+            unit={ex.state.method === "two-set" ? "kg" : "reps"}
+            series={[
+              ...(series.work.length ? [{ name: ex.state.method === "two-set" ? "Top set (kg)" : "Working reps / set", points: series.work.map((p) => ({ x: p.date, y: p.value, label: p.label })) }] : []),
+              ...(series.tests.length ? [{ name: "Tested max", points: series.tests.map((p) => ({ x: p.date, y: p.value, label: p.label })) }] : []),
+            ]}
+          />
+        )}
+      </article>
+
+      <article className="card">
+        <h2>Running</h2>
+        <p className="muted">{km ? "Kilometres" : "Miles"} per week, last 12 weeks</p>
+        <BarChart
+          title="Weekly running distance"
+          unit={settings.distanceUnit}
+          points={miles.map((w) => {
+            const v = km ? Math.round(w.miles * KM_PER_MI * 10) / 10 : w.miles;
+            return { x: w.week, y: v, label: `${v} ${settings.distanceUnit}` };
+          })}
+        />
+      </article>
+
+      <article className="card">
+        <h2>Bodyweight</h2>
+        <LineChart
+          title="Bodyweight over time"
+          unit={settings.weightUnit}
+          series={[
+            {
+              name: "Weight",
+              points: weights.map((p) => {
+                const v = kg ? Math.round(p.value * KG_PER_LB * 10) / 10 : p.value;
+                return { x: p.date, y: v, label: `${v} ${settings.weightUnit}` };
+              }),
+            },
+          ]}
+        />
+      </article>
+    </section>
+  );
+}

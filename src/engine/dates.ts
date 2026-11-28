@@ -1,0 +1,43 @@
+/** Date helpers on YYYY-MM-DD strings, timezone-safe (UTC day math). */
+
+export function toDays(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+export function fromDays(days: number): string {
+  return new Date(days * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function addDays(iso: string, n: number): string {
+  return fromDays(toDays(iso) + n);
+}
+
+export function daysBetween(a: string, b: string): number {
+  return toDays(b) - toDays(a);
+}
+
+/** Monday of the week containing iso. */
+export function weekStart(iso: string): string {
+  const days = toDays(iso);
+  const dow = (new Date(days * 86_400_000).getUTCDay() + 6) % 7; // Mon=0
+  return fromDays(days - dow);
+}
+
+export function localToday(d = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function formatDay(iso: string, withDow = true): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dow = DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${withDow ? dow + " " : ""}${MON[m - 1]} ${d}`;
+}
+
+export function inRange(iso: string, start: string, end: string): boolean {
+  return iso >= start && iso <= end;
+}

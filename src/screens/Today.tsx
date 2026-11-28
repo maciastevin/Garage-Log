@@ -1,166 +1,252 @@
 import { useMemo, useState } from "react";
-import { cycleDay, prescribe } from "../engine/progression";
-import { logSession, type AppData } from "../engine/session";
-import type { Exercise, SetResult } from "../engine/types";
-import { todayISO } from "../store";
+import { RunForm, WeighInForm } from "../components/Forms";
+import { ChevronLeft, ChevronRight } from "../components/Icons";
+import { StrengthCard } from "../components/StrengthCard";
+import type { LogEntry, PlanItem } from "../data/model";
+import { useData } from "../data/store";
+import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/dates";
+import { cycleDay } from "../engine/progression";
+import { exercisesForSession, isTestSession } from "../engine/session";
+import type { Exercise } from "../engine/types";
+import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
-const DAY_LABEL: Record<string, string> = { pull: "Pull day", push: "Push day", legs: "Legs day", rest: "Rest day" };
+export const AREA_LABEL: Record<string, string> = {
+  Strength: "Strength",
+  Run: "Run",
+  Morning: "Morning",
+  Mobility: "Mobility",
+  Review: "Review",
+  Race: "Race",
+  Plan: "Plan",
+  App: "App",
+};
 
-interface Props {
-  data: AppData;
-  setData: (d: AppData) => void;
+/** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
+export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean {
+  if (item.start === item.end) return item.status === "done";
+  return logs.some((l) => l.itemId === item.id && l.date === date);
 }
 
-export default function Today({ data, setData }: Props) {
-  const [date, setDate] = useState(todayISO());
-  const [showAll, setShowAll] = useState(false);
-  const day = cycleDay(data.cycleStart, date);
+export default function Today() {
+  const { state } = useData();
+  const today = localToday();
+  const [date, setDate] = useState(today);
 
-  const list = useMemo(
-    () => (showAll ? data.exercises : data.exercises.filter((e) => e.movement === day)),
-    [data.exercises, day, showAll]
+  const sessions = useMemo(
+    () =>
+      state.items
+        .filter((i) => i.kind === "session" && inRange(date, i.start, i.end))
+        .sort((a, b) => (a.start === a.end ? 1 : 0) - (b.start === b.end ? 1 : 0) || a.title.localeCompare(b.title)),
+    [state.items, date]
   );
+  const phase = state.items.find((i) => i.kind === "phase" && inRange(date, i.start, i.end));
+  const nextRace = state.items
+    .filter((i) => i.kind === "milestone" && i.area === "Race" && i.end >= date)
+    .sort((a, b) => a.start.localeCompare(b.start))[0];
+
+  const twoSetDay = state.exercises.some((e) => e.state.method === "two-set") ? cycleDay(state.settings.cycleStart, date) : null;
 
   return (
     <section>
-      <div className="day-head">
-        <div>
-          <h1>{DAY_LABEL[day]}</h1>
-          <p className="muted">5-day cycle: Pull · Rest · Push · Legs · Rest</p>
+      <div className="date-nav">
+        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
+        <div className="date-title">
+          <h1>{date === today ? "Today" : formatDay(date)}</h1>
+          <p className="muted">{date === today ? formatDay(date) : date < today ? "Past day" : "Upcoming"}</p>
         </div>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Session date" />
+        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day"><ChevronRight /></button>
       </div>
-
-      {day === "rest" && !showAll && (
-        <div className="card rest">
-          <p>Recovery day. Walk, mobility, sleep.</p>
-        </div>
+      {date !== today && (
+        <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>
       )}
 
-      {list.map((ex) => (
-        <ExerciseCard
-          key={ex.id}
-          exercise={ex}
-          onLog={(kind, sets, note) => setData(logSession(data, ex.id, kind, sets, date, note).data)}
-        />
-      ))}
+      <div className="chips-row">
+        {phase && (
+          <span className="info-chip">
+            {phase.title.replace(/^Phase \d+ · /, "")} · day {daysBetween(phase.start, date) + 1} of {daysBetween(phase.start, phase.end) + 1}
+          </span>
+        )}
+        {nextRace && <span className="info-chip accent">{nextRace.title} in {daysBetween(date, nextRace.start)} days</span>}
+        {twoSetDay && <span className="info-chip">2-Set cycle: {twoSetDay}</span>}
+      </div>
 
-      <label className="toggle">
-        <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
-        Show every exercise
-      </label>
+      {sessions.length === 0 ? (
+        <FreeDay date={date} />
+      ) : (
+        sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} />)
+      )}
+
+      <AskClaude />
     </section>
   );
 }
 
-function ExerciseCard({
-  exercise,
-  onLog,
-}: {
-  exercise: Exercise;
-  onLog: (kind: "test" | "work", sets: SetResult[], note: string) => void;
-}) {
-  const p = prescribe(exercise);
-  const initial = p.kind === "test" ? [""] : p.sets.map((s) => String(s.targetReps));
-  const [reps, setReps] = useState<string[]>(initial);
-  const [rir, setRir] = useState("0");
-  const [note, setNote] = useState("");
-  const [saved, setSaved] = useState<string | null>(null);
+function SessionCard({ item, date }: { item: PlanItem; date: string }) {
+  const { state, actions } = useData();
+  const done = doneOn(item, date, state.logs);
+  const multiDay = item.start !== item.end;
+  const [busy, setBusy] = useState(false);
 
-  const variation = exercise.state.method === "bodyweight" ? exercise.state.variation : null;
-  const methodLabel = exercise.state.method === "bodyweight" ? "Bodyweight Method" : "2-Set Method";
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const n = reps.map((r) => Math.max(0, parseInt(r, 10) || 0));
-    let sets: SetResult[];
-    if (p.kind === "test") sets = [{ reps: n[0] }];
-    else
-      sets = p.sets.map((s, i) => ({
-        reps: n[i],
-        weightKg: s.weightKg,
-        rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
-      }));
-    onLog(p.kind, sets, note);
-    setSaved("Logged.");
-    setNote("");
+  async function markDone(extra?: Partial<PlanItem>) {
+    setBusy(true);
+    try {
+      if (multiDay) {
+        await actions.addLog({ date, kind: "mobility", itemId: item.id, title: item.title });
+      } else {
+        await actions.updateItem(item.id, { status: "done", doneAt: new Date().toISOString(), ...extra });
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function undo() {
+    setBusy(true);
+    try {
+      if (multiDay) {
+        const l = state.logs.find((x) => x.itemId === item.id && x.date === date && x.kind === "mobility");
+        if (l) await actions.removeLog(l.id);
+      } else await actions.updateItem(item.id, { status: "todo" });
+    } finally {
+      setBusy(false);
+    }
   }
 
-  // After a log, the prescription changes; reset inputs to the new targets.
-  const key = JSON.stringify(p);
-  const [lastKey, setLastKey] = useState(key);
-  if (key !== lastKey) {
-    setLastKey(key);
-    setReps(p.kind === "test" ? [""] : p.sets.map((s) => String(s.targetReps)));
-    setRir("0");
-  }
+  const appendResult = (line: string) => (item.results ? `${item.results}\n${line}` : line);
 
   return (
-    <form className="card" onSubmit={submit}>
+    <article className={done ? "card session done" : "card session"}>
       <div className="card-head">
-        <h2>{exercise.name}</h2>
-        <span className="pill">{methodLabel}</span>
-      </div>
-      {variation && <p className="muted">{variation}</p>}
-      <p className="instruction">{p.instruction}</p>
-
-      {p.kind === "work" && p.warmups.length > 0 && (
-        <p className="muted">Warm-ups: {p.warmups.map((w) => `${w.weightKg} kg`).join(" → ")}</p>
-      )}
-
-      <div className="sets">
-        {p.kind === "test" ? (
-          <label className="set">
-            <span>Max reps</span>
-            <input
-              inputMode="numeric"
-              value={reps[0]}
-              onChange={(e) => setReps([e.target.value])}
-              placeholder="0"
-              required
-            />
-          </label>
+        <span className={`area area-${item.area.toLowerCase()}`}>{AREA_LABEL[item.area] ?? item.area}</span>
+        {done ? (
+          <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
         ) : (
-          p.sets.map((s, i) => (
-            <label className="set" key={i}>
-              <span>
-                Set {i + 1}
-                {s.weightKg != null ? ` · ${s.weightKg} kg` : ""} · target {s.targetReps}
-              </span>
-              <input
-                inputMode="numeric"
-                value={reps[i] ?? ""}
-                onChange={(e) => setReps(reps.map((r, j) => (j === i ? e.target.value : r)))}
-              />
-            </label>
-          ))
-        )}
-        {p.kind === "work" && p.method === "bodyweight" && (
-          <label className="set">
-            <span>Reps left in reserve on last set</span>
-            <input inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} />
-          </label>
+          <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
         )}
       </div>
+      <h2>{item.title}</h2>
+      {item.detail && <p className="muted">{item.detail}</p>}
 
-      {p.kind === "work" && (
-        <p className="muted">
-          Rest {p.restMinutes[0]}–{p.restMinutes[1]} min between sets.
-        </p>
+      {item.area === "Strength" && <StrengthBlock item={item} date={date} />}
+
+      {item.area === "Run" && !done && (
+        <RunForm
+          settings={state.settings}
+          onSave={async (r) => {
+            await actions.addLog({ date, kind: "run", itemId: item.id, title: item.title, ...r, note: r.note || undefined });
+            const line = `${showDistance(r.distanceMi, state.settings)}${r.durationMin ? ` in ${minutesLabel(r.durationMin)} (${paceLabel(r.distanceMi, r.durationMin, state.settings)})` : ""}${r.note ? ` · ${r.note}` : ""}`;
+            await markDone({ results: appendResult(line) });
+          }}
+        />
       )}
 
-      <input
-        className="note"
-        placeholder="Note (optional)"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-      />
-      <div className="actions">
-        <button type="submit" className="primary">
-          {p.kind === "test" ? "Save test" : "Log session"}
-        </button>
-        {saved && <span className="saved">{saved}</span>}
+      {item.area === "Review" && !done && (
+        <>
+          <WeighInForm
+            settings={state.settings}
+            onSave={async (w) => {
+              await actions.addLog({ date, kind: "weigh-in", itemId: item.id, title: "Weigh-in", ...w, note: w.note || undefined });
+              const line = `Weigh-in ${showWeight(w.weightLb, state.settings)}${w.bodyFatPct ? `, ${w.bodyFatPct}% fat` : ""}`;
+              await actions.updateItem(item.id, { results: appendResult(line) });
+            }}
+          />
+          <div className="actions">
+            <button onClick={() => actions.addRequest(`Weekly review for the week ending ${date}: read my logs and set next week's numbers.`)}>
+              Ask Claude for the weekly review
+            </button>
+          </div>
+        </>
+      )}
+
+      {item.results && <pre className="results">{item.results}</pre>}
+    </article>
+  );
+}
+
+function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
+  const { state, actions } = useData();
+  const exs = exercisesForSession(item.title, state.exercises, item.exercises);
+  const test = isTestSession(item.title);
+  if (exs.length === 0) {
+    return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
+  }
+  return (
+    <div className="strength-list">
+      {exs.map((ex) => (
+        <StrengthCard
+          key={ex.id}
+          exercise={ex}
+          forceTest={test}
+          sound={state.settings.restSound}
+          loggedToday={lastLogged(state.logs, ex, date)}
+          onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
+        />
+      ))}
+    </div>
+  );
+}
+
+function lastLogged(logs: LogEntry[], ex: Exercise, date: string): string | null {
+  const l = logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return l?.outcome ?? null;
+}
+
+function FreeDay({ date }: { date: string }) {
+  const { state, actions } = useData();
+  const [mode, setMode] = useState<"none" | "run" | "weigh" | "strength">("none");
+  return (
+    <article className="card">
+      <h2>Nothing planned</h2>
+      <p className="muted">Rest, walk, mobility. Or log something anyway:</p>
+      <div className="chips-row">
+        {(["run", "weigh", "strength"] as const).map((m) => (
+          <button key={m} className={mode === m ? "chip on" : "chip"} onClick={() => setMode(mode === m ? "none" : m)}>
+            {m === "run" ? "Run" : m === "weigh" ? "Weigh-in" : "Strength"}
+          </button>
+        ))}
       </div>
+      {mode === "run" && (
+        <RunForm settings={state.settings} onSave={(r) => actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined })} />
+      )}
+      {mode === "weigh" && (
+        <WeighInForm settings={state.settings} onSave={(w) => actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined })} />
+      )}
+      {mode === "strength" &&
+        state.exercises.map((ex) => (
+          <StrengthCard
+            key={ex.id}
+            exercise={ex}
+            forceTest={false}
+            sound={state.settings.restSound}
+            loggedToday={lastLogged(state.logs, ex, date)}
+            onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
+          />
+        ))}
+    </article>
+  );
+}
+
+function AskClaude() {
+  const { actions } = useData();
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState(false);
+  return (
+    <form
+      className="card ask"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!text.trim()) return;
+        await actions.addRequest(text.trim());
+        setText("");
+        setSent(true);
+      }}
+    >
+      <h2>Ask Claude</h2>
+      <p className="muted">Leave a note. Next time you say "check the Garage Log" in chat, Claude picks it up.</p>
+      <div className="actions">
+        <input value={text} onChange={(e) => { setText(e.target.value); setSent(false); }} placeholder="e.g. My shoulder is sore, adjust Thursday" />
+        <button type="submit" className="primary">Send</button>
+      </div>
+      {sent && <p className="saved">Sent. Ask Claude to check the Garage Log.</p>}
     </form>
   );
 }

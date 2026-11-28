@@ -27,3 +27,9 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).
+
+## How sessions map to exercises
+A plan session's exercises come from its `exercises` list when set; otherwise from its title:
+"pull" → pull exercises, "push"/"dip" → push, "leg"/"squat"/"lunge"/"pistol" → legs.
+A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises.
+(`src/engine/session.ts`, tested in `session.test.ts`.)

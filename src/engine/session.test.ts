@@ -1,29 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { defaultData, logSession } from "./session";
+import { applyStrength, defaultExercises, exercisesForSession, isTestSession, summarizeSets } from "./session";
 
-describe("logSession", () => {
-  it("test → work → progress flows through state and history", () => {
-    let d = defaultData();
-    d = logSession(d, "pullups", "test", [{ reps: 10 }], "2026-11-30").data;
-    const pu = d.exercises.find((e) => e.id === "pullups")!;
-    expect(pu.state).toMatchObject({ testedMax: 10, repsPerSet: 5 });
+const exs = defaultExercises();
+const pullups = exs.find((e) => e.id === "pullups")!;
 
-    const r = logSession(
-      d,
-      "pullups",
-      "work",
-      [{ reps: 5 }, { reps: 5 }, { reps: 5 }, { reps: 5, rir: 3 }],
-      "2026-12-05"
-    );
-    expect(r.data.exercises.find((e) => e.id === "pullups")!.state).toMatchObject({ repsPerSet: 6 });
-    expect(r.data.sessions).toHaveLength(2);
-    expect(r.outcome).toMatch(/\+1 rep/);
+describe("applyStrength", () => {
+  it("test then work: sets the max and progresses", () => {
+    const t = applyStrength(pullups, "test", [{ reps: 10 }]);
+    expect(t.exercise.state).toMatchObject({ testedMax: 10, repsPerSet: 5 });
+    expect(t.summary).toBe("Pull-ups: max 10");
+
+    const w = applyStrength(t.exercise, "work", [{ reps: 5 }, { reps: 5 }, { reps: 5 }, { reps: 5, rir: 3 }]);
+    expect(w.exercise.state).toMatchObject({ repsPerSet: 6 });
+    expect(w.outcome).toMatch(/\+1 rep/);
   });
 
   it("does not mutate the input", () => {
-    const d = defaultData();
-    logSession(d, "dips", "test", [{ reps: 12 }], "2026-12-02");
-    expect(d.sessions).toHaveLength(0);
-    expect(d.exercises[1].state).toMatchObject({ testedMax: null });
+    applyStrength(pullups, "test", [{ reps: 12 }]);
+    expect(pullups.state).toMatchObject({ testedMax: null });
+  });
+
+  it("2-Set progression adds weight", () => {
+    const ex = { ...pullups, state: { method: "two-set" as const, weightKg: 10, incrementKg: 5 } };
+    const r = applyStrength(ex, "work", [{ reps: 8, weightKg: 10 }, { reps: 12, weightKg: 7.5 }]);
+    expect(r.exercise.state).toMatchObject({ weightKg: 15 });
+    expect(r.summary).toBe("Pull-ups: 8@10kg, 12@7.5kg");
+  });
+});
+
+describe("summarizeSets", () => {
+  it("includes RIR on the last set", () => {
+    expect(summarizeSets("Dips", "work", [{ reps: 6 }, { reps: 6, rir: 2 }])).toBe("Dips: 6, 6 (RIR 2)");
+  });
+});
+
+describe("exercisesForSession", () => {
+  const ids = (title: string) => exercisesForSession(title, exs).map((e) => e.id);
+  it("matches the dashboard's session titles", () => {
+    expect(ids("Max test: pull-ups, dips, push-ups")).toEqual(["pullups", "dips", "pushups"]);
+    expect(ids("Bodyweight Method · Pull + Push")).toEqual(["pullups", "dips", "pushups"]);
+    expect(ids("Legs test + core")).toEqual(["squats"]);
+    expect(ids("Hybrid: legs + conditioning")).toEqual(["squats"]);
+    expect(ids("Easy run 2 mi + thoracic mobility")).toEqual([]);
+  });
+  it("prefers an explicit list", () => {
+    expect(exercisesForSession("anything", exs, ["dips"]).map((e) => e.id)).toEqual(["dips"]);
+  });
+  it("detects test sessions", () => {
+    expect(isTestSession("Max test: pull-ups, dips, push-ups")).toBe(true);
+    expect(isTestSession("Re-test maxes")).toBe(true);
+    expect(isTestSession("Bodyweight Method · Pull + Push")).toBe(false);
   });
 });

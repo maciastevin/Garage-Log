@@ -1,15 +1,7 @@
 import { applyBodyweightTest, progressBodyweight, progressTwoSet } from "./progression";
-import type { Exercise, SessionKind, SessionLog, SetResult } from "./types";
+import type { Exercise, Movement, SessionKind, SetResult } from "./types";
 
-export interface AppData {
-  version: 1;
-  /** First Pull day of the 5-day cycle (YYYY-MM-DD). */
-  cycleStart: string;
-  exercises: Exercise[];
-  sessions: SessionLog[];
-}
-
-export function defaultData(): AppData {
+export function defaultExercises(): Exercise[] {
   const untested = (variation: string) => ({
     method: "bodyweight" as const,
     variation,
@@ -17,73 +9,78 @@ export function defaultData(): AppData {
     repsPerSet: null,
     needsRetest: false,
   });
-  return {
-    version: 1,
-    cycleStart: "2026-11-30",
-    exercises: [
-      { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: untested("Pull-up") },
-      { id: "dips", name: "Dips", movement: "push", state: untested("Parallel-bar dip") },
-      { id: "legs", name: "Split squats", movement: "legs", state: untested("Bulgarian split squat") },
-    ],
-    sessions: [],
-  };
+  return [
+    { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: untested("Strict pull-up") },
+    { id: "dips", name: "Dips", movement: "push", state: untested("Ring or bar dip") },
+    { id: "pushups", name: "Push-ups", movement: "push", state: untested("Push-up") },
+    { id: "squats", name: "Squats", movement: "legs", state: untested("Bodyweight squat") },
+  ];
 }
 
 const OUTCOME_TEXT: Record<string, string> = {
   "add-rep": "Progress: +1 rep per set next time.",
   repeat: "Same prescription next time.",
-  "advance-variation": "4×15 done — move to a harder variation and re-test.",
-  "add-weight": "Both targets hit — add weight next time.",
+  "advance-variation": "4×15 done: move to a harder variation and re-test.",
 };
 
-/** Apply a logged session: update the exercise's state with the rules and append to history. */
-export function logSession(
-  data: AppData,
-  exerciseId: string,
-  kind: SessionKind,
-  sets: SetResult[],
-  date: string,
-  note?: string
-): { data: AppData; outcome: string } {
-  const ex = data.exercises.find((e) => e.id === exerciseId);
-  if (!ex) throw new Error(`Unknown exercise ${exerciseId}`);
+export interface StrengthResult {
+  exercise: Exercise;
+  outcome: string;
+  /** One-line summary for the plan item's results text. */
+  summary: string;
+}
 
-  let nextState = ex.state;
+/** Apply a logged strength session to an exercise using the Barseagle rules. Pure. */
+export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]): StrengthResult {
+  let state = ex.state;
   let outcome: string;
 
   if (kind === "test") {
     if (ex.state.method !== "bodyweight") throw new Error("Tests apply to Bodyweight Method exercises.");
     const max = sets[0]?.reps ?? 0;
-    nextState = applyBodyweightTest(ex.state, max);
-    outcome = `New max ${max}. Working sets: 4 × ${nextState.method === "bodyweight" ? nextState.repsPerSet : "?"}.`;
+    const next = applyBodyweightTest(ex.state, max);
+    state = next;
+    outcome = `New max ${max}. Working sets: 4 × ${next.repsPerSet}.`;
   } else if (ex.state.method === "bodyweight") {
     const r = progressBodyweight(ex.state, sets);
-    nextState = r.state;
+    state = r.state;
     outcome = OUTCOME_TEXT[r.outcome];
   } else {
     const r = progressTwoSet(ex.state, !!ex.isPullup, sets);
-    nextState = r.state;
-    outcome = r.outcome === "add-weight" ? `Both targets hit — next time ${r.state.weightKg} kg.` : OUTCOME_TEXT.repeat;
+    state = r.state;
+    outcome =
+      r.outcome === "add-weight" ? `Both targets hit: next time ${r.state.weightKg} kg.` : OUTCOME_TEXT.repeat;
   }
 
-  const session: SessionLog = {
-    id: `${date}-${exerciseId}-${data.sessions.length + 1}`,
-    date,
-    exerciseId,
-    exerciseName: ex.name,
-    method: ex.state.method,
-    kind,
-    sets,
-    outcome,
-    note: note?.trim() || undefined,
-  };
+  return { exercise: { ...ex, state }, outcome, summary: summarizeSets(ex.name, kind, sets) };
+}
 
-  return {
-    outcome,
-    data: {
-      ...data,
-      exercises: data.exercises.map((e) => (e.id === exerciseId ? { ...e, state: nextState } : e)),
-      sessions: [...data.sessions, session],
-    },
-  };
+export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[]): string {
+  if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
+  const body = sets.map((s) => (s.weightKg ? `${s.reps}@${s.weightKg}kg` : `${s.reps}`)).join(", ");
+  const last = sets[sets.length - 1];
+  return `${name}: ${body}${last?.rir != null ? ` (RIR ${last.rir})` : ""}`;
+}
+
+/**
+ * Which exercises a plan session covers. Uses the item's explicit list when set,
+ * otherwise reads the title: pull / push / dip / leg / squat.
+ */
+export function exercisesForSession(
+  title: string,
+  exercises: Exercise[],
+  explicit?: string[]
+): Exercise[] {
+  if (explicit?.length) return exercises.filter((e) => explicit.includes(e.id));
+  const t = title.toLowerCase();
+  const wanted = new Set<Movement>();
+  if (/pull/.test(t)) wanted.add("pull");
+  if (/push|dip/.test(t)) wanted.add("push");
+  if (/leg|squat|lunge|pistol/.test(t)) wanted.add("legs");
+  return exercises.filter((e) => wanted.has(e.movement));
+}
+
+/** A max-test session prescribes tests even for exercises that already have a max. */
+export function isTestSession(title: string): boolean {
+  return /\btest\b|max test|re-test/i.test(title);
 }

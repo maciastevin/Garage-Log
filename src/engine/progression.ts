@@ -1,0 +1,175 @@
+/**
+ * Barseagle progression rules (see docs/barseagle-rules.md).
+ * Pure functions only — no storage or UI here, so everything is unit-tested.
+ */
+import type {
+  BodyweightState,
+  CycleDay,
+  Exercise,
+  Movement,
+  Prescription,
+  SetResult,
+  TwoSetState,
+} from "./types";
+
+// ---------- shared helpers ----------
+
+export const PLATE_STEP_KG = 2.5;
+
+export function roundToStep(value: number, step = PLATE_STEP_KG): number {
+  return Math.round(value / step) * step;
+}
+
+// ---------- 5-day cycle: Pull / Rest / Push / Legs / Rest ----------
+
+export const CYCLE: CycleDay[] = ["pull", "rest", "push", "legs", "rest"];
+
+function toUtcDays(isoDate: string): number {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/** Index (0–4) into CYCLE for a date, counted from the cycle start date. */
+export function cycleIndex(cycleStart: string, date: string): number {
+  const diff = toUtcDays(date) - toUtcDays(cycleStart);
+  return ((diff % CYCLE.length) + CYCLE.length) % CYCLE.length;
+}
+
+export function cycleDay(cycleStart: string, date: string): CycleDay {
+  return CYCLE[cycleIndex(cycleStart, date)];
+}
+
+// ---------- warm-ups ----------
+
+/** Warm-up sets as % of the first working-set weight: 50/70%, legs 20/50/70%. */
+export function warmupWeights(workingWeightKg: number, movement: Movement): number[] {
+  if (workingWeightKg <= 0) return [];
+  const pcts = movement === "legs" ? [0.2, 0.5, 0.7] : [0.5, 0.7];
+  return pcts.map((p) => roundToStep(workingWeightKg * p)).filter((w) => w > 0);
+}
+
+// ---------- Bodyweight Method ----------
+
+export const BW_SETS = 4;
+export const BW_REP_CAP = 15;
+export const BW_RIR_TO_PROGRESS = 2;
+
+/** Starting reps per set: 40–60% of tested max, we use the 50% midpoint. */
+export function bodyweightStartingReps(testedMax: number): number {
+  return Math.min(BW_REP_CAP, Math.max(1, Math.round(testedMax * 0.5)));
+}
+
+export function applyBodyweightTest(state: BodyweightState, maxReps: number): BodyweightState {
+  return {
+    ...state,
+    testedMax: maxReps,
+    repsPerSet: bodyweightStartingReps(maxReps),
+    needsRetest: false,
+  };
+}
+
+export type BodyweightOutcome = "add-rep" | "repeat" | "advance-variation";
+
+export function progressBodyweight(
+  state: BodyweightState,
+  sets: SetResult[]
+): { state: BodyweightState; outcome: BodyweightOutcome } {
+  const target = state.repsPerSet;
+  if (target == null) throw new Error("Bodyweight exercise has no prescription yet — run a test first.");
+
+  const working = sets.slice(0, BW_SETS);
+  const allHit = working.length === BW_SETS && working.every((s) => s.reps >= target);
+  if (!allHit) return { state, outcome: "repeat" };
+
+  if (target >= BW_REP_CAP) {
+    // 4×15 done: harder variation, then re-test.
+    return { state: { ...state, needsRetest: true }, outcome: "advance-variation" };
+  }
+
+  const lastRir = working[working.length - 1].rir ?? 0;
+  if (lastRir >= BW_RIR_TO_PROGRESS) {
+    return { state: { ...state, repsPerSet: Math.min(BW_REP_CAP, target + 1) }, outcome: "add-rep" };
+  }
+  return { state, outcome: "repeat" };
+}
+
+// ---------- 2-Set Method ----------
+
+export function twoSetTargets(isPullup: boolean): [number, number] {
+  return isPullup ? [8, 12] : [10, 15];
+}
+
+/** Back-off set is about 20–25% lighter; we use 22.5% and round to the plate step. */
+export function backoffWeight(topSetKg: number): number {
+  return Math.max(0, roundToStep(topSetKg * 0.775));
+}
+
+export type TwoSetOutcome = "add-weight" | "repeat";
+
+export function progressTwoSet(
+  state: TwoSetState,
+  isPullup: boolean,
+  sets: SetResult[]
+): { state: TwoSetState; outcome: TwoSetOutcome } {
+  const [t1, t2] = twoSetTargets(isPullup);
+  const hit = sets.length >= 2 && sets[0].reps >= t1 && sets[1].reps >= t2;
+  if (!hit) return { state, outcome: "repeat" };
+  return { state: { ...state, weightKg: state.weightKg + state.incrementKg }, outcome: "add-weight" };
+}
+
+export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, incrementKg = 5): Exercise {
+  return { ...exercise, state: { method: "two-set", weightKg: startingWeightKg, incrementKg } };
+}
+
+// ---------- prescriptions ----------
+
+export function prescribe(exercise: Exercise): Prescription {
+  const s = exercise.state;
+  if (s.method === "bodyweight") {
+    if (s.testedMax == null || s.repsPerSet == null || s.needsRetest) {
+      return {
+        kind: "test",
+        instruction: s.needsRetest
+          ? `You hit 4×${BW_REP_CAP}. Switch to a harder variation, then do one all-out set to set a new max.`
+          : `Baseline test: one all-out set of ${s.variation}, clean reps only.`,
+      };
+    }
+    return {
+      kind: "work",
+      method: "bodyweight",
+      warmups: [],
+      sets: Array.from({ length: BW_SETS }, () => ({ targetReps: s.repsPerSet as number })),
+      restMinutes: [3, 4],
+      instruction: `4 × ${s.repsPerSet} ${s.variation}. If the last set leaves 2+ reps in reserve, next time is 4 × ${Math.min(BW_REP_CAP, s.repsPerSet + 1)}.`,
+    };
+  }
+
+  const [t1, t2] = twoSetTargets(!!exercise.isPullup);
+  const back = backoffWeight(s.weightKg);
+  return {
+    kind: "work",
+    method: "two-set",
+    warmups: warmupWeights(s.weightKg, exercise.movement).map((weightKg) => ({ weightKg })),
+    sets: [
+      { targetReps: t1, weightKg: s.weightKg, toFailure: true },
+      { targetReps: t2, weightKg: back, toFailure: true },
+    ],
+    restMinutes: [5, 7],
+    instruction: `Set 1 to failure at ${s.weightKg} kg (target ${t1}). Set 2 to failure at ${back} kg (target ${t2}). Hit both → +${s.incrementKg} kg next time.`,
+  };
+}
+
+// ---------- level gates ----------
+
+/** Bodyweight → 2-Set: 15 pull-ups and 20 dips. */
+export function readyForTwoSet(pullupMax: number | null, dipMax: number | null): boolean {
+  return (pullupMax ?? 0) >= 15 && (dipMax ?? 0) >= 20;
+}
+
+/** 2-Set → skills + 5-Set/Powerlifting: 10 reps at +20 kg pull-ups and +40 kg dips. */
+export function readyForSkillsPhase(
+  pullupAddedKgFor10: number | null,
+  dipAddedKgFor10: number | null
+): boolean {
+  return (pullupAddedKgFor10 ?? 0) >= 20 && (dipAddedKgFor10 ?? 0) >= 40;
+}

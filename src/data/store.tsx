@@ -173,6 +173,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (next !== ex.state) await guard(need().set("exercises", ex.id, { ...ex, state: next } as unknown as Record<string, unknown>));
         }
         await guard(need().remove("logs", id));
+        // ...and drops its "<name>: found …" line from the session's results.
+        const item = log?.sessionKind === "find" && log.itemId ? state.items.find((i) => i.id === log.itemId) : undefined;
+        if (item?.results && log?.exerciseName) {
+          const results = replaceResultLine(item.results, findLinePrefix(log.exerciseName), null);
+          if (results !== item.results) await guard(need().merge("items", item.id, { results, updatedAt: nowIso(), updatedBy: "me" }));
+        }
       },
 
       logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId }) => {
@@ -234,7 +240,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items]);
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
 

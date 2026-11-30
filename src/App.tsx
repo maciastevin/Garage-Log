@@ -3,6 +3,7 @@ import { Mark } from "./components/Brand";
 import { ChartIcon, FuelIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
+import { useSheetSync } from "./lib/sheetSync";
 import LogHistory from "./screens/LogHistory";
 import Plan from "./screens/Plan";
 import Body from "./screens/Body";
@@ -31,6 +32,7 @@ export default function App() {
 function Shell() {
   const { runtime, loading, stale, error, setError } = useData();
   useGarminSync();
+  useSheetSync();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bodyOpen, setBodyOpen] = useState(false);

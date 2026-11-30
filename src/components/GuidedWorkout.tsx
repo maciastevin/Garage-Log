@@ -24,15 +24,15 @@ export function GuidedWorkout({
   exercise,
   prescription,
   sound,
-  fmt = (kg: number) => `${kg} kg`,
+  fmt,
   onClose,
   onSave,
 }: {
   exercise: Exercise;
   prescription: GuidedPrescription;
   sound: boolean;
-  /** Formats a stored kg weight in the user's unit. */
-  fmt?: (kg: number) => string;
+  /** Formats a stored kg weight in the user's unit (required: no raw-kg fallback). */
+  fmt: (kg: number) => string;
   onClose: () => void;
   onSave: (sets: SetResult[], note: string) => Promise<string>;
 }) {

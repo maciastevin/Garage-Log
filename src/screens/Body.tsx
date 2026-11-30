@@ -1,0 +1,82 @@
+import { TrendChart } from "../components/Charts";
+import { CloseIcon } from "../components/Icons";
+import { KG_PER_LB, type Settings } from "../data/model";
+import { useData } from "../data/store";
+import { dailyReadings, latestAverage, projectTarget, rollingAverage, type ScaleField } from "../engine/body";
+import { formatDay } from "../engine/dates";
+
+const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
+  { field: "bodyFatPct", title: "Body fat", kind: "pct" },
+  { field: "weightLb", title: "Weight", kind: "mass" },
+  { field: "muscleMassLb", title: "Muscle mass", kind: "mass" },
+  { field: "waterPct", title: "Water", kind: "pct" },
+];
+
+/** lb → the user's unit, 1 decimal. */
+function massOut(lb: number, s: Settings): number {
+  return s.weightUnit === "kg" ? Math.round(lb * KG_PER_LB * 10) / 10 : Math.round(lb * 10) / 10;
+}
+
+/** Body (BD-1): the four scale values as 7-day averages, with target lines and a projected date. */
+export default function Body({ onClose }: { onClose: () => void }) {
+  const { state } = useData();
+  const s = state.settings;
+  const targets = s.targets ?? {};
+
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Body">
+      <header className="overlay-head">
+        <div>
+          <p className="eyebrow">Scale · 7-day averages</p>
+          <h2>Body</h2>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
+      </header>
+      <div className="overlay-body scroll">
+        <p className="muted">
+          One reading moves with water and food. The bold line is your 7-day average; that's the number to watch. Dots are daily readings.
+        </p>
+        {FIELDS.map(({ field, title, kind }) => {
+          const unit = kind === "pct" ? "%" : s.weightUnit;
+          const conv = (v: number) => (kind === "mass" ? massOut(v, s) : v);
+          const readings = dailyReadings(state.logs, field);
+          const avg = rollingAverage(readings);
+          const latest = latestAverage(readings);
+          const targetLb = field === "bodyFatPct" ? targets.bodyFatPct : field === "weightLb" ? targets.weightLb : undefined;
+          const proj = targetLb != null ? projectTarget(readings, targetLb) : null;
+          return (
+            <article className="card" key={field}>
+              <p className="eyebrow">{title}</p>
+              <div className="headline">
+                <span className="headline-num">{latest ? conv(latest.value) : "–"}</span>
+                <span className="headline-unit">{unit} · 7-day avg</span>
+              </div>
+              {targetLb != null && (
+                <p className="projection">
+                  Target {conv(targetLb)} {unit}
+                  {proj === "reached"
+                    ? " · reached"
+                    : proj
+                      ? ` · on pace for ${formatDay(proj.date, false)} (${proj.perWeek > 0 ? "+" : ""}${kind === "mass" ? conv(proj.perWeek) : proj.perWeek} ${unit}/wk)`
+                      : readings.length
+                        ? " · projection after 2 weeks of weigh-ins"
+                        : ""}
+                </p>
+              )}
+              <TrendChart
+                title={`${title} 7-day average`}
+                unit={unit}
+                daily={readings.map((r) => ({ x: r.date, y: conv(r.value) }))}
+                average={avg.map((r) => ({ x: r.date, y: conv(r.value) }))}
+                target={targetLb != null ? conv(targetLb) : undefined}
+              />
+            </article>
+          );
+        })}
+        {targets.bodyFatPct == null && (
+          <p className="muted">Set a body fat target in Settings → Targets to see the target line and a projected date.</p>
+        )}
+      </div>
+    </div>
+  );
+}

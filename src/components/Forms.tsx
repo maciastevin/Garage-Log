@@ -68,36 +68,63 @@ export function RunForm({
   );
 }
 
+export interface WeighIn {
+  weightLb: number;
+  bodyFatPct?: number;
+  waterPct?: number;
+  muscleMassLb?: number;
+  note: string;
+}
+
+/** Everyday weigh-in (TD-4): the four scale values, one tap to save. Weight and muscle in the user's unit. */
 export function WeighInForm({
   settings,
   onSave,
   primary = true,
+  compact = false,
 }: {
   settings: Settings;
   primary?: boolean;
-  onSave: (w: { weightLb: number; bodyFatPct?: number; note: string }) => Promise<void>;
+  /** No note field: the Today card. */
+  compact?: boolean;
+  onSave: (w: WeighIn) => Promise<void>;
 }) {
   const [w, setW] = useState("");
   const [bf, setBf] = useState("");
+  const [water, setWater] = useState("");
+  const [muscle, setMuscle] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const unit = settings.weightUnit;
+
+  const num = (v: string) => {
+    const n = parseFloat(v);
+    return v.trim() && Number.isFinite(n) && n > 0 ? n : undefined;
+  };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const n = parseFloat(w);
-    if (!Number.isFinite(n) || n <= 0) return setErr("Enter your weight.");
-    const fat = bf ? parseFloat(bf) : undefined;
+    const n = num(w);
+    if (n == null) return setErr("Enter your weight.");
+    const fat = num(bf);
+    const wat = num(water);
+    if ((fat != null && fat >= 70) || (wat != null && wat >= 90)) return setErr("Body fat and water are percentages. Check the numbers.");
+    const mus = num(muscle);
     setErr(null);
     setBusy(true);
     try {
       await onSave({
         weightLb: Math.round(weightToLb(n, settings) * 10) / 10,
-        bodyFatPct: fat != null && Number.isFinite(fat) ? fat : undefined,
+        bodyFatPct: fat,
+        waterPct: wat,
+        muscleMassLb: mus != null ? Math.round(weightToLb(mus, settings) * 10) / 10 : undefined,
         note,
       });
       setW("");
       setBf("");
+      setWater("");
+      setMuscle("");
       setNote("");
     } finally {
       setBusy(false);
@@ -105,16 +132,24 @@ export function WeighInForm({
   }
 
   return (
-    <form className="grid-form" onSubmit={submit}>
+    <form className="grid-form weigh" onSubmit={submit}>
       <label className="set">
-        <span>Weight ({settings.weightUnit})</span>
+        <span>Weight ({unit})</span>
         <input inputMode="decimal" value={w} onChange={(e) => setW(e.target.value)} />
       </label>
       <label className="set">
         <span>Body fat %</span>
-        <input inputMode="decimal" value={bf} onChange={(e) => setBf(e.target.value)} placeholder="optional" />
+        <input inputMode="decimal" value={bf} onChange={(e) => setBf(e.target.value)} />
       </label>
-      <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="set">
+        <span>Water %</span>
+        <input inputMode="decimal" value={water} onChange={(e) => setWater(e.target.value)} />
+      </label>
+      <label className="set">
+        <span>Muscle ({unit})</span>
+        <input inputMode="decimal" value={muscle} onChange={(e) => setMuscle(e.target.value)} />
+      </label>
+      {!compact && <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
         <button type="submit" className={primary ? "primary" : undefined} disabled={busy}>Log weigh-in</button>

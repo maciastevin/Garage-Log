@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { AreaTags } from "../components/Brand";
+import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
-import { ChevronLeft, ChevronRight } from "../components/Icons";
+import { CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
 import { StrengthCard } from "../components/StrengthCard";
 import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
@@ -9,6 +9,8 @@ import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/
 import { cycleDay } from "../engine/progression";
 import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
+import { itemQualities } from "../engine/qualities";
+import { dailyReadings, latestAverage } from "../engine/body";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
@@ -23,7 +25,7 @@ function dayOrder(i: PlanItem): number {
   return i.start === i.end ? 1 : 2;
 }
 
-export default function Today() {
+export default function Today({ onOpenBody }: { onOpenBody: () => void }) {
   const { state } = useData();
   const today = localToday();
   const [date, setDate] = useState(today);
@@ -90,6 +92,8 @@ export default function Today() {
         sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} next={s.id === nextId} />)
       )}
 
+      <WeighInCard date={date} onOpenBody={onOpenBody} />
+
       <AskClaude />
     </section>
   );
@@ -135,7 +139,11 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
   return (
     <article className={done ? "card session done" : next ? "card session next" : "card session"}>
       <div className="card-head">
-        <AreaTags area={item.area} title={item.title} extra={item.area === "Strength" && /test/i.test(item.title) ? ["Max test"] : undefined} />
+        <Tags
+          qualities={itemQualities(item, item.area === "Strength" ? exercisesForSession(item.title, state.exercises, item.exercises) : [])}
+          area={item.area}
+          extra={item.area === "Strength" && isTestSession(item.title) ? ["Max test"] : undefined}
+        />
         {done ? (
           <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
         ) : (
@@ -174,22 +182,11 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
       )}
 
       {item.area === "Review" && !done && (
-        <>
-          <WeighInForm
-            settings={state.settings}
-            primary={next}
-            onSave={async (w) => {
-              await actions.addLog({ date, kind: "weigh-in", itemId: item.id, title: "Weigh-in", ...w, note: w.note || undefined });
-              const line = `Weigh-in ${showWeight(w.weightLb, state.settings)}${w.bodyFatPct ? `, ${w.bodyFatPct}% fat` : ""}`;
-              await actions.updateItem(item.id, { results: appendResult(line) });
-            }}
-          />
-          <div className="actions">
-            <button onClick={() => actions.addRequest(`Weekly review for the week ending ${date}: read my logs and set next week's numbers.`)}>
-              Ask Claude for the weekly review
-            </button>
-          </div>
-        </>
+        <div className="actions">
+          <button onClick={() => actions.addRequest(`Weekly review for the week ending ${date}: read my logs and set next week's numbers.`)}>
+            Ask Claude for the weekly review
+          </button>
+        </div>
       )}
 
       {!collapsed && item.results && <pre className="results">{item.results}</pre>}
@@ -245,23 +242,20 @@ function nextDayLabel(items: PlanItem[], exercises: Exercise[], ex: Exercise, da
 
 function FreeDay({ date }: { date: string }) {
   const { state, actions } = useData();
-  const [mode, setMode] = useState<"none" | "run" | "weigh" | "strength">("none");
+  const [mode, setMode] = useState<"none" | "run" | "strength">("none");
   return (
     <article className="card">
       <h2>Rest day</h2>
       <p className="muted">Walk, stretch, sleep. Recovery is when you get stronger. Log something if you did it anyway.</p>
       <div className="chips-row">
-        {(["run", "weigh", "strength"] as const).map((m) => (
+        {(["run", "strength"] as const).map((m) => (
           <button key={m} className={mode === m ? "chip on" : "chip"} onClick={() => setMode(mode === m ? "none" : m)}>
-            {m === "run" ? "Run" : m === "weigh" ? "Weigh-in" : "Strength"}
+            {m === "run" ? "Run" : "Strength"}
           </button>
         ))}
       </div>
       {mode === "run" && (
         <RunForm settings={state.settings} onSave={(r) => actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined })} />
-      )}
-      {mode === "weigh" && (
-        <WeighInForm settings={state.settings} onSave={(w) => actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined })} />
       )}
       {mode === "strength" &&
         state.exercises.map((ex) => (
@@ -307,3 +301,57 @@ function AskClaude() {
   );
 }
 
+
+/** Everyday weigh-in (TD-4): four scale values, one tap; after saving, today's reading and the 7-day average. */
+function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => void }) {
+  const { state, actions } = useData();
+  const s = state.settings;
+  const [again, setAgain] = useState(false);
+  const todays = state.logs
+    .filter((l) => l.kind === "weigh-in" && l.date === date && l.weightLb)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const avg = latestAverage(dailyReadings(state.logs.filter((l) => l.date <= date), "weightLb"));
+  const fatAvg = latestAverage(dailyReadings(state.logs.filter((l) => l.date <= date), "bodyFatPct"));
+
+  return (
+    <article className="card">
+      <div className="row-between">
+        <div>
+          <p className="eyebrow">Weigh-in · 15 sec</p>
+          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>Scale</h2>
+        </div>
+        <button className="link-btn" onClick={onOpenBody}>Body trends</button>
+      </div>
+      {todays && !again ? (
+        <>
+          <div className="weigh-done" style={{ marginTop: 10 }}>
+            <span className="tick-box"><CheckIcon /></span>
+            <div style={{ flex: 1 }}>
+              <div>
+                {showWeight(todays.weightLb!, s)}
+                {todays.bodyFatPct != null ? ` · ${todays.bodyFatPct}% fat` : ""}
+                {todays.waterPct != null ? ` · ${todays.waterPct}% water` : ""}
+                {todays.muscleMassLb != null ? ` · ${showWeight(todays.muscleMassLb, s)} muscle` : ""}
+              </div>
+              <div className="mono muted">
+                7-day avg {avg ? showWeight(avg.value, s) : "–"}
+                {fatAvg ? ` · ${fatAvg.value}% fat` : ""}
+              </div>
+            </div>
+          </div>
+          <button className="link-btn" onClick={() => setAgain(true)}>Weigh in again</button>
+        </>
+      ) : (
+        <WeighInForm
+          settings={s}
+          primary={false}
+          compact
+          onSave={async (w) => {
+            await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined });
+            setAgain(false);
+          }}
+        />
+      )}
+    </article>
+  );
+}

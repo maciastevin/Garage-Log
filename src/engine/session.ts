@@ -10,10 +10,10 @@ export function defaultExercises(): Exercise[] {
     needsRetest: false,
   });
   return [
-    { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: untested("Strict pull-up") },
-    { id: "dips", name: "Dips", movement: "push", state: untested("Ring or bar dip") },
-    { id: "pushups", name: "Push-ups", movement: "push", state: untested("Push-up") },
-    { id: "squats", name: "Squats", movement: "legs", state: untested("Bodyweight squat") },
+    { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, qualities: ["strength", "gymnastics"], state: untested("Strict pull-up") },
+    { id: "dips", name: "Dips", movement: "push", qualities: ["strength", "gymnastics"], state: untested("Ring or bar dip") },
+    { id: "pushups", name: "Push-ups", movement: "push", qualities: ["strength"], state: untested("Push-up") },
+    { id: "squats", name: "Squats", movement: "legs", qualities: ["strength"], state: untested("Bodyweight squat") },
   ];
 }
 

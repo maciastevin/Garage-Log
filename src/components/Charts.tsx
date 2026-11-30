@@ -207,3 +207,86 @@ export function Meter({ label, value, target, suffix = "" }: { label: string; va
     </div>
   );
 }
+
+/**
+ * Scale trend (GL-6): faint daily dots under a bold 7-day average line, optional dashed target line.
+ * Values are already in display units.
+ */
+export function TrendChart({
+  daily,
+  average,
+  target,
+  unit,
+  title,
+}: {
+  daily: { x: string; y: number }[];
+  average: { x: string; y: number }[];
+  target?: number;
+  unit: string;
+  title: string;
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (daily.length === 0) return <p className="muted empty-chart">No weigh-ins yet.</p>;
+  const dates = daily.map((p) => p.x);
+  const x0 = Date.parse(dates[0]);
+  const x1 = Date.parse(dates[dates.length - 1]);
+  const ys = [...daily.map((p) => p.y), ...(target != null ? [target] : [])];
+  let yMin = Math.min(...ys);
+  let yMax = Math.max(...ys);
+  if (yMin === yMax) {
+    yMin -= 1;
+    yMax += 1;
+  }
+  const padY = (yMax - yMin) * 0.12;
+  yMin -= padY;
+  yMax += padY;
+  const sx = (x: string) => (x1 === x0 ? (PAD.l + W - PAD.r) / 2 : PAD.l + ((Date.parse(x) - x0) / (x1 - x0)) * (W - PAD.l - PAD.r));
+  const sy = (y: number) => H - PAD.b - ((y - yMin) / (yMax - yMin)) * (H - PAD.t - PAD.b);
+  const yt = ticks(yMin, yMax);
+  const xt = dates.length <= 3 ? dates : [dates[0], dates[Math.floor(dates.length / 2)], dates[dates.length - 1]];
+  const h = hover != null ? { d: daily[hover], a: average[hover] } : null;
+
+  return (
+    <figure className="chart">
+      <div className="readout" aria-live="polite">
+        {h ? `${formatDay(h.d.x)} · ${h.d.y} ${unit} · 7-day avg ${h.a?.y ?? "–"} ${unit}` : `Tap a day · ${unit}`}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
+        {yt.map((v) => (
+          <g key={v}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={sy(v)} y2={sy(v)} className="grid" />
+            <text x={PAD.l - 6} y={sy(v) + 4} className="axis" textAnchor="end">{v}</text>
+          </g>
+        ))}
+        {xt.map((d, i) => (
+          <text key={d} x={sx(d)} y={H - 6} className="axis" textAnchor={xt.length === 1 ? "middle" : i === 0 ? "start" : i === xt.length - 1 ? "end" : "middle"}>
+            {formatDay(d, false)}
+          </text>
+        ))}
+        {target != null && (
+          <line x1={PAD.l} x2={W - PAD.r} y1={sy(target)} y2={sy(target)} className="target-line" />
+        )}
+        {daily.map((p, i) => (
+          <g key={p.x} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)}>
+            <circle cx={sx(p.x)} cy={sy(p.y)} r={14} fill="transparent" />
+            <circle cx={sx(p.x)} cy={sy(p.y)} r={hover === i ? 5 : 3.5} className="daily-dot" />
+          </g>
+        ))}
+        {average.length > 1 && (
+          <polyline className="avg-line" fill="none" points={average.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ")} />
+        )}
+      </svg>
+      <details className="table-view">
+        <summary>Show as table</summary>
+        <table>
+          <thead><tr><th>Date</th><th>Reading</th><th>7-day avg</th></tr></thead>
+          <tbody>
+            {daily.map((p, i) => (
+              <tr key={p.x}><td>{p.x}</td><td>{p.y} {unit}</td><td>{average[i]?.y ?? ""} {unit}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  );
+}

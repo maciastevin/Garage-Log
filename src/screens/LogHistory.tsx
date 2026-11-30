@@ -1,5 +1,11 @@
-import { QualityTag, type Quality } from "../components/Brand";
+import { Tags } from "../components/Brand";
+import { logQualities } from "../engine/qualities";
 import { useState } from "react";
+import { RunForm, WeighInForm } from "../components/Forms";
+import { StrengthCard } from "../components/StrengthCard";
+import { canRerun } from "../engine/plan";
+import { localToday } from "../engine/dates";
+import { liftToKg } from "../lib/units";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
@@ -11,19 +17,26 @@ const FILTERS: { id: LogKind | "all"; label: string }[] = [
   { id: "run", label: "Runs" },
   { id: "weigh-in", label: "Weigh-ins" },
   { id: "mobility", label: "Mobility" },
+  { id: "meal", label: "Meals" },
 ];
 
 export default function LogHistory() {
   const { state, actions } = useData();
   const [filter, setFilter] = useState<LogKind | "all">("all");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const logs = state.logs
     .filter((l) => filter === "all" || l.kind === filter)
     .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
 
   return (
     <section>
-      <h1>Log</h1>
+      <div className="row-between">
+        <h1>Log</h1>
+        <button className="add-btn" onClick={() => setAdding(!adding)} aria-expanded={adding} aria-label="Add an entry">+</button>
+      </div>
+      {adding && <AddEntry onDone={() => setAdding(false)} />}
       <div className="chips-row">
         {FILTERS.map((f) => (
           <button key={f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
@@ -36,7 +49,7 @@ export default function LogHistory() {
             <div className="card-head">
               <span className="eyebrow">{formatDay(l.date)}</span>
               <span className="tags">
-                {LOG_QUALITY[l.kind] ? <QualityTag quality={LOG_QUALITY[l.kind]!} /> : <span className="tag plain">{l.kind}</span>}
+                <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
                 <span className="tag plain">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : "App"}</span>
               </span>
             </div>
@@ -44,8 +57,9 @@ export default function LogHistory() {
             <p>{describe(l, state.settings)}</p>
             {l.outcome && <p className="muted">{l.outcome}</p>}
             {l.note && <p className="note-text">{l.note}</p>}
+            {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
             <div className="card-foot">
-              <span />
+              {editing !== l.id && l.kind !== "photo-set" ? <button className="link-btn" onClick={() => setEditing(l.id)}>Edit</button> : <span />}
               {confirm === l.id ? (
                 <span className="actions">
                   <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
@@ -61,8 +75,6 @@ export default function LogHistory() {
     </section>
   );
 }
-
-const LOG_QUALITY: Record<string, Quality | undefined> = { strength: "strength", run: "endurance", mobility: "mobility" };
 
 function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
   switch (l.kind) {
@@ -80,9 +92,192 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
         l.distanceMi && l.durationMin ? paceLabel(l.distanceMi, l.durationMin, s) : "",
         l.avgHr ? `${l.avgHr} bpm` : "",
       ].filter(Boolean).join(" · ");
+    case "photo-set":
+      return `Front, side and back photos in Google Drive${l.claudeNote ? " · Claude note" : ""}`;
+    case "meal":
+      return [`${l.kcal ?? 0} kcal`, `${l.proteinG ?? 0} g protein`, l.carbsG != null ? `${l.carbsG} g carbs` : "", l.fatG != null ? `${l.fatG} g fat` : "", l.time ?? ""]
+        .filter(Boolean)
+        .join(" · ");
     case "weigh-in":
-      return [l.weightLb ? showWeight(l.weightLb, s) : "", l.bodyFatPct ? `${l.bodyFatPct}% body fat` : ""].filter(Boolean).join(" · ");
+      return [
+        l.weightLb ? showWeight(l.weightLb, s) : "",
+        l.bodyFatPct ? `${l.bodyFatPct}% body fat` : "",
+        l.waterPct ? `${l.waterPct}% water` : "",
+        l.muscleMassLb ? `${showWeight(l.muscleMassLb, s)} muscle` : "",
+      ].filter(Boolean).join(" · ");
     default:
       return "Done";
   }
+}
+
+/** LG-3: edit an entry. Lift sets re-run the progression only on the lift's latest entry; older ones keep date and note. */
+function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
+  const { state, actions } = useData();
+  const unit = state.settings.weightUnit;
+  const ex = state.exercises.find((e) => e.id === log.exerciseId);
+  const rerun = canRerun(log, ex, state.logs);
+  const [date, setDate] = useState(log.date);
+  const [note, setNote] = useState(log.note ?? "");
+  const [f, setF] = useState<Record<string, string>>(() => ({
+    distanceMi: log.distanceMi != null ? String(log.distanceMi) : "",
+    durationMin: log.durationMin != null ? String(log.durationMin) : "",
+    avgHr: log.avgHr != null ? String(log.avgHr) : "",
+    weightLb: log.weightLb != null ? String(log.weightLb) : "",
+    bodyFatPct: log.bodyFatPct != null ? String(log.bodyFatPct) : "",
+    waterPct: log.waterPct != null ? String(log.waterPct) : "",
+    muscleMassLb: log.muscleMassLb != null ? String(log.muscleMassLb) : "",
+    title: log.title ?? "",
+    kcal: log.kcal != null ? String(log.kcal) : "",
+    proteinG: log.proteinG != null ? String(log.proteinG) : "",
+    time: log.time ?? "",
+  }));
+  const [reps, setReps] = useState<string[]>((log.sets ?? []).map((x) => String(x.reps)));
+  const [wts, setWts] = useState<string[]>((log.sets ?? []).map((x) => (x.weightKg != null ? String(unit === "lb" ? Math.round(x.weightKg / 0.45359237) : x.weightKg) : "")));
+  const [msg, setMsg] = useState<string | null>(null);
+  const num = (k: string) => {
+    const v = parseFloat(f[k]);
+    return f[k].trim() && Number.isFinite(v) ? v : undefined;
+  };
+  const field = (k: string, label: string, mode: "decimal" | "text" = "decimal") => (
+    <label className="set" key={k}>
+      <span>{label}</span>
+      <input inputMode={mode} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+    </label>
+  );
+
+  async function save() {
+    const base: Partial<LogEntry> = { date, note: note.trim() || undefined };
+    if (log.kind === "run") Object.assign(base, { distanceMi: num("distanceMi"), durationMin: num("durationMin"), avgHr: num("avgHr") });
+    if (log.kind === "weigh-in") Object.assign(base, { weightLb: num("weightLb"), bodyFatPct: num("bodyFatPct"), waterPct: num("waterPct"), muscleMassLb: num("muscleMassLb") });
+    if (log.kind === "meal") Object.assign(base, { title: f.title.trim() || log.title, kcal: num("kcal") ?? 0, proteinG: num("proteinG") ?? 0, time: f.time || undefined });
+    await actions.updateLog(log.id, base);
+    if (log.kind === "strength" && rerun && log.sets) {
+      const sets = log.sets.map((x, i) => ({
+        ...x,
+        reps: Math.max(0, parseInt(reps[i] ?? "", 10) || 0),
+        weightKg: x.weightKg != null ? Math.round(liftToKg(parseFloat(wts[i]) || 0, unit) * 100) / 100 || x.weightKg : undefined,
+      }));
+      const changed = sets.some((x, i) => x.reps !== log.sets![i].reps || x.weightKg !== log.sets![i].weightKg);
+      if (changed) {
+        const out = await actions.editStrengthSets(log, sets);
+        setMsg(out);
+        return;
+      }
+    }
+    onDone();
+  }
+
+  return (
+    <div className="edit-entry">
+      <div className="grid-form">
+        <label className="set">
+          <span>Date</span>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        {log.kind === "run" && [field("distanceMi", "Distance (mi)"), field("durationMin", "Minutes"), field("avgHr", "Avg HR")]}
+        {log.kind === "weigh-in" && [field("weightLb", "Weight (lb)"), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", "Muscle (lb)")]}
+        {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("time", "Time (HH:MM)", "text")]}
+        {log.kind === "strength" &&
+          (rerun ? (
+            (log.sets ?? []).map((x, i) => (
+              <div className="set" key={i}>
+                <span>Set {i + 1}</span>
+                {x.weightKg != null && (
+                  <input aria-label={`Set ${i + 1} weight (${unit})`} inputMode="decimal" value={wts[i] ?? ""} onChange={(e) => setWts(wts.map((v, j) => (j === i ? e.target.value : v)))} />
+                )}
+                <input aria-label={`Set ${i + 1} reps`} inputMode="numeric" value={reps[i] ?? ""} onChange={(e) => setReps(reps.map((v, j) => (j === i ? e.target.value : v)))} />
+              </div>
+            ))
+          ) : (
+            <p className="muted span">Later sessions already built on these sets, so only the date and note can change here.</p>
+          ))}
+        <input className="note span" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+        {log.kind === "strength" && rerun && <p className="muted span">Changing sets re-runs the progression for {log.exerciseName}.</p>}
+        {msg && <p className="saved span">✓ {msg}</p>}
+        <div className="actions span">
+          {msg ? <button onClick={onDone}>Close</button> : <button className="primary" onClick={save}>Save</button>}
+          {!msg && <button className="link-btn" onClick={onDone}>Cancel</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** LG-3 "+": add any entry for any date. */
+function AddEntry({ onDone }: { onDone: () => void }) {
+  const { state, actions } = useData();
+  const [date, setDate] = useState(localToday());
+  const [kind, setKind] = useState<"run" | "weigh-in" | "meal" | "mobility" | "strength">("run");
+  const [exId, setExId] = useState(state.exercises[0]?.id ?? "");
+  const [meal, setMeal] = useState({ title: "", kcal: "", proteinG: "" });
+  const [mob, setMob] = useState("Mobility");
+  const ex = state.exercises.find((e) => e.id === exId);
+  const kinds = [
+    ["run", "Run"],
+    ["weigh-in", "Weigh-in"],
+    ["meal", "Meal"],
+    ["mobility", "Mobility"],
+    ["strength", "Lift"],
+  ] as const;
+  return (
+    <article className="card">
+      <div className="row-between">
+        <h2 style={{ fontSize: "1.4rem" }}>Add an entry</h2>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" style={{ width: "auto" }} />
+      </div>
+      <div className="chips-row">
+        {kinds.map(([k, label]) => (
+          <button key={k} className={kind === k ? "chip on" : "chip"} onClick={() => setKind(k)}>{label}</button>
+        ))}
+      </div>
+      {kind === "run" && <RunForm settings={state.settings} onSave={async (r) => { await actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined }); onDone(); }} />}
+      {kind === "weigh-in" && <WeighInForm settings={state.settings} onSave={async (w) => { await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined }); onDone(); }} />}
+      {kind === "meal" && (
+        <div className="grid-form">
+          <label className="set span"><span>Meal</span><input value={meal.title} onChange={(e) => setMeal({ ...meal, title: e.target.value })} /></label>
+          <label className="set"><span>Calories</span><input inputMode="numeric" value={meal.kcal} onChange={(e) => setMeal({ ...meal, kcal: e.target.value })} /></label>
+          <label className="set"><span>Protein (g)</span><input inputMode="numeric" value={meal.proteinG} onChange={(e) => setMeal({ ...meal, proteinG: e.target.value })} /></label>
+          <div className="actions span">
+            <button
+              className="primary"
+              disabled={!meal.title.trim() || !(parseFloat(meal.kcal) >= 0)}
+              onClick={async () => {
+                await actions.logMeal({ date, title: meal.title.trim(), kcal: Math.round(parseFloat(meal.kcal)), proteinG: Math.round(parseFloat(meal.proteinG) || 0) });
+                onDone();
+              }}
+            >
+              Save meal
+            </button>
+          </div>
+        </div>
+      )}
+      {kind === "mobility" && (
+        <div className="actions">
+          <input value={mob} onChange={(e) => setMob(e.target.value)} aria-label="What you did" />
+          <button className="primary" onClick={async () => { await actions.addLog({ date, kind: "mobility", title: mob.trim() || "Mobility" }); onDone(); }}>Save</button>
+        </div>
+      )}
+      {kind === "strength" && (
+        <>
+          <label className="set">
+            <span>Exercise</span>
+            <select value={exId} onChange={(e) => setExId(e.target.value)}>
+              {state.exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+          </label>
+          {ex && (
+            <StrengthCard
+              key={ex.id}
+              exercise={ex}
+              forceTest={false}
+              sound={state.settings.restSound}
+              unit={state.settings.weightUnit}
+              loggedToday={null}
+              onSave={(k, sets, note) => actions.logStrength({ exercise: ex, kind: k, sets, date, note })}
+            />
+          )}
+        </>
+      )}
+    </article>
+  );
 }

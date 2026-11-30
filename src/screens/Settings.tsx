@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { CloseIcon, PersonIcon } from "../components/Icons";
-import type { AppState, Settings as SettingsT } from "../data/model";
+import { KG_PER_LB, type AppState, type Goal, type Settings as SettingsT, type Targets } from "../data/model";
+import { GOAL_MEASURES, goalProgress } from "../engine/plan";
 import { newId, useData } from "../data/store";
 import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
 import type { Exercise, Movement } from "../engine/types";
-import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
+import { mcpErrorText, SHEETS } from "../lib/mcp";
+import { createSheet, requestSheetSync, useSheetStatus } from "../lib/sheetSync";
 import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
 import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
@@ -67,12 +69,164 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </label>
         </article>
 
+        <TargetsSection />
+        <GoalsSection />
         <ExercisesSection />
         <DriveSection />
         <GarminSection />
         <DataSection />
+        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
+  );
+}
+
+/** TD-3: which exercise to do instead when training in the garage (it keeps its own progression). */
+function VariantPicker({ ex, onSave }: { ex: Exercise; onSave: (e: Exercise) => void }) {
+  const { state } = useData();
+  const others = state.exercises.filter((x) => x.id !== ex.id && x.movement === ex.movement);
+  if (!others.length) return null;
+  return (
+    <label className="set">
+      <span>In the garage, do instead</span>
+      <select
+        value={ex.variants?.garage ?? ""}
+        onChange={(e) => onSave({ ...ex, variants: { ...ex.variants, garage: e.target.value || undefined } })}
+      >
+        <option value="">Same exercise</option>
+        {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** ST-2: add, change and retire goals (PR-4 shows the active ones). */
+function GoalsSection() {
+  const { state, actions } = useData();
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [measure, setMeasure] = useState<Goal["measure"]>("pullups-max");
+  const [target, setTarget] = useState("");
+  const [date, setDate] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+
+  async function add() {
+    const t = parseFloat(target);
+    if (!title.trim() || !Number.isFinite(t) || t <= 0) return setErr("Name the goal and give it a target number.");
+    const start = goalProgress({ id: "x", title, measure, target: t, status: "active" }, state.logs, state.exercises, today).current ?? undefined;
+    await actions.saveGoal({ id: newId("g-"), title: title.trim(), measure, target: t, start, date: date || undefined, status: "active", createdAt: new Date().toISOString() });
+    setAdding(false);
+    setTitle("");
+    setTarget("");
+    setDate("");
+    setErr(null);
+  }
+
+  const goals = [...state.goals].sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
+  return (
+    <article className="card">
+      <h2>Goals</h2>
+      <p className="muted">One number per goal. Active goals show on Progress.</p>
+      <ul className="plain">
+        {goals.map((g) => (
+          <li key={g.id} className={g.status !== "active" ? "past" : ""}>
+            <div className="row-between">
+              <span>
+                <strong>{g.title}</strong> <span className="mono muted">{GOAL_MEASURES.find((m) => m.id === g.measure)?.label} → {g.target}{g.date ? ` by ${g.date}` : ""}{g.status !== "active" ? ` · ${g.status}` : ""}</span>
+              </span>
+              {g.status === "active" ? (
+                <span className="actions" style={{ margin: 0 }}>
+                  {g.measure === "manual" && (
+                    <input
+                      aria-label={`${g.title} current value`}
+                      inputMode="decimal"
+                      style={{ width: 90 }}
+                      defaultValue={g.current ?? ""}
+                      onBlur={(e) => {
+                        const v = parseFloat(e.target.value);
+                        if (Number.isFinite(v) && v !== g.current) actions.saveGoal({ ...g, current: v });
+                      }}
+                    />
+                  )}
+                  <button onClick={() => actions.saveGoal({ ...g, status: "done" })}>Done</button>
+                  <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "retired" })}>Retire</button>
+                </span>
+              ) : (
+                <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "active" })}>Reactivate</button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <div className="grid-form">
+          <label className="set span">
+            <span>Goal</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 15 strict pull-ups" />
+          </label>
+          <label className="set">
+            <span>Measure</span>
+            <select value={measure} onChange={(e) => setMeasure(e.target.value as Goal["measure"])}>
+              {GOAL_MEASURES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>
+          <label className="set">
+            <span>Target</span>
+            <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+          <label className="set">
+            <span>By (optional)</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          {err && <p className="error span">{err}</p>}
+          <div className="actions span">
+            <button className="primary" onClick={add}>Add goal</button>
+            <button className="link-btn" onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="actions"><button onClick={() => setAdding(true)}>Add a goal</button></div>
+      )}
+    </article>
+  );
+}
+
+/** ST-1: targets Claude sets at the weekly review; editable here. Body weights in the user's unit. */
+function TargetsSection() {
+  const { state, actions } = useData();
+  const s = state.settings;
+  const t = s.targets ?? {};
+  const kgUnit = s.weightUnit === "kg";
+  const toUnit = (lb?: number) => (lb == null ? "" : String(kgUnit ? Math.round(lb * KG_PER_LB * 10) / 10 : lb));
+  const fromUnit = (v: number) => Math.round((kgUnit ? v / KG_PER_LB : v) * 10) / 10;
+
+  function save(key: keyof Targets, raw: string, conv?: (n: number) => number) {
+    const n = parseFloat(raw);
+    const v = raw.trim() && Number.isFinite(n) && n > 0 ? (conv ? conv(n) : Math.round(n * 10) / 10) : undefined;
+    if (v === t[key]) return;
+    actions.saveSettings({ targets: { ...t, [key]: v } });
+  }
+
+  const field = (label: string, key: keyof Targets, value: string | number | undefined, conv?: (n: number) => number) => (
+    <label className="set">
+      <span>{label}</span>
+      <input inputMode="decimal" defaultValue={value ?? ""} key={String(value ?? "")} onBlur={(e) => save(key, e.target.value, conv)} />
+    </label>
+  );
+
+  return (
+    <article className="card">
+      <h2>Targets</h2>
+      <p className="muted">Claude sets these at your weekly review. Change them any time.</p>
+      <div className="grid-form">
+        {field("Calories / day", "kcal", t.kcal)}
+        {field("Protein (g) / day", "proteinG", t.proteinG)}
+        {field("Photos every (days)", "photoEveryDays", t.photoEveryDays ?? 14)}
+        {field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)}
+        {field(`Weight goal (${s.weightUnit})`, "weightLb", toUnit(t.weightLb), fromUnit)}
+      </div>
+    </article>
   );
 }
 
@@ -84,7 +238,6 @@ function Segmented({ label, value, options, onChange }: { label: string; value: 
         {options.map((o) => (
           <button key={o} className={o === value ? "on" : ""} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>
         ))}
-        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
   );
@@ -170,6 +323,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
             <span>Name</span>
             <input defaultValue={ex.name} onBlur={(e) => e.target.value.trim() && e.target.value !== ex.name && save({ ...ex, name: e.target.value.trim() })} />
           </label>
+          <VariantPicker ex={ex} onSave={save} />
           {s.method === "bodyweight" ? (
             <>
               <label className="set">
@@ -247,25 +401,24 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
   );
 }
 
+/** GL-10: two-way Google Sheet backup of the plan and the log. */
 function DriveSection() {
   const { state, actions, runtime } = useData();
+  const st = useSheetStatus();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const drive = state.settings.drive;
+  const sheet = state.settings.sheet;
   const available = !!runtime?.mcp;
 
-  async function run() {
+  async function create() {
     if (!runtime?.mcp) return;
     setBusy(true);
     setErr(null);
-    setMsg(null);
     try {
-      const r = await exportToDrive(runtime.mcp, state.logs, state.settings);
-      await actions.saveSettings({ drive: r.drive });
-      setMsg(drive ? (r.added ? `Added ${r.added} new row${r.added === 1 ? "" : "s"}.` : "Already up to date.") : `Created the sheet with ${r.added} rows.`);
+      const made = await createSheet(runtime.mcp);
+      await actions.saveSettings({ sheet: made }); // the sync hook fills it right away
     } catch (e) {
-      setErr(mcpErrorText(e, (e as { server?: string })?.server ?? DRIVE));
+      setErr(mcpErrorText(e, (e as { server?: string })?.server ?? SHEETS));
     } finally {
       setBusy(false);
     }
@@ -273,26 +426,36 @@ function DriveSection() {
 
   return (
     <article className="card">
-      <h2>Google Drive</h2>
+      <h2>Google Sheet backup</h2>
       <p className="muted">
-        {drive
-          ? `Exports to your "Garage Log — training log" sheet. Last sync ${drive.lastExportAt.slice(0, 10)}.`
-          : "Copy every log into a Google Sheet in your Drive. After that, each sync adds only new rows."}
+        A copy of your plan and log in a Google Sheet (tabs Plan, Log, Body, Fuel), so you can keep training if Claude or the app is down.
+        The app writes every change to it. Rows you add or edit in the sheet come into the app the next time it opens.
       </p>
-      {drive?.url.startsWith("https://") && (
-        <p><a href={drive.url} target="_blank" rel="noreferrer">Open the sheet</a></p>
-      )}
-      {available ? (
-        <div className="actions">
-          <button className="primary" onClick={run} disabled={busy}>{busy ? "Working…" : drive ? "Sync new logs" : "Create sheet"}</button>
-          {drive && (
-            <button className="link-btn" onClick={() => actions.saveSettings({ drive: undefined })}>Start a new sheet next time</button>
+      {sheet ? (
+        <>
+          {sheet.url.startsWith("https://") && <p><a href={sheet.url} target="_blank" rel="noreferrer">Open the Garage Log sheet</a></p>}
+          <p className="mono muted">
+            {st.state === "syncing" ? "Syncing…" : sheet.lastSyncAt ? `Last synced ${sheet.lastSyncAt.slice(0, 16).replace("T", " ")} UTC` : "Not synced yet"}
+            {st.state === "ok" && (st.lastAdded || st.lastEdited) ? ` · from the sheet: ${st.lastAdded ?? 0} new, ${st.lastEdited ?? 0} edited` : ""}
+          </p>
+          <p className="muted">
+            In the sheet: add a row with no id to add an entry. Edit dates, titles, status, notes, weigh-ins and meals freely. Lift sets are read-only there, and deleting a row doesn't delete anything in the app.
+          </p>
+          {available && (
+            <div className="actions">
+              <button onClick={() => requestSheetSync()} disabled={st.state === "syncing"}>Sync now</button>
+              <button className="link-btn" onClick={() => actions.saveSettings({ sheet: undefined })}>Stop using this sheet</button>
+            </div>
           )}
+          {st.message && <p className={st.state === "error" ? "error" : "muted"}>{st.message}</p>}
+        </>
+      ) : available ? (
+        <div className="actions">
+          <button onClick={create} disabled={busy}>{busy ? "Creating…" : "Create the sheet"}</button>
         </div>
       ) : (
-        <p className="muted">Open Garage Log inside Claude to use Google Drive.</p>
+        <p className="muted">Open Garage Log inside Claude to use Google Sheets.</p>
       )}
-      {msg && <p className="saved">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </article>
   );

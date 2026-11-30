@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import type { Food, LogEntry } from "../data/model";
+import { averageIntake, dayTotals, mealFields, mealSlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+
+const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
+  id: `${date}-${title}`,
+  date,
+  kind: "meal",
+  createdAt: `${date}T12:00:00Z`,
+  source: "app",
+  title,
+  kcal,
+  proteinG,
+  time,
+});
+
+const logs: LogEntry[] = [
+  meal("2026-12-01", "Eggs and toast", 450, 30, "07:15"),
+  meal("2026-12-01", "Chicken rice bowl", 640, 48, "12:30"),
+  meal("2026-12-01", "Steak and potatoes", 900, 60, "18:45"),
+  meal("2026-12-02", "Shake", 300, 50, "15:30"),
+  meal("2026-12-02", "Eggs and toast", 450, 30, "07:00"),
+  { id: "w", date: "2026-12-02", kind: "weigh-in", createdAt: "x", source: "app", weightLb: 180 },
+];
+
+describe("fuel", () => {
+  it("totals a day and orders meals by time", () => {
+    expect(dayTotals(logs, "2026-12-01")).toEqual({ kcal: 1990, proteinG: 138, carbsG: 0, fatG: 0, meals: 3 });
+    expect(mealsOn(logs, "2026-12-02").map((m) => m.title)).toEqual(["Eggs and toast", "Shake"]);
+    expect(dayTotals(logs, "2026-12-05").meals).toBe(0);
+  });
+
+  it("averages only days with meals, before today", () => {
+    // Dec 3: days Dec 2 and Dec 1 have meals (750 and 1990).
+    expect(averageIntake(logs, "2026-12-03")).toEqual({ kcal: 1370, proteinG: 109, daysLogged: 2 });
+    // Today's meals don't count yet.
+    expect(averageIntake(logs, "2026-12-02")).toEqual({ kcal: 1990, proteinG: 138, daysLogged: 1 });
+    expect(averageIntake(logs, "2026-11-01")).toBeNull();
+  });
+
+  it("slots meals by time of day", () => {
+    expect(mealSlot("07:15")).toBe("Breakfast");
+    expect(mealSlot("12:30")).toBe("Lunch");
+    expect(mealSlot("15:30")).toBe("Snack");
+    expect(mealSlot("18:45")).toBe("Dinner");
+    expect(mealSlot("23:00")).toBe("Snack");
+    expect(mealSlot(undefined)).toBe("Snack");
+  });
+
+  it("groups yesterday's meals for one-tap repeats", () => {
+    const g = yesterdaysSlots(logs, "2026-12-02");
+    expect(g.map((x) => [x.slot, x.kcal, x.proteinG])).toEqual([
+      ["Breakfast", 450, 30],
+      ["Lunch", 640, 48],
+      ["Dinner", 900, 60],
+    ]);
+  });
+
+  it("ranks saved foods by use, then recency", () => {
+    const foods: Food[] = [
+      { id: "a", name: "A", kcal: 1, proteinG: 1, uses: 1, lastUsedAt: "2026-12-02" },
+      { id: "b", name: "B", kcal: 1, proteinG: 1, uses: 5, lastUsedAt: "2026-11-01" },
+      { id: "c", name: "C", kcal: 1, proteinG: 1, uses: 1, lastUsedAt: "2026-12-03" },
+    ];
+    expect(rankFoods(foods).map((f) => f.id)).toEqual(["b", "c", "a"]);
+  });
+
+  it("copies food fields for a repeat", () => {
+    expect(mealFields({ id: "f", name: "Shake", kcal: 300, proteinG: 50 })).toEqual({ title: "Shake", kcal: 300, proteinG: 50, carbsG: undefined, fatG: undefined });
+    expect(mealFields(logs[0]).title).toBe("Eggs and toast");
+  });
+});

@@ -3,6 +3,7 @@ import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine } from ".
 import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
+import { LESSON_PACK, type Lesson } from "./lessons";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -10,6 +11,8 @@ import {
   type AppState,
   type ClaudeRequest,
   type CollectionName,
+  type Food,
+  type Goal,
   type LogEntry,
   type PlanItem,
   type Settings,
@@ -29,6 +32,8 @@ interface Actions {
   addLog(log: Omit<LogEntry, "id" | "createdAt" | "source"> & Partial<Pick<LogEntry, "id" | "source">>): Promise<void>;
   addLogs(logs: LogEntry[]): Promise<number>;
   removeLog(id: string): Promise<void>;
+  /** Merge fields into a log (sets updatedAt). */
+  updateLog(id: string, patch: Partial<LogEntry>): Promise<void>;
   logStrength(args: {
     exercise: Exercise;
     kind: SessionKind;
@@ -39,6 +44,16 @@ interface Actions {
     /** Fixing today's log: overwrite this log (and its line in the item's results) instead of adding one. */
     replaceLogId?: string;
   }): Promise<string>;
+  /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
+  logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
+  removeFood(id: string): Promise<void>;
+  saveGoal(goal: Goal): Promise<void>;
+  /** LG-3: edit a strength log's sets and re-run the progression it fed (only allowed when canRerun). */
+  editStrengthSets(log: LogEntry, sets: SetResult[]): Promise<string>;
+  /** TD-7: mark a lesson read (and keep it as that day's lesson). */
+  markLessonRead(lessonId: string, date: string, read: boolean): Promise<void>;
+  /** GL-10: apply rows added or edited in the Google Sheet. */
+  applySheetChanges(changes: import("../engine/sheetSync").AppChange[]): Promise<void>;
   saveExercise(ex: Exercise): Promise<void>;
   removeExercise(id: string): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
@@ -65,6 +80,9 @@ const EMPTY: AppState = {
   exercises: [],
   logs: [],
   settings: DEFAULT_SETTINGS,
+  foods: [],
+  lessons: LESSON_PACK,
+  goals: [],
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -126,6 +144,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       ),
       logs: (rows.logs ?? []) as unknown as LogEntry[],
       settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
+      foods: (rows.foods ?? []) as unknown as Food[],
+      lessons: rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK,
+      goals: (rows.goals ?? []) as unknown as Goal[],
     };
   }, [rows]);
 
@@ -153,7 +174,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       addLog: async (log) => {
         const id = log.id ?? newId("l-");
-        await guard(need().set("logs", id, { source: "app", ...log, id, createdAt: nowIso() }));
+        const at = nowIso();
+        await guard(need().set("logs", id, { source: "app", ...log, id, createdAt: at, updatedAt: at }));
       },
 
       addLogs: async (logs) => {
@@ -163,6 +185,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (fresh.length) await activity(`Imported ${fresh.length} run${fresh.length === 1 ? "" : "s"}`);
         return fresh.length;
       },
+
+      updateLog: (id, patch) => guard(need().merge("logs", id, { ...patch, updatedAt: nowIso() } as Record<string, unknown>)),
 
       removeLog: async (id) => {
         // Deleting a "find your weight" log undoes the weight it set (if nothing changed since).
@@ -204,6 +228,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             sets,
             outcome: r.outcome,
             prevWeightKg,
+            prevState: old?.prevState ?? exercise.state,
+            resultState: r.exercise.state,
             note: note?.trim() || undefined,
           })
         );
@@ -219,6 +245,67 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
         await activity(`Logged ${r.summary}`);
         return r.outcome;
+      },
+
+      logMeal: async (meal, opts) => {
+        const id = newId("m-");
+        await guard(need().set("logs", id, { source: "app", kind: "meal", ...meal, id, createdAt: nowIso() }));
+        const at = nowIso();
+        if (opts?.fromFoodId) {
+          const f = state.foods.find((x) => x.id === opts.fromFoodId);
+          if (f) await guard(need().merge("foods", f.id, { uses: (f.uses ?? 0) + 1, lastUsedAt: at }));
+        } else if (opts?.saveAs) {
+          const same = state.foods.find((x) => x.name.trim().toLowerCase() === meal.title.trim().toLowerCase());
+          const food: Food = {
+            id: same?.id ?? newId("f-"),
+            name: meal.title.trim(),
+            kcal: meal.kcal,
+            proteinG: meal.proteinG,
+            carbsG: meal.carbsG,
+            fatG: meal.fatG,
+            uses: (same?.uses ?? 0) + 1,
+            lastUsedAt: at,
+          };
+          await guard(need().set("foods", food.id, food as unknown as Record<string, unknown>));
+        }
+      },
+      removeFood: (id) => guard(need().remove("foods", id)),
+
+      saveGoal: (goal) => guard(need().set("goals", goal.id, goal as unknown as Record<string, unknown>)),
+
+      editStrengthSets: async (log, sets) => {
+        const ex = state.exercises.find((e) => e.id === log.exerciseId);
+        if (!ex || !log.prevState) throw new Error("This entry can't be re-run.");
+        const before: Exercise = { ...ex, state: log.prevState };
+        const r = applyStrength(before, log.sessionKind ?? "work", sets, state.settings.weightUnit);
+        await guard(need().set("exercises", ex.id, r.exercise as unknown as Record<string, unknown>));
+        await guard(need().merge("logs", log.id, { sets, outcome: r.outcome, resultState: r.exercise.state, updatedAt: nowIso() } as Record<string, unknown>));
+        await activity(`Edited ${r.summary}`);
+        return r.outcome;
+      },
+
+      markLessonRead: async (lessonId, date, read) => {
+        const learn = state.settings.learn ?? {};
+        const r = { ...(learn.read ?? {}) };
+        const a = { ...(learn.assigned ?? {}) };
+        if (read) {
+          r[lessonId] = date;
+          a[date] = lessonId;
+        } else {
+          delete r[lessonId];
+        }
+        await guard(need().set("settings", "app", { ...state.settings, learn: { read: r, assigned: a } }));
+      },
+
+      applySheetChanges: async (changes) => {
+        const bk = need();
+        for (const c of changes) {
+          if (c.op === "set") await guard(bk.set(c.collection, c.id, { ...c.data, id: c.id }));
+          else await guard(bk.merge(c.collection, c.id, c.data));
+        }
+        const added = changes.filter((c) => c.op === "set").length;
+        const edited = changes.length - added;
+        await activity(`From the Google Sheet: ${[added ? `${added} new` : "", edited ? `${edited} edited` : ""].filter(Boolean).join(", ")}`);
       },
 
       saveExercise: (ex) => guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>)),
@@ -240,7 +327,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods]);
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
 

@@ -1,12 +1,13 @@
+import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
-export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings"] as const;
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons", "goals"] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
 export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
 export type ItemKind = "session" | "phase" | "milestone" | "task";
-export type Status = "todo" | "doing" | "done";
+export type Status = "todo" | "doing" | "done" | "skipped";
 
 /** A plan entry: a session, phase, milestone or task. */
 export interface PlanItem {
@@ -28,6 +29,32 @@ export interface PlanItem {
   updatedBy?: string;
   /** Optional explicit exercise ids for a strength session. */
   exercises?: string[];
+  /** Training qualities (GL-1). Missing = derived from exercises or the area. */
+  qualities?: Quality[];
+  /** Planned minutes (PL-2). Missing = a default by area. */
+  minutes?: number;
+  /** TD-3: where a strength session happens; picks each exercise's garage or gym version. */
+  location?: "garage" | "gym";
+  /** Phase: target share of minutes per quality, in percent (PL-2). */
+  targetMix?: Partial<Record<Quality, number>>;
+  /** Race milestone: distance in miles (PR-2). */
+  distanceMi?: number;
+}
+
+/** PR-4 / ST-2: a goal with its measure, target and date. */
+export interface Goal {
+  id: string;
+  title: string;
+  measure: "pullups-max" | "dips-max" | "pushups-max" | "bodyfat" | "weight" | "longest-run" | "manual";
+  target: number;
+  /** Value when the goal was set (for lower-is-better goals). */
+  start?: number;
+  /** For manual goals. */
+  current?: number;
+  unit?: string;
+  date?: string;
+  status: "active" | "done" | "retired";
+  createdAt?: string;
 }
 
 export interface ClaudeRequest {
@@ -45,7 +72,7 @@ export interface ActivityEntry {
   text: string;
 }
 
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in";
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set";
 
 export interface LogEntry {
   id: string;
@@ -65,6 +92,9 @@ export interface LogEntry {
   sessionKind?: SessionKind;
   sets?: SetResult[];
   outcome?: string;
+  /** LG-3: exercise state before and after this log, so an edit can re-run the progression. */
+  prevState?: import("../engine/types").ExerciseState;
+  resultState?: import("../engine/types").ExerciseState;
   /** Find logs: the exercise's working weight before this find (null for a first find), so deleting it can undo it. */
   prevWeightKg?: number | null;
   // run (canonical units: miles, minutes)
@@ -74,6 +104,41 @@ export interface LogEntry {
   // weigh-in (canonical units: pounds)
   weightLb?: number;
   bodyFatPct?: number;
+  waterPct?: number;
+  /** Muscle mass as the scale shows it, in lb. */
+  muscleMassLb?: number;
+  // meal (title = what you ate)
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  /** HH:MM local time eaten. */
+  time?: string;
+  /** Last edit (app or sheet); falls back to createdAt. */
+  updatedAt?: string;
+  /** "sheet" when the entry came from the Google Sheet. */
+  via?: "sheet";
+  // photo-set (BD-2): Google Drive file ids, never the images themselves
+  photos?: Partial<Record<Pose, string>>;
+  /** BD-5: Claude's note comparing this set with earlier ones; pending until you confirm it. */
+  claudeNote?: { text: string; status: "pending" | "confirmed"; comparedWith?: string };
+  /** Set when Claude estimated it (FU-4); pending until confirmed. */
+  estimate?: { by: "claude"; status: "pending" | "confirmed" };
+}
+
+export type Pose = "front" | "side" | "back";
+export const POSES: Pose[] = ["front", "side", "back"];
+
+/** A saved food or meal for one-tap logging (FU-3). */
+export interface Food {
+  id: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
+  carbsG?: number;
+  fatG?: number;
+  uses?: number;
+  lastUsedAt?: string;
 }
 
 export interface Settings {
@@ -84,7 +149,26 @@ export interface Settings {
   /** First Pull day of the 2-Set Method's 5-day cycle. */
   cycleStart: string;
   restSound: boolean;
+  /** Targets set by Claude, editable in Settings (ST-1). */
+  targets?: Targets;
   drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+  /** Learn: lesson id → date read; date → the daily lesson that day (TD-7). */
+  learn?: { read?: Record<string, string>; assigned?: Record<string, string> };
+  /** Drive folder "Garage Log Photos" (BD-4). */
+  photosFolderId?: string;
+  /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
+  sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
+}
+
+export interface Targets {
+  kcal?: number;
+  proteinG?: number;
+  /** Progress photo set every N days (default 14). */
+  photoEveryDays?: number;
+  /** Body fat % goal for the Body trend line and projection. */
+  bodyFatPct?: number;
+  /** Bodyweight goal in lb. */
+  weightLb?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -102,6 +186,10 @@ export interface AppState {
   exercises: Exercise[];
   logs: LogEntry[];
   settings: Settings;
+  foods: Food[];
+  /** Lesson cards from the database; the app falls back to the bundled pack when empty. */
+  lessons: import("./lessons").Lesson[];
+  goals: Goal[];
 }
 
 export const KM_PER_MI = 1.609344;

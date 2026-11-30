@@ -3,11 +3,15 @@ import { BarChart, LineChart, Meter } from "../components/Charts";
 import { useData } from "../data/store";
 import { addDays, localToday } from "../engine/dates";
 import { readyForTwoSet } from "../engine/progression";
-import { activeDays, bodyweightSeries, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
-import { KG_PER_LB, KM_PER_MI } from "../data/model";
+import { activeDays, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
+import { KM_PER_MI } from "../data/model";
 import { showDistance, showWeight } from "../lib/units";
+import { dailyReadings, latestAverage, projectTarget } from "../engine/body";
+import { formatDay } from "../engine/dates";
+import { goalProgress, qualityHeadlines, raceReadiness, GOAL_MEASURES } from "../engine/plan";
+import { QualityTag } from "../components/Brand";
 
-export default function Progress() {
+export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const { state } = useData();
   const { logs, items, exercises, settings } = state;
   const today = localToday();
@@ -21,7 +25,11 @@ export default function Progress() {
   }, [logs, items, today]);
   const week = useMemo(() => weekCompletion(items, logs, today), [items, logs, today]);
   const miles = useMemo(() => weeklyMiles(logs, today, 12), [logs, today]);
-  const weights = useMemo(() => bodyweightSeries(logs), [logs]);
+  const weightAvg = useMemo(() => latestAverage(dailyReadings(logs, "weightLb")), [logs]);
+  const fatReadings = useMemo(() => dailyReadings(logs, "bodyFatPct"), [logs]);
+  const fatAvg = latestAverage(fatReadings);
+  const fatTarget = settings.targets?.bodyFatPct;
+  const fatProj = fatTarget != null ? projectTarget(fatReadings, fatTarget) : null;
   const series = useMemo(() => (ex ? strengthSeries(logs, ex.id) : { tests: [], work: [] }), [logs, ex]);
 
   const pull = exercises.find((e) => e.isPullup);
@@ -30,17 +38,43 @@ export default function Progress() {
   const unlocked = pull?.state.method === "two-set" || readyForTwoSet(maxOf(pull), maxOf(dip));
 
   const km = settings.distanceUnit === "km";
-  const kg = settings.weightUnit === "kg";
+  const heads = useMemo(() => qualityHeadlines(logs, exercises, today), [logs, exercises, today]);
+  const ready = useMemo(() => raceReadiness(logs, items, today), [logs, items, today]);
 
   return (
     <section>
       <h1>Progress</h1>
 
+      <GoalsStrip />
+
+      <article className="card">
+        <h2 style={{ fontSize: "1.4rem" }}>Seven qualities</h2>
+        <div className="quality-grid">
+          {heads.map((h) => (
+            <div key={h.quality} className="quality-cell">
+              <QualityTag quality={h.quality} />
+              <span className="quality-num">{h.value || "–"}</span>
+              <span className="tile-label">{h.label}</span>
+            </div>
+          ))}
+        </div>
+      </article>
+
+      {ready.length > 0 && (
+        <article className="card">
+          <h2 style={{ fontSize: "1.4rem" }}>Race readiness</h2>
+          <p className="muted">Longest run in the last 4 weeks against each race.</p>
+          {ready.map((r) => (
+            <Meter key={r.id} label={`${r.title} · ${r.days} days`} value={r.longest} target={r.miles} suffix=" mi" />
+          ))}
+        </article>
+      )}
+
       <div className="tiles">
         <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
-        <div className="tile"><span className="tile-num">{weights.length ? showWeight(weights[weights.length - 1].value, settings) : "–"}</span><span className="tile-label">latest weight</span></div>
+        <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">weight · 7-day avg</span></div>
       </div>
 
       <article className="card">
@@ -86,22 +120,51 @@ export default function Progress() {
         />
       </article>
 
-      <article className="card">
-        <h2>Bodyweight</h2>
-        <LineChart
-          title="Bodyweight over time"
-          unit={settings.weightUnit}
-          series={[
-            {
-              name: "Weight",
-              points: weights.map((p) => {
-                const v = kg ? Math.round(p.value * KG_PER_LB * 10) / 10 : p.value;
-                return { x: p.date, y: v, label: `${v} ${settings.weightUnit}` };
-              }),
-            },
-          ]}
-        />
-      </article>
+      <button className="card link" onClick={onOpenBody}>
+        <div className="row-between">
+          <p className="eyebrow">Body fat · 7-day avg</p>
+          <span className="chev mono">Body →</span>
+        </div>
+        <div className="headline">
+          <span className="headline-num">{fatAvg ? fatAvg.value : "–"}</span>
+          <span className="headline-unit">%{weightAvg ? ` · ${showWeight(weightAvg.value, settings)} weight` : ""}</span>
+        </div>
+        {fatTarget != null && (
+          <p className="projection">
+            Target {fatTarget}%
+            {fatProj === "reached" ? " · reached" : fatProj ? ` · on pace for ${formatDay(fatProj.date, false)}` : " · projection after 2 weeks of weigh-ins"}
+          </p>
+        )}
+        {!fatAvg && <p className="muted">Log a weigh-in on Today. Weight, fat, water and muscle trends live in Body.</p>}
+      </button>
     </section>
+  );
+}
+
+/** PR-4: each active goal with its measure, target, date and progress. */
+function GoalsStrip() {
+  const { state } = useData();
+  const today = localToday();
+  const goals = state.goals.filter((g) => g.status === "active");
+  if (!goals.length) return null;
+  return (
+    <div className="goals-strip">
+      {goals.map((g) => {
+        const p = goalProgress(g, state.logs, state.exercises, today);
+        const m = GOAL_MEASURES.find((x) => x.id === g.measure);
+        const unit = g.unit ?? m?.unit ?? "";
+        return (
+          <div key={g.id} className="goal">
+            <span className="eyebrow">{g.title}</span>
+            <span className="goal-num">
+              {p.current ?? "–"}
+              <small> / {g.target}{unit ? ` ${unit}` : ""}</small>
+            </span>
+            <div className="meter-track"><div className="meter-fill" style={{ width: `${p.pct}%` }} /></div>
+            <span className="mono muted">{m?.label ?? g.measure}{g.date ? ` · by ${formatDay(g.date, false)}` : ""}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

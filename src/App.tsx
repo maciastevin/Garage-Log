@@ -1,18 +1,23 @@
 import { useState, type ReactNode } from "react";
 import { Mark } from "./components/Brand";
-import { ChartIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import { ChartIcon, FuelIcon, ListIcon, MenuIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import Learn, { LearnNav, MenuSheet } from "./screens/Learn";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
+import { useSheetSync } from "./lib/sheetSync";
 import LogHistory from "./screens/LogHistory";
 import Plan from "./screens/Plan";
+import Body from "./screens/Body";
+import Fuel from "./screens/Fuel";
 import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
 import Today from "./screens/Today";
 
-type Tab = "today" | "plan" | "progress" | "log";
+type Tab = "today" | "plan" | "fuel" | "progress" | "log";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", icon: <TodayIcon /> },
   { id: "plan", label: "Plan", icon: <PlanIcon /> },
+  { id: "fuel", label: "Fuel", icon: <FuelIcon /> },
   { id: "progress", label: "Progress", icon: <ChartIcon /> },
   { id: "log", label: "Log", icon: <ListIcon /> },
 ];
@@ -28,13 +33,23 @@ export default function App() {
 function Shell() {
   const { runtime, loading, stale, error, setError } = useData();
   useGarminSync();
+  useSheetSync();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bodyOpen, setBodyOpen] = useState(false);
+  const [fuelPhoto, setFuelPhoto] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [learn, setLearn] = useState<{ focus?: string } | null>(null);
+  const openLearn = (focus?: string) => setLearn({ focus });
 
   const mode = runtime?.backend.mode;
   return (
+    <LearnNav.Provider value={openLearn}>
     <div className="app">
       <header className="topbar">
+        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu: Learn, Body, Settings">
+          <MenuIcon />
+        </button>
         <span className="brand"><Mark size={28} />Garage Log</span>
         <span
           className={`sync ${!runtime || stale ? "syncing" : mode === "cloud" ? "cloud" : "local"}`}
@@ -64,9 +79,18 @@ function Shell() {
           </div>
         ) : (
           <>
-            {tab === "today" && <Today />}
+            {tab === "today" && (
+              <Today
+                onOpenBody={() => setBodyOpen(true)}
+                onOpenFuel={(photo) => {
+                  setFuelPhoto(!!photo);
+                  setTab("fuel");
+                }}
+              />
+            )}
+            {tab === "fuel" && <Fuel startPhoto={fuelPhoto} onPhotoStarted={() => setFuelPhoto(false)} />}
             {tab === "plan" && <Plan />}
-            {tab === "progress" && <Progress />}
+            {tab === "progress" && <Progress onOpenBody={() => setBodyOpen(true)} />}
             {tab === "log" && <LogHistory />}
           </>
         )}
@@ -87,6 +111,17 @@ function Shell() {
       </nav>
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
+      {bodyOpen && <Body onClose={() => setBodyOpen(false)} />}
+      {learn && <Learn focus={learn.focus} onClose={() => setLearn(null)} />}
+      {menuOpen && (
+        <MenuSheet
+          onClose={() => setMenuOpen(false)}
+          onLearn={() => openLearn()}
+          onBody={() => setBodyOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+        />
+      )}
     </div>
+    </LearnNav.Provider>
   );
 }

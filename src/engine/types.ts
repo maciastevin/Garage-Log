@@ -32,6 +32,10 @@ export interface Exercise {
   movement: Movement;
   /** Pull-ups use lower 2-Set targets (8 / 12 instead of 10 / 15). */
   isPullup?: boolean;
+  /** TD-3: the version to do at each location, e.g. gym "Hack squat", garage "Goblet squat". */
+  variants?: { garage?: string; gym?: string };
+  /** Training qualities this exercise builds (GL-1). Missing = strength. */
+  qualities?: import("./qualities").Quality[];
   /** 2-Set rest between sets in minutes, [min, max]. Defaults to the program's 5–7. */
   restMinutes?: [number, number];
   state: ExerciseState;

@@ -6,7 +6,7 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
-import { exercisesForSession, isTestSession } from "../engine/session";
+import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
@@ -188,7 +188,8 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
           forceTest={test}
           sound={state.settings.restSound}
           unit={state.settings.weightUnit}
-          loggedToday={lastLogged(state.logs, ex, date)}
+          loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
+          nextDay={nextDayLabel(state.items, state.exercises, ex, date)}
           onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
         />
       ))}
@@ -196,9 +197,17 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
   );
 }
 
-function lastLogged(logs: LogEntry[], ex: Exercise, date: string): string | null {
+function lastLogged(logs: LogEntry[], ex: Exercise, date: string, unit: "lb" | "kg"): string | null {
   const l = logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  return l?.outcome ?? null;
+  return l ? doneSummary(l.sessionKind, l.sets ?? [], l.outcome ?? "Logged", unit) : null;
+}
+
+const MOVEMENT_DAY: Record<Exercise["movement"], string> = { pull: "Pull", push: "Push", legs: "Legs" };
+
+/** "Next Legs day (Mon Dec 7)" from the plan, or undefined when no later session has this lift. */
+function nextDayLabel(items: PlanItem[], exercises: Exercise[], ex: Exercise, date: string): string | undefined {
+  const next = nextSessionFor(items, exercises, ex.id, date);
+  return next ? `Next ${MOVEMENT_DAY[ex.movement]} day (${formatDay(next.start)})` : undefined;
 }
 
 function FreeDay({ date }: { date: string }) {
@@ -229,7 +238,7 @@ function FreeDay({ date }: { date: string }) {
             forceTest={false}
             sound={state.settings.restSound}
             unit={state.settings.weightUnit}
-            loggedToday={lastLogged(state.logs, ex, date)}
+            loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
             onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
           />
         ))}

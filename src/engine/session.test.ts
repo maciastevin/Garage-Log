@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { applyStrength, defaultExercises, exercisesForSession, isEmptyFind, isTestSession, summarizeSets } from "./session";
+import {
+  applyStrength,
+  defaultExercises,
+  doneSummary,
+  exercisesForSession,
+  isEmptyFind,
+  isTestSession,
+  nextSessionFor,
+  summarizeSets,
+} from "./session";
 
 const exs = defaultExercises();
 const pullups = exs.find((e) => e.id === "pullups")!;
@@ -31,6 +40,23 @@ describe("applyStrength", () => {
 describe("summarizeSets", () => {
   it("includes RIR on the last set", () => {
     expect(summarizeSets("Dips", "work", [{ reps: 6 }, { reps: 6, rir: 2 }])).toBe("Dips: 6, 6 (RIR 2)");
+  });
+});
+
+describe("done today / next session", () => {
+  it("summarizes a find as reps × weight, else uses the outcome", () => {
+    expect(doneSummary("find", [{ reps: 10, weightKg: 40.82, rir: 2 }], "x", "lb")).toBe("10 × 90 lb · working weight set");
+    expect(doneSummary("work", [{ reps: 10 }], "Same prescription next time.")).toBe("Same prescription next time.");
+  });
+  it("finds the next strength session containing the exercise", () => {
+    const items = [
+      { start: "2026-12-14", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-11-30", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-12-07", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-12-01", title: "Pull", kind: "session", area: "Strength", exercises: ["pullups"] },
+    ];
+    expect(nextSessionFor(items, exs, "squats", "2026-11-30")?.start).toBe("2026-12-07");
+    expect(nextSessionFor(items, exs, "dips", "2026-11-30")).toBeUndefined();
   });
 });
 

@@ -73,6 +73,28 @@ export function isEmptyFind(kind: SessionKind, sets: SetResult[]): boolean {
   return kind === "find" && !sets.some((s) => s.reps > 0 && (s.weightKg ?? 0) > 0);
 }
 
+/** The short "done today" line for a logged lift: "10 × 90 lb · working weight set" for a find, else the outcome. */
+export function doneSummary(kind: SessionKind | undefined, sets: SetResult[], outcome: string, unit: "lb" | "kg" = "kg"): string {
+  if (kind === "find") {
+    const s = sets.find((x) => x.reps > 0 && (x.weightKg ?? 0) > 0);
+    if (s) return `${s.reps} × ${weightText(s.weightKg as number, unit)} · working weight set`;
+  }
+  return outcome;
+}
+
+/** The next strength session after `afterDate` (YYYY-MM-DD) that includes this exercise. */
+export function nextSessionFor<T extends { start: string; title: string; kind: string; area?: string; exercises?: string[] }>(
+  items: T[],
+  exercises: Exercise[],
+  exerciseId: string,
+  afterDate: string
+): T | undefined {
+  return items
+    .filter((i) => i.kind === "session" && (i.area == null || i.area === "Strength") && i.start > afterDate)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .find((i) => exercisesForSession(i.title, exercises, i.exercises).some((e) => e.id === exerciseId));
+}
+
 export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
   if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;

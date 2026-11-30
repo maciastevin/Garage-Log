@@ -22,13 +22,17 @@ export function StrengthCard({
   sound,
   unit = "lb",
   loggedToday,
+  nextDay,
   onSave,
 }: {
   exercise: Exercise;
   forceTest: boolean;
   sound: boolean;
   unit?: "lb" | "kg";
+  /** Today's latest log for this lift, as a short line; when set the card shows a done state. */
   loggedToday: string | null;
+  /** Label for the next session with this lift, e.g. "Next Legs day (Mon Dec 7)". */
+  nextDay?: string;
   onSave: (kind: SessionKind, sets: SetResult[], note: string) => Promise<string>;
 }) {
   const p = prescriptionFor(exercise, forceTest);
@@ -43,6 +47,15 @@ export function StrengthCard({
   const s = exercise.state;
   const methodLabel = s.method === "bodyweight" ? "Bodyweight" : s.weightKg == null ? "2-Set · find weight" : "2-Set";
   const fmt = (kg: number) => planLiftLabel(kg, unit);
+  const doneText = loggedToday ?? saved;
+  // Logged today: show the result and a muted preview of next time; no start/log buttons.
+  const done = !!doneText && !quick && !guided;
+  const nextPlan =
+    p.kind === "work" && p.method === "two-set" && p.sets[0].weightKg != null && p.sets[1].weightKg != null
+      ? `set 1 to failure at ${fmt(p.sets[0].weightKg)}, set 2 at ${fmt(p.sets[1].weightKg)}`
+      : p.kind === "work"
+        ? `${p.sets.length} × ${p.sets[0]?.targetReps}`
+        : null;
   const weighted = p.kind === "find" || (p.kind === "work" && p.method === "two-set");
 
   function openQuick() {
@@ -105,17 +118,24 @@ export function StrengthCard({
           {s.repsPerSet === BW_REP_CAP ? " (cap)" : ""}
         </p>
       )}
-      <p className="instruction">
-        {p.kind === "work" && p.method === "two-set" && p.sets[0].weightKg != null && p.sets[1].weightKg != null
-          ? `Set 1 to failure at ${fmt(p.sets[0].weightKg)} (target ${p.sets[0].targetReps}). Set 2 to failure at ${fmt(p.sets[1].weightKg)} (target ${p.sets[1].targetReps}). Hit both → heavier next time.`
-          : p.instruction}
-      </p>
-      {p.kind === "work" && p.warmups.length > 0 && (
-        <p className="muted">Warm-ups: {p.warmups.map((x) => fmt(x.weightKg)).join(" → ")}</p>
+      {done ? (
+        <>
+          <p className="saved">✓ Today: {doneText}</p>
+          {nextPlan && <p className="muted">{nextDay ?? "Next time"}: {nextPlan}</p>}
+        </>
+      ) : (
+        <>
+          <p className="instruction">
+            {p.kind === "work" && p.method === "two-set" && p.sets[0].weightKg != null && p.sets[1].weightKg != null
+              ? `Set 1 to failure at ${fmt(p.sets[0].weightKg)} (target ${p.sets[0].targetReps}). Set 2 to failure at ${fmt(p.sets[1].weightKg)} (target ${p.sets[1].targetReps}). Hit both → heavier next time.`
+              : p.instruction}
+          </p>
+          {p.kind === "work" && p.warmups.length > 0 && (
+            <p className="muted">Warm-ups: {p.warmups.map((x) => fmt(x.weightKg)).join(" → ")}</p>
+          )}
+          {p.kind === "work" && <p className="muted">Rest {p.restMinutes[0]}–{p.restMinutes[1]} min between sets.</p>}
+        </>
       )}
-      {p.kind === "work" && <p className="muted">Rest {p.restMinutes[0]}–{p.restMinutes[1]} min between sets.</p>}
-
-      {(saved || loggedToday) && <p className="saved">✓ {saved ?? loggedToday}</p>}
 
       {quick ? (
         <form onSubmit={submitQuick} className="sets">
@@ -170,7 +190,7 @@ export function StrengthCard({
             <button type="button" onClick={() => setQuick(false)}>Cancel</button>
           </div>
         </form>
-      ) : (
+      ) : done ? null : (
         <div className="actions">
           {p.kind === "find" ? (
             <button className="primary" onClick={openQuick}>Log weight</button>

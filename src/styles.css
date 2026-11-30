@@ -223,3 +223,4 @@ button.danger { color: var(--danger); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .meter-fill { transition: none; } }
 .confirm-close { padding: 8px 16px; flex-wrap: wrap; align-items: center; }
+.clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

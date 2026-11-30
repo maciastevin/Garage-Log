@@ -96,6 +96,11 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
   const done = doneOn(item, date, state.logs);
   const multiDay = item.start !== item.end;
   const [busy, setBusy] = useState(false);
+  // Done cards collapse to their header row; long session text is clamped to 3 lines.
+  const [show, setShow] = useState(false);
+  const [more, setMore] = useState(false);
+  const collapsed = done && !show;
+  const longDetail = (item.detail?.length ?? 0) > 160;
 
   async function markDone(extra?: Partial<PlanItem>) {
     setBusy(true);
@@ -134,9 +139,23 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
         )}
       </div>
       <h2>{item.title}</h2>
-      {item.detail && <p className="muted">{item.detail}</p>}
+      {done && (
+        <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
+          {show ? "Hide" : "Show"}
+        </button>
+      )}
+      {!collapsed && item.detail && (
+        <>
+          <p className={longDetail && !more ? "muted clamp-3" : "muted"}>{item.detail}</p>
+          {longDetail && (
+            <button className="link-btn" onClick={() => setMore(!more)} aria-expanded={more}>
+              {more ? "Less" : "More"}
+            </button>
+          )}
+        </>
+      )}
 
-      {item.area === "Strength" && <StrengthBlock item={item} date={date} />}
+      {!collapsed && item.area === "Strength" && <StrengthBlock item={item} date={date} />}
 
       {item.area === "Run" && !done && (
         <RunForm
@@ -167,7 +186,7 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
         </>
       )}
 
-      {item.results && <pre className="results">{item.results}</pre>}
+      {!collapsed && item.results && <pre className="results">{item.results}</pre>}
     </article>
   );
 }

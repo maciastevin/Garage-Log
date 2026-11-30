@@ -40,3 +40,17 @@ export function parseMinutes(input: string): number | undefined {
   const n = parseFloat(t);
   return Number.isFinite(n) ? n : undefined;
 }
+/** Lift weights are stored in kg; show them in the user's unit (whole pounds, or kg to 0.5). */
+export function liftLabel(kg: number, unit: "lb" | "kg"): string {
+  return unit === "lb" ? `${Math.round(kg / KG_PER_LB)} lb` : `${Math.round(kg * 2) / 2} kg`;
+}
+/** A prescribed weight, rounded to what a gym loads: 5 lb steps, or 0.5 kg. */
+export function planLiftLabel(kg: number, unit: "lb" | "kg"): string {
+  return unit === "lb" ? `${Math.round(kg / KG_PER_LB / 5) * 5} lb` : `${Math.round(kg * 2) / 2} kg`;
+}
+export function liftToKg(value: number, unit: "lb" | "kg"): number {
+  return unit === "lb" ? value * KG_PER_LB : value;
+}
+export function kgToLiftUnit(kg: number, unit: "lb" | "kg"): number {
+  return unit === "lb" ? Math.round(kg / KG_PER_LB) : Math.round(kg * 2) / 2;
+}

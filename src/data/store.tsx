@@ -164,7 +164,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       removeLog: (id) => guard(need().remove("logs", id)),
 
       logStrength: async ({ exercise, kind, sets, date, note, item }) => {
-        const r = applyStrength(exercise, kind, sets);
+        const r = applyStrength(exercise, kind, sets, state.settings.weightUnit);
         await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
         await guard(
           need().set("logs", newId("l-"), {

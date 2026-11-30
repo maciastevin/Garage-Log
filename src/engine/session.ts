@@ -1,4 +1,4 @@
-import { applyBodyweightTest, progressBodyweight, progressTwoSet } from "./progression";
+import { applyBodyweightTest, applyFoundWeight, progressBodyweight, progressTwoSet } from "./progression";
 import type { Exercise, Movement, SessionKind, SetResult } from "./types";
 
 export function defaultExercises(): Exercise[] {
@@ -31,11 +31,24 @@ export interface StrengthResult {
 }
 
 /** Apply a logged strength session to an exercise using the Barseagle rules. Pure. */
-export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]): StrengthResult {
+const LB_PER_KG = 1 / 0.45359237;
+/** Stored kg → the user's unit, for outcome text. */
+export function weightText(kg: number, unit: "lb" | "kg" = "kg"): string {
+  return unit === "lb" ? `${Math.round(kg * LB_PER_KG)} lb` : `${Math.round(kg * 2) / 2} kg`;
+}
+
+export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): StrengthResult {
   let state = ex.state;
   let outcome: string;
 
-  if (kind === "test") {
+  if (kind === "find") {
+    if (ex.state.method !== "two-set") throw new Error("Finding a weight applies to 2-Set exercises.");
+    state = applyFoundWeight(ex.state, sets);
+    outcome =
+      state.method === "two-set" && state.weightKg != null
+        ? `Working weight set: ${weightText(state.weightKg, unit)}. Next time set 1 goes to failure.`
+        : "No weight logged yet.";
+  } else if (kind === "test") {
     if (ex.state.method !== "bodyweight") throw new Error("Tests apply to Bodyweight Method exercises.");
     const max = sets[0]?.reps ?? 0;
     const next = applyBodyweightTest(ex.state, max);
@@ -49,15 +62,16 @@ export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]
     const r = progressTwoSet(ex.state, !!ex.isPullup, sets);
     state = r.state;
     outcome =
-      r.outcome === "add-weight" ? `Both targets hit: next time ${r.state.weightKg} kg.` : OUTCOME_TEXT.repeat;
+      r.outcome === "add-weight" && r.state.weightKg != null ? `Both targets hit: next time ${weightText(r.state.weightKg, unit)}.` : OUTCOME_TEXT.repeat;
   }
 
-  return { exercise: { ...ex, state }, outcome, summary: summarizeSets(ex.name, kind, sets) };
+  return { exercise: { ...ex, state }, outcome, summary: summarizeSets(ex.name, kind, sets, unit) };
 }
 
-export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[]): string {
+export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
-  const body = sets.map((s) => (s.weightKg ? `${s.reps}@${s.weightKg}kg` : `${s.reps}`)).join(", ");
+  if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;
+  const body = sets.map((s) => (s.weightKg ? `${s.reps} @ ${weightText(s.weightKg, unit)}` : `${s.reps}`)).join(", ");
   const last = sets[sets.length - 1];
   return `${name}: ${body}${last?.rir != null ? ` (RIR ${last.rir})` : ""}`;
 }

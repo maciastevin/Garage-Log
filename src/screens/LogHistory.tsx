@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
-import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
+import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
   { id: "all", label: "All" },
@@ -63,7 +63,7 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
       if (l.sessionKind === "test") return `Max test: ${l.sets?.[0]?.reps ?? 0} reps`;
       const sets = l.sets ?? [];
       const last = sets[sets.length - 1];
-      return sets.map((x) => `${x.reps}${x.weightKg != null ? ` @ ${x.weightKg} kg` : ""}`).join(" · ") +
+      return sets.map((x) => `${x.reps}${x.weightKg != null ? ` @ ${liftLabel(x.weightKg, s.weightUnit)}` : ""}`).join(" · ") +
         (last?.rir != null ? ` (RIR ${last.rir})` : "");
     }
     case "run":

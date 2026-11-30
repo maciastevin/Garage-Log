@@ -177,6 +177,7 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
           exercise={ex}
           forceTest={test}
           sound={state.settings.restSound}
+          unit={state.settings.weightUnit}
           loggedToday={lastLogged(state.logs, ex, date)}
           onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
         />
@@ -217,6 +218,7 @@ function FreeDay({ date }: { date: string }) {
             exercise={ex}
             forceTest={false}
             sound={state.settings.restSound}
+            unit={state.settings.weightUnit}
             loggedToday={lastLogged(state.logs, ex, date)}
             onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
           />

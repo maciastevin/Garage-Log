@@ -111,10 +111,21 @@ export function progressTwoSet(
   isPullup: boolean,
   sets: SetResult[]
 ): { state: TwoSetState; outcome: TwoSetOutcome } {
+  if (state.weightKg == null) return { state, outcome: "repeat" };
   const [t1, t2] = twoSetTargets(isPullup);
   const hit = sets.length >= 2 && sets[0].reps >= t1 && sets[1].reps >= t2;
   if (!hit) return { state, outcome: "repeat" };
   return { state: { ...state, weightKg: state.weightKg + state.incrementKg }, outcome: "add-weight" };
+}
+
+/**
+ * "Find your weight" (first session of a 2-Set lift): the heaviest weight that went ~10 reps
+ * with about 2 left becomes the set-1 working weight, kept as lifted.
+ */
+export function applyFoundWeight(state: TwoSetState, sets: SetResult[]): TwoSetState {
+  const best = Math.max(0, ...sets.filter((s) => s.reps > 0).map((s) => s.weightKg ?? 0));
+  // Keep what was lifted (a 90 lb stack stays 90 lb); prescriptions round for display.
+  return best > 0 ? { ...state, weightKg: Math.round(best * 100) / 100 } : state;
 }
 
 export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, incrementKg = 5): Exercise {
@@ -145,6 +156,13 @@ export function prescribe(exercise: Exercise): Prescription {
   }
 
   const [t1, t2] = twoSetTargets(!!exercise.isPullup);
+  if (s.weightKg == null) {
+    return {
+      kind: "find",
+      targetReps: t1,
+      instruction: `Find your weight: work up in small jumps until about ${t1} reps leaves 2 in the tank. Log that weight and reps — it becomes your set 1 weight.`,
+    };
+  }
   const back = backoffWeight(s.weightKg);
   return {
     kind: "work",

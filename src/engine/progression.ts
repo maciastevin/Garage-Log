@@ -139,6 +139,19 @@ export function findRepsWarning(reps: number, targetReps: number): string | null
   return null;
 }
 
+/**
+ * Copy for a forced max test. A "ladder step" variation (a choice of steps, e.g. for pull-ups) gets
+ * "pick your step" copy instead of being pasted into the sentence.
+ */
+export function testInstruction(variation: string): string {
+  const m = /^\s*your ladder step\s*:\s*(.+)$/i.exec(variation);
+  if (m) {
+    const steps = m[1].replace(/negatives\s*\(5 s down\)/i, "5-second negatives").replace(/\s+/g, " ").trim().replace(/\s*\.$/, "");
+    return `Pick your step (${steps}): the hardest one you can do 3+ clean reps of. Then one all-out strict set. Rest 4 min before the next exercise.`;
+  }
+  return `One all-out strict set of ${variation}. Clean reps only. Rest 4 min before the next exercise.`;
+}
+
 /** Over 500 lb (≈226.8 kg) a found weight is probably a typo: ask before saving. */
 export const HEAVY_FIND_KG = 500 * 0.45359237;
 export function findHeavyWarning(weightKg: number | undefined): string | null {
@@ -179,7 +192,9 @@ export function prescribe(exercise: Exercise): Prescription {
         kind: "test",
         instruction: s.needsRetest
           ? `You hit 4×${BW_REP_CAP}. Switch to a harder variation, then do one all-out set to set a new max.`
-          : `Baseline test: one all-out set of ${s.variation}, clean reps only.`,
+          : /^\s*your ladder step/i.test(s.variation)
+            ? testInstruction(s.variation)
+            : `Baseline test: one all-out set of ${s.variation}, clean reps only.`,
       };
     }
     return {

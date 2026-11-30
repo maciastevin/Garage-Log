@@ -33,5 +33,5 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 ## How sessions map to exercises
 A plan session's exercises come from its `exercises` list when set; otherwise from its title:
 "pull" → pull exercises, "push"/"dip" → push, "leg"/"squat"/"lunge"/"pistol" → legs.
-A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises.
+A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises. When the variation is a ladder-step choice ("Your ladder step: …"), the test copy asks to pick the hardest step done for 3+ clean reps first.
 (`src/engine/session.ts`, tested in `session.test.ts`.)

@@ -4,6 +4,7 @@ import {
   applyFoundWeight,
   findRepsWarning,
   findHeavyWarning,
+  testInstruction,
   stateAfterRemovingFind,
   backoffWeight,
   bodyweightStartingReps,
@@ -163,6 +164,16 @@ describe("level gates", () => {
   it("unlocks skills at +20 kg pull-ups and +40 kg dips for 10", () => {
     expect(readyForSkillsPhase(20, 40)).toBe(true);
     expect(readyForSkillsPhase(17.5, 40)).toBe(false);
+  });
+});
+
+describe("test copy", () => {
+  it("asks to pick a step when the variation is a ladder-step choice", () => {
+    const t = testInstruction("Your ladder step: band-assisted, negatives (5 s down) or full pull-ups");
+    expect(t).toBe(
+      "Pick your step (band-assisted, 5-second negatives or full pull-ups): the hardest one you can do 3+ clean reps of. Then one all-out strict set. Rest 4 min before the next exercise."
+    );
+    expect(testInstruction("Push-up")).toBe("One all-out strict set of Push-up. Clean reps only. Rest 4 min before the next exercise.");
   });
 });
 

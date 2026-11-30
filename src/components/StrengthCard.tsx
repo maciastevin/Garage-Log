@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BW_REP_CAP, findHeavyWarning, findRepsWarning, prescribe } from "../engine/progression";
+import { BW_REP_CAP, findHeavyWarning, findRepsWarning, prescribe, testInstruction } from "../engine/progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
 import { isEmptyFind } from "../engine/session";
 import { kgToLiftUnit, liftToKg, planLiftLabel } from "../lib/units";
@@ -10,7 +10,7 @@ export function prescriptionFor(ex: Exercise, forceTest: boolean): Prescription 
   if (forceTest && ex.state.method === "bodyweight") {
     return {
       kind: "test",
-      instruction: `One all-out strict set of ${ex.state.variation}. Clean reps only. Rest 4 min before the next exercise.`,
+      instruction: testInstruction(ex.state.variation),
     };
   }
   return prescribe(ex);

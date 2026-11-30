@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import type { Goal, LogEntry, PlanItem } from "../data/model";
+import { applyStrength, defaultExercises } from "./session";
+import { canRerun, goalProgress, moveSession, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, swapSessions, weekBalance } from "./plan";
+import type { Exercise } from "./types";
+
+const item = (p: Partial<PlanItem>): PlanItem => ({
+  id: "i",
+  title: "",
+  kind: "session",
+  area: "Strength",
+  start: "2026-11-30",
+  end: "2026-11-30",
+  status: "todo",
+  owner: "me",
+  detail: "",
+  results: "",
+  ...p,
+});
+const log = (p: Partial<LogEntry>): LogEntry => ({ id: Math.random().toString(36), date: "2026-12-01", kind: "run", createdAt: "2026-12-01T12:00:00Z", source: "app", ...p });
+const exs = defaultExercises();
+const exFor = (i: PlanItem): Exercise[] => exs.filter((e) => (i.exercises ?? []).includes(e.id));
+
+describe("week balance", () => {
+  it("counts minutes per quality, splitting a session across its qualities", () => {
+    const items = [
+      item({ id: "pull", exercises: ["pullups"], minutes: 60 }), // strength + gymnastics → 30 / 30
+      item({ id: "run", area: "Run", title: "Easy run 3 mi", start: "2026-12-02", end: "2026-12-02" }), // 30 endurance
+      item({ id: "m15", area: "Morning", title: "Morning 15", start: "2026-11-30", end: "2026-12-06" }), // 7 × 15 mobility
+      item({ id: "skip", area: "Run", title: "Run 5 mi", status: "skipped", start: "2026-12-03", end: "2026-12-03" }),
+      item({ id: "next", start: "2026-12-07", end: "2026-12-07", minutes: 50 }),
+    ];
+    const b = weekBalance(items, "2026-11-30", exFor);
+    expect(b.minutes).toMatchObject({ strength: 30, gymnastics: 30, endurance: 30, mobility: 105, speed: 0 });
+    expect(b.total).toBe(195);
+  });
+  it("estimates run minutes from miles", () => {
+    expect(sessionMinutes(item({ area: "Run", title: "Long run 6 mi" }))).toBe(60);
+    expect(sessionMinutes(item({ area: "Review" }))).toBe(0);
+  });
+});
+
+describe("move and swap", () => {
+  it("moves keeping length and swaps days", () => {
+    expect(moveSession(item({ start: "2026-11-30", end: "2026-12-06" }), "2026-12-02")).toEqual({ start: "2026-12-02", end: "2026-12-08" });
+    const [a, b] = swapSessions(item({ start: "2026-12-01", end: "2026-12-01" }), item({ start: "2026-12-03", end: "2026-12-03" }));
+    expect(a.start).toBe("2026-12-03");
+    expect(b.start).toBe("2026-12-01");
+  });
+});
+
+describe("progress", () => {
+  it("reads race distances from data or titles", () => {
+    expect(raceMiles(item({ kind: "milestone", title: "Redbud 10-miler" }))).toBe(10);
+    expect(raceMiles(item({ kind: "milestone", title: "Austin Spartan Super" }))).toBe(6.2);
+    expect(raceMiles(item({ kind: "milestone", title: "Spartan Beast" }))).toBe(13.1);
+    expect(raceMiles(item({ kind: "milestone", title: "Mystery race", distanceMi: 8 }))).toBe(8);
+    expect(raceMiles(item({ kind: "milestone", title: "Mystery race" }))).toBeNull();
+  });
+  it("compares the longest recent run with each upcoming race", () => {
+    const logs = [log({ date: "2026-11-25", distanceMi: 4 }), log({ date: "2026-10-01", distanceMi: 9 })];
+    const races = [item({ id: "r", kind: "milestone", area: "Race", title: "Redbud 10-miler", start: "2027-04-03", end: "2027-04-03" })];
+    expect(raceReadiness(logs, races, "2026-12-01")).toEqual([{ id: "r", title: "Redbud 10-miler", miles: 10, longest: 4, pct: 40, days: 123 }]);
+  });
+  it("gives one headline per quality", () => {
+    const tested = exs.map((e) => (e.id === "pullups" && e.state.method === "bodyweight" ? { ...e, state: { ...e.state, testedMax: 6, variation: "Band-assisted pull-up" } } : e));
+    const logs = [log({ date: "2026-11-30", distanceMi: 3, durationMin: 30 }), log({ kind: "mobility", date: "2026-12-01" })];
+    const h = qualityHeadlines(logs, tested, "2026-12-01");
+    expect(h.map((x) => x.quality)).toEqual(["strength", "gymnastics", "mobility", "power", "speed", "cardio", "endurance"]);
+    expect(h.find((x) => x.quality === "strength")?.value).toBe("6 / –");
+    expect(h.find((x) => x.quality === "gymnastics")?.value).toBe("band");
+    expect(h.find((x) => x.quality === "speed")?.value).toBe("10:00");
+    expect(h.find((x) => x.quality === "endurance")?.value).toBe("3");
+    expect(h.find((x) => x.quality === "mobility")?.value).toBe("1/7");
+  });
+  it("tracks goals up and down", () => {
+    const weigh = [0, 1, 2].map((i) => log({ kind: "weigh-in", date: `2026-12-0${i + 1}`, bodyFatPct: 18 - i * 0.5 }));
+    const g: Goal = { id: "g", title: "Lean", measure: "bodyfat", target: 12, start: 19, status: "active" };
+    const p = goalProgress(g, weigh, exs, "2026-12-03");
+    expect(p.current).toBe(17.5);
+    expect(p.pct).toBe(21); // (19 - 17.5) / (19 - 12)
+    const up: Goal = { id: "u", title: "Pull-ups", measure: "manual", target: 20, current: 5, status: "active" };
+    expect(goalProgress(up, [], exs, "2026-12-03")).toEqual({ current: 5, pct: 25 });
+  });
+});
+
+describe("edit and re-run", () => {
+  it("allows re-running only the latest log while the exercise is in the state it produced", () => {
+    const ex = { ...exs[0], state: { method: "bodyweight" as const, variation: "Pull-up", testedMax: 10, repsPerSet: 5, needsRetest: false } };
+    const r = applyStrength(ex, "work", [{ reps: 5 }, { reps: 5 }, { reps: 5 }, { reps: 5, rir: 3 }]);
+    const l = log({ id: "a", kind: "strength", exerciseId: ex.id, prevState: ex.state, resultState: r.exercise.state, date: "2026-12-01" });
+    expect(canRerun(l, r.exercise, [l])).toBe(true);
+    // A later session for the same lift: no longer the latest.
+    const later = log({ id: "b", kind: "strength", exerciseId: ex.id, date: "2026-12-05" });
+    expect(canRerun(l, r.exercise, [l, later])).toBe(false);
+    // Exercise changed since (e.g. edited in Settings).
+    expect(canRerun(l, { ...r.exercise, state: { ...ex.state, repsPerSet: 9 } }, [l])).toBe(false);
+    // Old logs without saved state.
+    expect(canRerun({ ...l, prevState: undefined }, r.exercise, [l])).toBe(false);
+  });
+});

@@ -112,7 +112,7 @@ export function fieldsFromRow(tab: TabName, r: Row): Record<string, unknown> | n
         end: end < start ? start : end,
         title,
         area: str(r[5]) ?? "Plan",
-        status: status === "done" || status === "doing" ? status : "todo",
+        status: status === "done" || status === "doing" || status === "skipped" ? status : "todo",
         detail: str(r[7]) ?? "",
         results: str(r[8]) ?? "",
       };

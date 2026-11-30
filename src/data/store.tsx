@@ -12,6 +12,7 @@ import {
   type ClaudeRequest,
   type CollectionName,
   type Food,
+  type Goal,
   type LogEntry,
   type PlanItem,
   type Settings,
@@ -46,6 +47,9 @@ interface Actions {
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
+  saveGoal(goal: Goal): Promise<void>;
+  /** LG-3: edit a strength log's sets and re-run the progression it fed (only allowed when canRerun). */
+  editStrengthSets(log: LogEntry, sets: SetResult[]): Promise<string>;
   /** TD-7: mark a lesson read (and keep it as that day's lesson). */
   markLessonRead(lessonId: string, date: string, read: boolean): Promise<void>;
   /** GL-10: apply rows added or edited in the Google Sheet. */
@@ -78,6 +82,7 @@ const EMPTY: AppState = {
   settings: DEFAULT_SETTINGS,
   foods: [],
   lessons: LESSON_PACK,
+  goals: [],
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -141,6 +146,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
       foods: (rows.foods ?? []) as unknown as Food[],
       lessons: rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK,
+      goals: (rows.goals ?? []) as unknown as Goal[],
     };
   }, [rows]);
 
@@ -222,6 +228,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             sets,
             outcome: r.outcome,
             prevWeightKg,
+            prevState: old?.prevState ?? exercise.state,
+            resultState: r.exercise.state,
             note: note?.trim() || undefined,
           })
         );
@@ -262,6 +270,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+
+      saveGoal: (goal) => guard(need().set("goals", goal.id, goal as unknown as Record<string, unknown>)),
+
+      editStrengthSets: async (log, sets) => {
+        const ex = state.exercises.find((e) => e.id === log.exerciseId);
+        if (!ex || !log.prevState) throw new Error("This entry can't be re-run.");
+        const before: Exercise = { ...ex, state: log.prevState };
+        const r = applyStrength(before, log.sessionKind ?? "work", sets, state.settings.weightUnit);
+        await guard(need().set("exercises", ex.id, r.exercise as unknown as Record<string, unknown>));
+        await guard(need().merge("logs", log.id, { sets, outcome: r.outcome, resultState: r.exercise.state, updatedAt: nowIso() } as Record<string, unknown>));
+        await activity(`Edited ${r.summary}`);
+        return r.outcome;
+      },
 
       markLessonRead: async (lessonId, date, read) => {
         const learn = state.settings.learn ?? {};

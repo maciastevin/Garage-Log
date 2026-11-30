@@ -7,6 +7,8 @@ import {
   isEmptyFind,
   isTestSession,
   nextSessionFor,
+  findLinePrefix,
+  replaceResultLine,
   summarizeSets,
 } from "./session";
 
@@ -57,6 +59,19 @@ describe("done today / next session", () => {
     ];
     expect(nextSessionFor(items, exs, "squats", "2026-11-30")?.start).toBe("2026-12-07");
     expect(nextSessionFor(items, exs, "dips", "2026-11-30")).toBeUndefined();
+  });
+});
+
+describe("results lines", () => {
+  const p = findLinePrefix("Hack squat");
+  const res = "Morning done\nHack squat: found 10 @ 41 kg\nLunges: found 10 @ 60 lb";
+  it("replaces a find line whatever unit it was written in", () => {
+    expect(replaceResultLine(res, p, "Hack squat: found 10 @ 100 lb")).toBe("Morning done\nHack squat: found 10 @ 100 lb\nLunges: found 10 @ 60 lb");
+  });
+  it("removes it, or appends when missing", () => {
+    expect(replaceResultLine(res, p, null)).toBe("Morning done\nLunges: found 10 @ 60 lb");
+    expect(replaceResultLine("", p, "Hack squat: found 1 @ 2 lb")).toBe("Hack squat: found 1 @ 2 lb");
+    expect(replaceResultLine("a", findLinePrefix("Dips"), null)).toBe("a");
   });
 });
 

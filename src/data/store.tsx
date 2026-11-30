@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyStrength, isEmptyFind, summarizeSets } from "../engine/session";
+import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine } from "../engine/session";
 import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
@@ -202,12 +202,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
           })
         );
         if (item) {
-          const oldLine = old?.sessionKind ? summarizeSets(exercise.name, old.sessionKind, old.sets ?? [], unit) : null;
-          const lines = item.results ? item.results.split("\n") : [];
-          const at = oldLine ? lines.indexOf(oldLine) : -1;
-          if (at >= 0) lines[at] = r.summary;
-          else lines.push(r.summary);
-          const results = lines.join("\n");
+          // Fixing a find replaces its line (matched on "<name>: found ", so a unit change doesn't matter).
+          const results =
+            old?.sessionKind === "find"
+              ? replaceResultLine(item.results ?? "", findLinePrefix(old.exerciseName ?? exercise.name), r.summary)
+              : item.results
+                ? `${item.results}\n${r.summary}`
+                : r.summary;
           await guard(need().merge("items", item.id, { results, updatedAt: nowIso(), updatedBy: "me" }));
         }
         await activity(`Logged ${r.summary}`);

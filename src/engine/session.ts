@@ -95,6 +95,28 @@ export function nextSessionFor<T extends { start: string; title: string; kind: s
     .find((i) => exercisesForSession(i.title, exercises, i.exercises).some((e) => e.id === exerciseId));
 }
 
+/** The start of a find's line in an item's results ("Hack squat: found …"), whatever unit it was written in. */
+export function findLinePrefix(exerciseName: string): string {
+  return `${exerciseName}: found `;
+}
+
+/**
+ * Replace the last results line starting with `prefix` by `line` (append when there is none),
+ * or remove that line when `line` is null.
+ */
+export function replaceResultLine(results: string, prefix: string, line: string | null): string {
+  const lines = results ? results.split("\n") : [];
+  let at = -1;
+  lines.forEach((l, i) => {
+    if (l.startsWith(prefix)) at = i;
+  });
+  if (line == null) {
+    if (at >= 0) lines.splice(at, 1);
+  } else if (at >= 0) lines[at] = line;
+  else lines.push(line);
+  return lines.join("\n");
+}
+
 export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
   if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;

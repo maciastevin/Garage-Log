@@ -10,6 +10,7 @@ import {
   type AppState,
   type ClaudeRequest,
   type CollectionName,
+  type Food,
   type LogEntry,
   type PlanItem,
   type Settings,
@@ -39,6 +40,9 @@ interface Actions {
     /** Fixing today's log: overwrite this log (and its line in the item's results) instead of adding one. */
     replaceLogId?: string;
   }): Promise<string>;
+  /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
+  logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
+  removeFood(id: string): Promise<void>;
   saveExercise(ex: Exercise): Promise<void>;
   removeExercise(id: string): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
@@ -65,6 +69,7 @@ const EMPTY: AppState = {
   exercises: [],
   logs: [],
   settings: DEFAULT_SETTINGS,
+  foods: [],
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -126,6 +131,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       ),
       logs: (rows.logs ?? []) as unknown as LogEntry[],
       settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
+      foods: (rows.foods ?? []) as unknown as Food[],
     };
   }, [rows]);
 
@@ -221,6 +227,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return r.outcome;
       },
 
+      logMeal: async (meal, opts) => {
+        const id = newId("m-");
+        await guard(need().set("logs", id, { source: "app", kind: "meal", ...meal, id, createdAt: nowIso() }));
+        const at = nowIso();
+        if (opts?.fromFoodId) {
+          const f = state.foods.find((x) => x.id === opts.fromFoodId);
+          if (f) await guard(need().merge("foods", f.id, { uses: (f.uses ?? 0) + 1, lastUsedAt: at }));
+        } else if (opts?.saveAs) {
+          const same = state.foods.find((x) => x.name.trim().toLowerCase() === meal.title.trim().toLowerCase());
+          const food: Food = {
+            id: same?.id ?? newId("f-"),
+            name: meal.title.trim(),
+            kcal: meal.kcal,
+            proteinG: meal.proteinG,
+            carbsG: meal.carbsG,
+            fatG: meal.fatG,
+            uses: (same?.uses ?? 0) + 1,
+            lastUsedAt: at,
+          };
+          await guard(need().set("foods", food.id, food as unknown as Record<string, unknown>));
+        }
+      },
+      removeFood: (id) => guard(need().remove("foods", id)),
+
       saveExercise: (ex) => guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>)),
       removeExercise: (id) => guard(need().remove("exercises", id)),
 
@@ -240,7 +270,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods]);
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
 

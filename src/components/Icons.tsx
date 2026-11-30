@@ -27,3 +27,6 @@ export const ChevronRight = () => (
 export const CloseIcon = () => (
   <svg {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
+export const FuelIcon = () => (
+  <svg {...base}><circle cx="13" cy="12" r="7" /><path d="M4 3v6a2 2 0 002 2v10M4 3v4M8 3v4" /></svg>
+);

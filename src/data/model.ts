@@ -2,7 +2,7 @@ import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
-export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings"] as const;
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods"] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
 export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
@@ -48,7 +48,7 @@ export interface ActivityEntry {
   text: string;
 }
 
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in";
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal";
 
 export interface LogEntry {
   id: string;
@@ -80,6 +80,27 @@ export interface LogEntry {
   waterPct?: number;
   /** Muscle mass as the scale shows it, in lb. */
   muscleMassLb?: number;
+  // meal (title = what you ate)
+  kcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatG?: number;
+  /** HH:MM local time eaten. */
+  time?: string;
+  /** Set when Claude estimated it (FU-4); pending until confirmed. */
+  estimate?: { by: "claude"; status: "pending" | "confirmed" };
+}
+
+/** A saved food or meal for one-tap logging (FU-3). */
+export interface Food {
+  id: string;
+  name: string;
+  kcal: number;
+  proteinG: number;
+  carbsG?: number;
+  fatG?: number;
+  uses?: number;
+  lastUsedAt?: string;
 }
 
 export interface Settings {
@@ -121,6 +142,7 @@ export interface AppState {
   exercises: Exercise[];
   logs: LogEntry[];
   settings: Settings;
+  foods: Food[];
 }
 
 export const KM_PER_MI = 1.609344;

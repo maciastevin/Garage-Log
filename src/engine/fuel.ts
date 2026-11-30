@@ -1,0 +1,91 @@
+import type { Food, LogEntry } from "../data/model";
+import { addDays } from "./dates";
+
+export interface Totals {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  meals: number;
+}
+
+const isMeal = (l: LogEntry) => l.kind === "meal";
+
+/** Meals logged on a date, in time order. */
+export function mealsOn(logs: LogEntry[], date: string): LogEntry[] {
+  return logs
+    .filter((l) => isMeal(l) && l.date === date)
+    .sort((a, b) => (a.time ?? "").localeCompare(b.time ?? "") || a.createdAt.localeCompare(b.createdAt));
+}
+
+export function dayTotals(logs: LogEntry[], date: string): Totals {
+  return mealsOn(logs, date).reduce(
+    (t, m) => ({
+      kcal: t.kcal + (m.kcal ?? 0),
+      proteinG: t.proteinG + (m.proteinG ?? 0),
+      carbsG: t.carbsG + (m.carbsG ?? 0),
+      fatG: t.fatG + (m.fatG ?? 0),
+      meals: t.meals + 1,
+    }),
+    { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, meals: 0 }
+  );
+}
+
+/**
+ * Average daily intake over the `days` days ending the day before `today` (today is still open).
+ * Only days with at least one meal count, so a day you didn't log doesn't read as a fast.
+ */
+export function averageIntake(logs: LogEntry[], today: string, days = 7): { kcal: number; proteinG: number; daysLogged: number } | null {
+  let kcal = 0;
+  let protein = 0;
+  let n = 0;
+  for (let i = 1; i <= days; i++) {
+    const t = dayTotals(logs, addDays(today, -i));
+    if (t.meals === 0) continue;
+    kcal += t.kcal;
+    protein += t.proteinG;
+    n++;
+  }
+  return n ? { kcal: Math.round(kcal / n), proteinG: Math.round(protein / n), daysLogged: n } : null;
+}
+
+export type MealSlot = "Breakfast" | "Lunch" | "Dinner" | "Snack";
+
+/** Meal slot from a HH:MM time: before 10:30 breakfast, 10:30–15:00 lunch, 17:00–21:30 dinner, else snack. */
+export function mealSlot(time: string | undefined): MealSlot {
+  if (!time) return "Snack";
+  const [h, m] = time.split(":").map(Number);
+  const mins = h * 60 + (m || 0);
+  if (mins < 10 * 60 + 30) return "Breakfast";
+  if (mins < 15 * 60) return "Lunch";
+  if (mins >= 17 * 60 && mins <= 21 * 60 + 30) return "Dinner";
+  return "Snack";
+}
+
+/** Yesterday's meals grouped by slot, for one-tap repeats (FU-3). */
+export function yesterdaysSlots(logs: LogEntry[], today: string): { slot: MealSlot; meals: LogEntry[]; kcal: number; proteinG: number }[] {
+  const meals = mealsOn(logs, addDays(today, -1));
+  const order: MealSlot[] = ["Breakfast", "Lunch", "Dinner", "Snack"];
+  return order
+    .map((slot) => {
+      const ms = meals.filter((m) => mealSlot(m.time) === slot);
+      return {
+        slot,
+        meals: ms,
+        kcal: ms.reduce((s, m) => s + (m.kcal ?? 0), 0),
+        proteinG: ms.reduce((s, m) => s + (m.proteinG ?? 0), 0),
+      };
+    })
+    .filter((g) => g.meals.length > 0);
+}
+
+/** Saved foods, most used first, then most recent. */
+export function rankFoods(foods: Food[]): Food[] {
+  return [...foods].sort((a, b) => (b.uses ?? 0) - (a.uses ?? 0) || (b.lastUsedAt ?? "").localeCompare(a.lastUsedAt ?? ""));
+}
+
+/** Copy a meal's food fields (no id, date or time): used to repeat a meal or log a saved food. */
+export function mealFields(m: Pick<LogEntry, "title" | "kcal" | "proteinG" | "carbsG" | "fatG"> | Food) {
+  const name = "name" in m ? m.name : m.title;
+  return { title: name ?? "Meal", kcal: m.kcal ?? 0, proteinG: m.proteinG ?? 0, carbsG: m.carbsG, fatG: m.fatG };
+}

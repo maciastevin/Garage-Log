@@ -1,19 +1,21 @@
 import { useState, type ReactNode } from "react";
 import { Mark } from "./components/Brand";
-import { ChartIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import { ChartIcon, FuelIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
 import LogHistory from "./screens/LogHistory";
 import Plan from "./screens/Plan";
 import Body from "./screens/Body";
+import Fuel from "./screens/Fuel";
 import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
 import Today from "./screens/Today";
 
-type Tab = "today" | "plan" | "progress" | "log";
+type Tab = "today" | "plan" | "fuel" | "progress" | "log";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "today", label: "Today", icon: <TodayIcon /> },
   { id: "plan", label: "Plan", icon: <PlanIcon /> },
+  { id: "fuel", label: "Fuel", icon: <FuelIcon /> },
   { id: "progress", label: "Progress", icon: <ChartIcon /> },
   { id: "log", label: "Log", icon: <ListIcon /> },
 ];
@@ -66,7 +68,8 @@ function Shell() {
           </div>
         ) : (
           <>
-            {tab === "today" && <Today onOpenBody={() => setBodyOpen(true)} />}
+            {tab === "today" && <Today onOpenBody={() => setBodyOpen(true)} onOpenFuel={() => setTab("fuel")} />}
+            {tab === "fuel" && <Fuel />}
             {tab === "plan" && <Plan />}
             {tab === "progress" && <Progress onOpenBody={() => setBodyOpen(true)} />}
             {tab === "log" && <LogHistory />}

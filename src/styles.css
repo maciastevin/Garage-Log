@@ -303,3 +303,19 @@ button.danger { color: var(--danger); }
 .weigh-done .tick-box { width: 32px; height: 32px; border-radius: 10px; background: var(--good-bg); color: var(--good); display: flex; align-items: center; justify-content: center; flex: none; }
 .grid-form.weigh { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 480px) { .grid-form.weigh { grid-template-columns: 1fr 1fr; } }
+
+/* Fuel */
+.meter-fill.over { background: var(--danger); }
+.repeat-list { display: grid; gap: 8px; }
+.repeat { display: grid; gap: 2px; text-align: left; justify-items: start; justify-content: stretch; padding: 12px 14px; background: var(--bg); min-height: 56px; width: 100%; }
+.repeat-name { font-weight: 600; }
+.food-chip { gap: 8px; }
+.meals { list-style: none; padding: 0; margin: 0; display: grid; }
+.meal { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.meal-main { display: grid; gap: 2px; }
+.meal:first-child { border-top: 0; }
+.meal-name { font-weight: 500; }
+.tiles.two { grid-template-columns: 1fr 1fr; margin-bottom: 8px; }
+.tiles.two .tile { background: var(--bg); }
+.grid-form.meal-form { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 420px) { .grid-form.meal-form { grid-template-columns: 1fr 1fr; } }

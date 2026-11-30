@@ -36,6 +36,10 @@ describe("summarizeSets", () => {
 
 describe("exercisesForSession", () => {
   const ids = (title: string) => exercisesForSession(title, exs).map((e) => e.id);
+  it("keeps the plan's explicit order and skips unknown ids", () => {
+    const order = exercisesForSession("Legs", exs, ["squats", "nope", "pullups", "dips"]).map((e) => e.id);
+    expect(order).toEqual(["squats", "pullups", "dips"]);
+  });
   it("matches the dashboard's session titles", () => {
     expect(ids("Max test: pull-ups, dips, push-ups")).toEqual(["pullups", "dips", "pushups"]);
     expect(ids("Bodyweight Method · Pull + Push")).toEqual(["pullups", "dips", "pushups"]);

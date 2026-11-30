@@ -85,7 +85,8 @@ export function exercisesForSession(
   exercises: Exercise[],
   explicit?: string[]
 ): Exercise[] {
-  if (explicit?.length) return exercises.filter((e) => explicit.includes(e.id));
+  // An explicit list sets the order too (the plan's lift order), skipping ids that don't exist.
+  if (explicit?.length) return explicit.flatMap((id) => exercises.filter((e) => e.id === id).slice(0, 1));
   const t = title.toLowerCase();
   const wanted = new Set<Movement>();
   if (/pull/.test(t)) wanted.add("pull");

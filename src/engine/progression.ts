@@ -128,6 +128,17 @@ export function applyFoundWeight(state: TwoSetState, sets: SetResult[]): TwoSetS
   return best > 0 ? { ...state, weightKg: Math.round(best * 100) / 100 } : state;
 }
 
+/**
+ * Soft check on a "find your weight" entry: more than 2 reps off the target (8–12 for a 10-rep target)
+ * means the weight is likely too heavy or too light to start from. Advice only; saving is still allowed.
+ */
+export function findRepsWarning(reps: number, targetReps: number): string | null {
+  if (!(reps > 0)) return null;
+  if (reps < targetReps - 2) return "That weight is likely too heavy for your starting weight — try again or save anyway.";
+  if (reps > targetReps + 2) return "That weight is likely too light for your starting weight — try again or save anyway.";
+  return null;
+}
+
 export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, incrementKg = 5): Exercise {
   return { ...exercise, state: { method: "two-set", weightKg: startingWeightKg, incrementKg } };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBodyweightTest,
   applyFoundWeight,
+  findRepsWarning,
   backoffWeight,
   bodyweightStartingReps,
   cycleDay,
@@ -164,6 +165,13 @@ describe("level gates", () => {
 });
 
 describe("2-Set find-your-weight", () => {
+  it("warns (softly) when found reps are more than 2 off the target", () => {
+    expect(findRepsWarning(7, 10)).toMatch(/too heavy/);
+    expect(findRepsWarning(13, 10)).toMatch(/too light/);
+    expect(findRepsWarning(8, 10)).toBeNull();
+    expect(findRepsWarning(12, 10)).toBeNull();
+    expect(findRepsWarning(0, 10)).toBeNull();
+  });
   const hack = { id: "hackSquat", name: "Hack squat", movement: "legs" as const, state: { method: "two-set" as const, weightKg: null, incrementKg: 2.5 } };
   it("prescribes a find session until a weight exists", () => {
     const p = prescribe(hack);

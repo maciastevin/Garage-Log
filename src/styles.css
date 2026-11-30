@@ -28,6 +28,7 @@ a { color: var(--accent); }
 .muted { color: var(--muted); font-size: 0.92rem; }
 .error { color: var(--danger); font-weight: 500; }
 .saved { color: var(--good); font-weight: 600; }
+.warn { color: var(--accent); font-weight: 600; margin: 0; flex-basis: 100%; }
 
 .app { min-height: 100dvh; display: flex; flex-direction: column; }
 .topbar {

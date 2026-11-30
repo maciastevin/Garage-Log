@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BW_REP_CAP, prescribe } from "../engine/progression";
+import { BW_REP_CAP, findRepsWarning, prescribe } from "../engine/progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
 import { liftToKg, planLiftLabel } from "../lib/units";
 import { GuidedWorkout } from "./GuidedWorkout";
@@ -37,6 +37,7 @@ export function StrengthCard({
   const [weights, setWeights] = useState<string[]>([]);
   const [rir, setRir] = useState("0");
   const [saved, setSaved] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   const s = exercise.state;
   const methodLabel = s.method === "bodyweight" ? "Bodyweight" : s.weightKg == null ? "2-Set · find weight" : "2-Set";
@@ -54,6 +55,7 @@ export function StrengthCard({
       setWeights(p.sets.map((x) => (x.weightKg != null ? planLiftLabel(x.weightKg, unit).split(" ")[0] : "")));
     }
     setRir("0");
+    setWarning(null);
     setQuick(true);
   }
 
@@ -66,7 +68,15 @@ export function StrengthCard({
     };
     let sets: SetResult[];
     if (p.kind === "test") sets = [{ reps: n[0] }];
-    else if (p.kind === "find") sets = [{ reps: n[0], weightKg: w(0), rir: 2 }];
+    else if (p.kind === "find") {
+      // Soft warning: first Save shows it, the second Save ("Save anyway") goes through.
+      const warn = findRepsWarning(n[0], p.targetReps);
+      if (warn && warning !== warn) {
+        setWarning(warn);
+        return;
+      }
+      sets = [{ reps: n[0], weightKg: w(0), rir: 2 }];
+    }
     else
       sets = p.sets.map((x, i) => ({
         reps: n[i],
@@ -118,7 +128,7 @@ export function StrengthCard({
               </label>
               <label className="set">
                 <span>Reps</span>
-                <input inputMode="numeric" value={reps[0] ?? ""} onChange={(e) => setReps([e.target.value])} required />
+                <input inputMode="numeric" value={reps[0] ?? ""} onChange={(e) => { setReps([e.target.value]); setWarning(null); }} required />
               </label>
             </>
           )}
@@ -150,7 +160,8 @@ export function StrengthCard({
             </label>
           )}
           <div className="actions">
-            <button type="submit" className="primary">Save</button>
+            {warning && <p className="warn" role="alert">{warning}</p>}
+            <button type="submit" className="primary">{warning ? "Save anyway" : "Save"}</button>
             <button type="button" onClick={() => setQuick(false)}>Cancel</button>
           </div>
         </form>

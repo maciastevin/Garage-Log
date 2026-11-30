@@ -1,4 +1,5 @@
 import { Tags } from "../components/Brand";
+import { UnlinkedGarmin } from "../components/GarminAttach";
 import { logQualities } from "../engine/qualities";
 import { useState } from "react";
 import { RunForm, WeighInForm } from "../components/Forms";
@@ -37,6 +38,7 @@ export default function LogHistory() {
         <button className="add-btn" onClick={() => setAdding(!adding)} aria-expanded={adding} aria-label="Add an entry">+</button>
       </div>
       {adding && <AddEntry onDone={() => setAdding(false)} />}
+      <UnlinkedGarmin />
       <div className="chips-row">
         {FILTERS.map((f) => (
           <button key={f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>

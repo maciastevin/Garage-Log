@@ -11,6 +11,8 @@ import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from 
 import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage } from "../engine/body";
+import { dayTotals } from "../engine/fuel";
+import { IntakeBar } from "./Fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
@@ -25,7 +27,7 @@ function dayOrder(i: PlanItem): number {
   return i.start === i.end ? 1 : 2;
 }
 
-export default function Today({ onOpenBody }: { onOpenBody: () => void }) {
+export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: () => void }) {
   const { state } = useData();
   const today = localToday();
   const [date, setDate] = useState(today);
@@ -92,6 +94,7 @@ export default function Today({ onOpenBody }: { onOpenBody: () => void }) {
         sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} next={s.id === nextId} />)
       )}
 
+      <FuelCard date={date} onOpenFuel={onOpenFuel} />
       <WeighInCard date={date} onOpenBody={onOpenBody} />
 
       <AskClaude />
@@ -352,6 +355,26 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
           }}
         />
       )}
+    </article>
+  );
+}
+
+/** TD-5: calories and protein so far vs today's targets; + Meal opens Fuel. */
+function FuelCard({ date, onOpenFuel }: { date: string; onOpenFuel: () => void }) {
+  const { state } = useData();
+  const t = dayTotals(state.logs, date);
+  const targets = state.settings.targets ?? {};
+  return (
+    <article className="card">
+      <div className="row-between">
+        <div>
+          <p className="eyebrow">Fuel</p>
+          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{t.meals ? `${t.meals} meal${t.meals === 1 ? "" : "s"}` : "Nothing logged"}</h2>
+        </div>
+        <button onClick={onOpenFuel} aria-label="Add a meal">+ Meal</button>
+      </div>
+      <IntakeBar label="Calories" value={t.kcal} target={targets.kcal} unit="kcal" />
+      <IntakeBar label="Protein" value={t.proteinG} target={targets.proteinG} unit="g" />
     </article>
   );
 }

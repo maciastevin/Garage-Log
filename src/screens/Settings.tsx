@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CloseIcon, PersonIcon } from "../components/Icons";
-import type { AppState, Settings as SettingsT } from "../data/model";
+import { KG_PER_LB, type AppState, type Settings as SettingsT, type Targets } from "../data/model";
 import { newId, useData } from "../data/store";
 import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
@@ -67,12 +67,52 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </label>
         </article>
 
+        <TargetsSection />
         <ExercisesSection />
         <DriveSection />
         <GarminSection />
         <DataSection />
+        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
+  );
+}
+
+/** ST-1: targets Claude sets at the weekly review; editable here. Body weights in the user's unit. */
+function TargetsSection() {
+  const { state, actions } = useData();
+  const s = state.settings;
+  const t = s.targets ?? {};
+  const kgUnit = s.weightUnit === "kg";
+  const toUnit = (lb?: number) => (lb == null ? "" : String(kgUnit ? Math.round(lb * KG_PER_LB * 10) / 10 : lb));
+  const fromUnit = (v: number) => Math.round((kgUnit ? v / KG_PER_LB : v) * 10) / 10;
+
+  function save(key: keyof Targets, raw: string, conv?: (n: number) => number) {
+    const n = parseFloat(raw);
+    const v = raw.trim() && Number.isFinite(n) && n > 0 ? (conv ? conv(n) : Math.round(n * 10) / 10) : undefined;
+    if (v === t[key]) return;
+    actions.saveSettings({ targets: { ...t, [key]: v } });
+  }
+
+  const field = (label: string, key: keyof Targets, value: string | number | undefined, conv?: (n: number) => number) => (
+    <label className="set">
+      <span>{label}</span>
+      <input inputMode="decimal" defaultValue={value ?? ""} key={String(value ?? "")} onBlur={(e) => save(key, e.target.value, conv)} />
+    </label>
+  );
+
+  return (
+    <article className="card">
+      <h2>Targets</h2>
+      <p className="muted">Claude sets these at your weekly review. Change them any time.</p>
+      <div className="grid-form">
+        {field("Calories / day", "kcal", t.kcal)}
+        {field("Protein (g) / day", "proteinG", t.proteinG)}
+        {field("Photos every (days)", "photoEveryDays", t.photoEveryDays ?? 14)}
+        {field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)}
+        {field(`Weight goal (${s.weightUnit})`, "weightLb", toUnit(t.weightLb), fromUnit)}
+      </div>
+    </article>
   );
 }
 
@@ -84,7 +124,6 @@ function Segmented({ label, value, options, onChange }: { label: string; value: 
         {options.map((o) => (
           <button key={o} className={o === value ? "on" : ""} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>
         ))}
-        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
   );

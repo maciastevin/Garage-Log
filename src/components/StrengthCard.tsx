@@ -46,12 +46,18 @@ export function StrengthCard({
 }) {
   const [fixing, setFixing] = useState(false);
   // Fixing today's found weight shows the find form again; saving replaces today's find log.
-  const p: Prescription =
+  const live: Prescription =
     fixing && exercise.state.method === "two-set"
       ? prescriptionFor({ ...exercise, state: { ...exercise.state, weightKg: null } }, false)
       : prescriptionFor(exercise, forceTest);
+  // The open form keeps the prescription it was opened with. Saving a find sets the working weight,
+  // which changes the live prescription to next time's two sets before the save returns; without
+  // this the form redrew as "Set 1 / Set 2" with an empty second set.
+  const [formP, setFormP] = useState<Prescription | null>(null);
+  const [saving, setSaving] = useState(false);
   const [guided, setGuided] = useState(false);
   const [quick, setQuick] = useState(false);
+  const p: Prescription = quick && formP ? formP : live;
   const [reps, setReps] = useState<string[]>([]);
   const [weights, setWeights] = useState<string[]>([]);
   const [rir, setRir] = useState("0");
@@ -84,6 +90,7 @@ export function StrengthCard({
     }
     setRir("0");
     setWarning(null);
+    setFormP(p);
     setQuick(true);
   }
 
@@ -93,6 +100,7 @@ export function StrengthCard({
     setWeights([last?.weightKg != null ? String(kgToLiftUnit(last.weightKg, unit)) : ""]);
     setWarning(null);
     setFixing(true);
+    if (exercise.state.method === "two-set") setFormP(prescriptionFor({ ...exercise, state: { ...exercise.state, weightKg: null } }, false));
     setQuick(true);
   }
 
@@ -129,9 +137,15 @@ export function StrengthCard({
         weightKg: p.method === "two-set" ? w(i) ?? x.weightKg : x.weightKg,
         rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
       }));
-    setSaved(await onSave(p.kind, sets, "", fixing ? todayLog?.id : undefined));
-    setFixing(false);
-    setQuick(false);
+    setSaving(true);
+    try {
+      setSaved(await onSave(p.kind, sets, "", fixing ? todayLog?.id : undefined));
+      setFixing(false);
+      setQuick(false);
+      setFormP(null);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -217,8 +231,8 @@ export function StrengthCard({
           )}
           <div className="actions">
             {warning && <p className="warn" role="alert">{warning}</p>}
-            <button type="submit" className="primary">{warning?.endsWith("save anyway.") ? "Save anyway" : "Save"}</button>
-            <button type="button" onClick={() => { setQuick(false); setFixing(false); }}>Cancel</button>
+            <button type="submit" className="primary" disabled={saving}>{warning?.endsWith("save anyway.") ? "Save anyway" : "Save"}</button>
+            <button type="button" onClick={() => { setQuick(false); setFixing(false); setFormP(null); }}>Cancel</button>
           </div>
         </form>
       ) : done ? (

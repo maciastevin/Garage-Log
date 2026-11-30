@@ -30,6 +30,8 @@ interface Actions {
   addLog(log: Omit<LogEntry, "id" | "createdAt" | "source"> & Partial<Pick<LogEntry, "id" | "source">>): Promise<void>;
   addLogs(logs: LogEntry[]): Promise<number>;
   removeLog(id: string): Promise<void>;
+  /** Merge fields into a log (sets updatedAt). */
+  updateLog(id: string, patch: Partial<LogEntry>): Promise<void>;
   logStrength(args: {
     exercise: Exercise;
     kind: SessionKind;
@@ -41,7 +43,7 @@ interface Actions {
     replaceLogId?: string;
   }): Promise<string>;
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
-  logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
+  logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
   /** GL-10: apply rows added or edited in the Google Sheet. */
   applySheetChanges(changes: import("../engine/sheetSync").AppChange[]): Promise<void>;
@@ -172,6 +174,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (fresh.length) await activity(`Imported ${fresh.length} run${fresh.length === 1 ? "" : "s"}`);
         return fresh.length;
       },
+
+      updateLog: (id, patch) => guard(need().merge("logs", id, { ...patch, updatedAt: nowIso() } as Record<string, unknown>)),
 
       removeLog: async (id) => {
         // Deleting a "find your weight" log undoes the weight it set (if nothing changed since).

@@ -1,4 +1,5 @@
 import { TrendChart } from "../components/Charts";
+import { PhotosSection } from "../components/Photos";
 import { CloseIcon } from "../components/Icons";
 import { KG_PER_LB, type Settings } from "../data/model";
 import { useData } from "../data/store";
@@ -33,6 +34,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll">
+        <PhotosSection />
         <p className="muted">
           One reading moves with water and food. The bold line is your 7-day average; that's the number to watch. Dots are daily readings.
         </p>

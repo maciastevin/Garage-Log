@@ -250,7 +250,7 @@ export function reconcile(
 
   // The app after the changes, rendered back into the tabs.
   const nextItems = new Map(sessions.map((i) => [i.id, i]));
-  const nextLogs = new Map(logs.map((l) => [l.id, l]));
+  const nextLogs = new Map(logs.filter((l) => l.kind !== "photo-set").map((l) => [l.id, l]));
   for (const c of changes) {
     if (c.collection === "items") {
       const prev = nextItems.get(c.id);

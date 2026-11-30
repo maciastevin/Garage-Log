@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BW_REP_CAP, findRepsWarning, prescribe } from "../engine/progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
+import { isEmptyFind } from "../engine/session";
 import { liftToKg, planLiftLabel } from "../lib/units";
 import { GuidedWorkout } from "./GuidedWorkout";
 
@@ -76,6 +77,10 @@ export function StrengthCard({
         return;
       }
       sets = [{ reps: n[0], weightKg: w(0), rir: 2 }];
+      if (isEmptyFind("find", sets)) {
+        setWarning("Enter the weight and the reps you did (more than 0) to save.");
+        return;
+      }
     }
     else
       sets = p.sets.map((x, i) => ({
@@ -161,7 +166,7 @@ export function StrengthCard({
           )}
           <div className="actions">
             {warning && <p className="warn" role="alert">{warning}</p>}
-            <button type="submit" className="primary">{warning ? "Save anyway" : "Save"}</button>
+            <button type="submit" className="primary">{warning?.endsWith("save anyway.") ? "Save anyway" : "Save"}</button>
             <button type="button" onClick={() => setQuick(false)}>Cancel</button>
           </div>
         </form>

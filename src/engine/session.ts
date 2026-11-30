@@ -68,6 +68,11 @@ export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]
   return { exercise: { ...ex, state }, outcome, summary: summarizeSets(ex.name, kind, sets, unit) };
 }
 
+/** A "find your weight" entry with no set that has both reps and a weight: nothing to log. */
+export function isEmptyFind(kind: SessionKind, sets: SetResult[]): boolean {
+  return kind === "find" && !sets.some((s) => s.reps > 0 && (s.weightKg ?? 0) > 0);
+}
+
 export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
   if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;

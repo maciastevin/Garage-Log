@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyStrength } from "../engine/session";
+import { applyStrength, isEmptyFind } from "../engine/session";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import {
@@ -164,6 +164,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       removeLog: (id) => guard(need().remove("logs", id)),
 
       logStrength: async ({ exercise, kind, sets, date, note, item }) => {
+        // A find with 0 reps or no weight changes nothing: don't write a log, an item result or activity.
+        if (isEmptyFind(kind, sets)) return "Nothing saved: enter the weight and the reps you did.";
         const r = applyStrength(exercise, kind, sets, state.settings.weightUnit);
         await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
         await guard(

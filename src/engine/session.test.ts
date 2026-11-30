@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyStrength, defaultExercises, exercisesForSession, isTestSession, summarizeSets } from "./session";
+import { applyStrength, defaultExercises, exercisesForSession, isEmptyFind, isTestSession, summarizeSets } from "./session";
 
 const exs = defaultExercises();
 const pullups = exs.find((e) => e.id === "pullups")!;
@@ -31,6 +31,15 @@ describe("applyStrength", () => {
 describe("summarizeSets", () => {
   it("includes RIR on the last set", () => {
     expect(summarizeSets("Dips", "work", [{ reps: 6 }, { reps: 6, rir: 2 }])).toBe("Dips: 6, 6 (RIR 2)");
+  });
+});
+
+describe("isEmptyFind", () => {
+  it("is true for a find with 0 reps or no weight, false otherwise", () => {
+    expect(isEmptyFind("find", [{ reps: 0, weightKg: 40 }])).toBe(true);
+    expect(isEmptyFind("find", [{ reps: 10 }])).toBe(true);
+    expect(isEmptyFind("find", [{ reps: 10, weightKg: 40 }])).toBe(false);
+    expect(isEmptyFind("work", [{ reps: 0 }])).toBe(false);
   });
 });
 

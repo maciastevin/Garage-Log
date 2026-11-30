@@ -139,6 +139,26 @@ export function findRepsWarning(reps: number, targetReps: number): string | null
   return null;
 }
 
+/** Over 500 lb (≈226.8 kg) a found weight is probably a typo: ask before saving. */
+export const HEAVY_FIND_KG = 500 * 0.45359237;
+export function findHeavyWarning(weightKg: number | undefined): string | null {
+  return weightKg != null && weightKg > HEAVY_FIND_KG ? "That's over 500 lb (227 kg). Check the number, or save anyway." : null;
+}
+
+/**
+ * Deleting today's "find your weight" log: if the exercise still holds the weight that log set,
+ * go back to the weight before it (`prevWeightKg`, null for a first find). Otherwise leave it.
+ */
+export function stateAfterRemovingFind(
+  state: TwoSetState | BodyweightState,
+  log: { sessionKind?: string; sets?: SetResult[]; prevWeightKg?: number | null }
+): TwoSetState | BodyweightState {
+  if (log.sessionKind !== "find" || state.method !== "two-set") return state;
+  const found = applyFoundWeight({ ...state, weightKg: null }, log.sets ?? []).weightKg;
+  if (found == null || state.weightKg !== found) return state;
+  return { ...state, weightKg: log.prevWeightKg ?? null };
+}
+
 export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, incrementKg = 5): Exercise {
   return { ...exercise, state: { method: "two-set", weightKg: startingWeightKg, incrementKg } };
 }

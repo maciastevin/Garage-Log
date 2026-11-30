@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyStrength, isEmptyFind } from "../engine/session";
+import { applyStrength, isEmptyFind, summarizeSets } from "../engine/session";
+import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import {
@@ -35,6 +36,8 @@ interface Actions {
     date: string;
     note?: string;
     item?: PlanItem;
+    /** Fixing today's log: overwrite this log (and its line in the item's results) instead of adding one. */
+    replaceLogId?: string;
   }): Promise<string>;
   saveExercise(ex: Exercise): Promise<void>;
   removeExercise(id: string): Promise<void>;
@@ -161,15 +164,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return fresh.length;
       },
 
-      removeLog: (id) => guard(need().remove("logs", id)),
+      removeLog: async (id) => {
+        // Deleting a "find your weight" log undoes the weight it set (if nothing changed since).
+        const log = state.logs.find((l) => l.id === id);
+        const ex = log?.exerciseId ? state.exercises.find((e) => e.id === log.exerciseId) : undefined;
+        if (log && ex) {
+          const next = stateAfterRemovingFind(ex.state, log);
+          if (next !== ex.state) await guard(need().set("exercises", ex.id, { ...ex, state: next } as unknown as Record<string, unknown>));
+        }
+        await guard(need().remove("logs", id));
+      },
 
-      logStrength: async ({ exercise, kind, sets, date, note, item }) => {
+      logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId }) => {
         // A find with 0 reps or no weight changes nothing: don't write a log, an item result or activity.
         if (isEmptyFind(kind, sets)) return "Nothing saved: enter the weight and the reps you did.";
-        const r = applyStrength(exercise, kind, sets, state.settings.weightUnit);
+        const unit = state.settings.weightUnit;
+        const r = applyStrength(exercise, kind, sets, unit);
+        const old = replaceLogId ? state.logs.find((l) => l.id === replaceLogId) : undefined;
+        const prevWeightKg =
+          kind !== "find" ? undefined : old ? old.prevWeightKg ?? null : exercise.state.method === "two-set" ? exercise.state.weightKg : null;
         await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
         await guard(
-          need().set("logs", newId("l-"), {
+          need().set("logs", old?.id ?? newId("l-"), {
             date,
             kind: "strength",
             createdAt: nowIso(),
@@ -181,11 +197,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
             sessionKind: kind,
             sets,
             outcome: r.outcome,
+            prevWeightKg,
             note: note?.trim() || undefined,
           })
         );
         if (item) {
-          const results = item.results ? `${item.results}\n${r.summary}` : r.summary;
+          const oldLine = old?.sessionKind ? summarizeSets(exercise.name, old.sessionKind, old.sets ?? [], unit) : null;
+          const lines = item.results ? item.results.split("\n") : [];
+          const at = oldLine ? lines.indexOf(oldLine) : -1;
+          if (at >= 0) lines[at] = r.summary;
+          else lines.push(r.summary);
+          const results = lines.join("\n");
           await guard(need().merge("items", item.id, { results, updatedAt: nowIso(), updatedBy: "me" }));
         }
         await activity(`Logged ${r.summary}`);
@@ -211,7 +233,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises]);
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
 

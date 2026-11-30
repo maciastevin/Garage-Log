@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { BW_REP_CAP, findRepsWarning, prescribe } from "../engine/progression";
+import { BW_REP_CAP, findHeavyWarning, findRepsWarning, prescribe } from "../engine/progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
 import { isEmptyFind } from "../engine/session";
-import { liftToKg, planLiftLabel } from "../lib/units";
+import { kgToLiftUnit, liftToKg, planLiftLabel } from "../lib/units";
 import { GuidedWorkout } from "./GuidedWorkout";
 
 /** The prescription for an exercise, forcing a max test in a test session. */
@@ -23,6 +23,7 @@ export function StrengthCard({
   unit = "lb",
   loggedToday,
   nextDay,
+  todayLog,
   onSave,
 }: {
   exercise: Exercise;
@@ -33,9 +34,16 @@ export function StrengthCard({
   loggedToday: string | null;
   /** Label for the next session with this lift, e.g. "Next Legs day (Mon Dec 7)". */
   nextDay?: string;
-  onSave: (kind: SessionKind, sets: SetResult[], note: string) => Promise<string>;
+  /** Today's latest log for this lift; a find log can be fixed ("Fix weight"), which replaces it. */
+  todayLog?: { id: string; sessionKind?: SessionKind; sets?: SetResult[] };
+  onSave: (kind: SessionKind, sets: SetResult[], note: string, replaceLogId?: string) => Promise<string>;
 }) {
-  const p = prescriptionFor(exercise, forceTest);
+  const [fixing, setFixing] = useState(false);
+  // Fixing today's found weight shows the find form again; saving replaces today's find log.
+  const p: Prescription =
+    fixing && exercise.state.method === "two-set"
+      ? prescriptionFor({ ...exercise, state: { ...exercise.state, weightKg: null } }, false)
+      : prescriptionFor(exercise, forceTest);
   const [guided, setGuided] = useState(false);
   const [quick, setQuick] = useState(false);
   const [reps, setReps] = useState<string[]>([]);
@@ -73,6 +81,15 @@ export function StrengthCard({
     setQuick(true);
   }
 
+  function startFix() {
+    const last = todayLog?.sets?.find((x) => x.reps > 0 && (x.weightKg ?? 0) > 0);
+    setReps([last ? String(last.reps) : ""]);
+    setWeights([last?.weightKg != null ? String(kgToLiftUnit(last.weightKg, unit)) : ""]);
+    setWarning(null);
+    setFixing(true);
+    setQuick(true);
+  }
+
   async function submitQuick(e: React.FormEvent) {
     e.preventDefault();
     const n = reps.map((r) => Math.max(0, parseInt(r, 10) || 0));
@@ -83,8 +100,13 @@ export function StrengthCard({
     let sets: SetResult[];
     if (p.kind === "test") sets = [{ reps: n[0] }];
     else if (p.kind === "find") {
-      // Soft warning: first Save shows it, the second Save ("Save anyway") goes through.
-      const warn = findRepsWarning(n[0], p.targetReps);
+      // Soft warnings: the first Save shows one, the next Save ("Save anyway") goes past it.
+      const heavy = findHeavyWarning(w(0));
+      if (heavy && warning !== heavy) {
+        setWarning(heavy);
+        return;
+      }
+      const warn = warning === heavy && heavy ? null : findRepsWarning(n[0], p.targetReps);
       if (warn && warning !== warn) {
         setWarning(warn);
         return;
@@ -101,7 +123,8 @@ export function StrengthCard({
         weightKg: p.method === "two-set" ? w(i) ?? x.weightKg : x.weightKg,
         rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
       }));
-    setSaved(await onSave(p.kind, sets, ""));
+    setSaved(await onSave(p.kind, sets, "", fixing ? todayLog?.id : undefined));
+    setFixing(false);
     setQuick(false);
   }
 
@@ -149,7 +172,7 @@ export function StrengthCard({
             <>
               <label className="set">
                 <span>Weight ({unit}) for about {p.targetReps} reps with 2 left</span>
-                <input inputMode="decimal" value={weights[0] ?? ""} onChange={(e) => setWeights([e.target.value])} required autoFocus />
+                <input inputMode="decimal" value={weights[0] ?? ""} onChange={(e) => { setWeights([e.target.value]); setWarning(null); }} required autoFocus />
               </label>
               <label className="set">
                 <span>Reps</span>
@@ -187,10 +210,16 @@ export function StrengthCard({
           <div className="actions">
             {warning && <p className="warn" role="alert">{warning}</p>}
             <button type="submit" className="primary">{warning?.endsWith("save anyway.") ? "Save anyway" : "Save"}</button>
-            <button type="button" onClick={() => setQuick(false)}>Cancel</button>
+            <button type="button" onClick={() => { setQuick(false); setFixing(false); }}>Cancel</button>
           </div>
         </form>
-      ) : done ? null : (
+      ) : done ? (
+        todayLog?.sessionKind === "find" && s.method === "two-set" && (
+          <div className="actions">
+            <button className="link-btn" onClick={startFix}>Fix weight</button>
+          </div>
+        )
+      ) : (
         <div className="actions">
           {p.kind === "find" ? (
             <button className="primary" onClick={openQuick}>Log weight</button>

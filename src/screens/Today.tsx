@@ -190,15 +190,20 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
           unit={state.settings.weightUnit}
           loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
           nextDay={nextDayLabel(state.items, state.exercises, ex, date)}
-          onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
+          todayLog={lastLoggedEntry(state.logs, ex, date)}
+          onSave={(kind, sets, note, replaceLogId) => actions.logStrength({ exercise: ex, kind, sets, date, note, item, replaceLogId })}
         />
       ))}
     </div>
   );
 }
 
+function lastLoggedEntry(logs: LogEntry[], ex: Exercise, date: string): LogEntry | undefined {
+  return logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
 function lastLogged(logs: LogEntry[], ex: Exercise, date: string, unit: "lb" | "kg"): string | null {
-  const l = logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const l = lastLoggedEntry(logs, ex, date);
   return l ? doneSummary(l.sessionKind, l.sets ?? [], l.outcome ?? "Logged", unit) : null;
 }
 
@@ -239,7 +244,8 @@ function FreeDay({ date }: { date: string }) {
             sound={state.settings.restSound}
             unit={state.settings.weightUnit}
             loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
-            onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
+            todayLog={lastLoggedEntry(state.logs, ex, date)}
+            onSave={(kind, sets, note, replaceLogId) => actions.logStrength({ exercise: ex, kind, sets, date, note, replaceLogId })}
           />
         ))}
     </article>

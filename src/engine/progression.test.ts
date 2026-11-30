@@ -3,6 +3,8 @@ import {
   applyBodyweightTest,
   applyFoundWeight,
   findRepsWarning,
+  findHeavyWarning,
+  stateAfterRemovingFind,
   backoffWeight,
   bodyweightStartingReps,
   cycleDay,
@@ -165,6 +167,20 @@ describe("level gates", () => {
 });
 
 describe("2-Set find-your-weight", () => {
+  it("asks before saving a found weight over 500 lb", () => {
+    expect(findHeavyWarning(230)).toMatch(/over 500 lb/);
+    expect(findHeavyWarning(200)).toBeNull();
+    expect(findHeavyWarning(undefined)).toBeNull();
+  });
+  it("deleting a find log restores the weight before it, if nothing changed since", () => {
+    const st: TwoSetState = { method: "two-set", weightKg: 40.82, incrementKg: 2.27 };
+    const log = { sessionKind: "find", sets: [{ reps: 10, weightKg: 40.82 }] };
+    expect(stateAfterRemovingFind(st, log)).toMatchObject({ weightKg: null });
+    expect(stateAfterRemovingFind(st, { ...log, prevWeightKg: 36.29 })).toMatchObject({ weightKg: 36.29 });
+    // progressed since (or a different log): leave it alone
+    expect(stateAfterRemovingFind({ ...st, weightKg: 43.09 }, log)).toMatchObject({ weightKg: 43.09 });
+    expect(stateAfterRemovingFind(st, { ...log, sessionKind: "work" })).toBe(st);
+  });
   it("warns (softly) when found reps are more than 2 off the target", () => {
     expect(findRepsWarning(7, 10)).toMatch(/too heavy/);
     expect(findRepsWarning(13, 10)).toMatch(/too light/);

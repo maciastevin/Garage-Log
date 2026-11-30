@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readToken, recentRuns, resetTokenCache, toRun } from "./garmin";
-import { handleBody, TOOL } from "./mcp";
+import { readToken, recentRuns, resetTokenCache, toRun } from "./garmin.js";
+import { handleBody, TOOL } from "./mcp.js";
 
 const run = {
   activityId: 123,

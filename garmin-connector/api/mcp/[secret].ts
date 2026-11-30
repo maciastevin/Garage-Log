@@ -3,7 +3,7 @@
  * The secret in the path is the only gate, so keep the URL private (it lives in your claude.ai connector settings).
  */
 import { timingSafeEqual } from "node:crypto";
-import { handleBody } from "../../lib/mcp";
+import { handleBody } from "../../lib/mcp.js";
 
 function secretOk(request: Request): boolean {
   const expected = process.env.CONNECTOR_SECRET ?? "";

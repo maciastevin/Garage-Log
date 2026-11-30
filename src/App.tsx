@@ -5,6 +5,7 @@ import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
 import LogHistory from "./screens/LogHistory";
 import Plan from "./screens/Plan";
+import Body from "./screens/Body";
 import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
 import Today from "./screens/Today";
@@ -30,6 +31,7 @@ function Shell() {
   useGarminSync();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bodyOpen, setBodyOpen] = useState(false);
 
   const mode = runtime?.backend.mode;
   return (
@@ -64,9 +66,9 @@ function Shell() {
           </div>
         ) : (
           <>
-            {tab === "today" && <Today />}
+            {tab === "today" && <Today onOpenBody={() => setBodyOpen(true)} />}
             {tab === "plan" && <Plan />}
-            {tab === "progress" && <Progress />}
+            {tab === "progress" && <Progress onOpenBody={() => setBodyOpen(true)} />}
             {tab === "log" && <LogHistory />}
           </>
         )}
@@ -87,6 +89,7 @@ function Shell() {
       </nav>
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
+      {bodyOpen && <Body onClose={() => setBodyOpen(false)} />}
     </div>
   );
 }

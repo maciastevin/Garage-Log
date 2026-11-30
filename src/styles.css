@@ -287,3 +287,19 @@ button.danger { color: var(--danger); }
 .clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 .tagline { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); text-align: center; margin: 24px 0 0; }
+
+/* Body trends (GL-6): faint daily dots, bold 7-day average, dashed target */
+.chart .daily-dot { fill: var(--claude); }
+.chart .avg-line { stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart .target-line { stroke: var(--q-endurance); stroke-width: 1.5; stroke-dasharray: 6 6; }
+.headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.headline-num { font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.headline-unit { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.projection { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--q-endurance); }
+.card.link { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; display: block; }
+.card.link .chev { color: var(--muted); }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.weigh-done { display: flex; align-items: center; gap: 12px; }
+.weigh-done .tick-box { width: 32px; height: 32px; border-radius: 10px; background: var(--good-bg); color: var(--good); display: flex; align-items: center; justify-content: center; flex: none; }
+.grid-form.weigh { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 480px) { .grid-form.weigh { grid-template-columns: 1fr 1fr; } }

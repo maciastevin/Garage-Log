@@ -3,7 +3,9 @@ import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart } from "../engine/dates";
 import { doneOn } from "./Today";
-import { AreaTags, ClaudeLabel } from "../components/Brand";
+import { ClaudeLabel, Tags } from "../components/Brand";
+import { itemQualities } from "../engine/qualities";
+import { exercisesForSession } from "../engine/session";
 
 export default function Plan() {
   const { state } = useData();
@@ -53,7 +55,7 @@ export default function Plan() {
                       const done = doneOn(s, d, state.logs);
                       return (
                         <li key={s.id} className={done ? "done" : ""}>
-                          <AreaTags area={s.area} title={s.title} />
+                          <Tags qualities={itemQualities(s, s.area === "Strength" ? exercisesForSession(s.title, state.exercises, s.exercises) : [])} area={s.area} />
                           <span>{s.title}</span>
                           <span className="tick" aria-label={done ? "done" : "to do"}>{done ? "✓" : ""}</span>
                         </li>
@@ -74,7 +76,7 @@ export default function Plan() {
             const n = daysBetween(today, m.start);
             return (
               <li key={m.id} className={m.status === "done" || n < 0 ? "past" : ""}>
-                <AreaTags area={m.area} title={m.title} />
+                <Tags qualities={itemQualities(m)} area={m.area} />
                 <span className="m-title">{m.title}</span>
                 <span className="m-when">
                   {m.status === "done" ? "Done" : n < 0 ? formatDay(m.start, false) : n === 0 ? "Today" : `${n} days`}

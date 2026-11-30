@@ -13,6 +13,8 @@ export const SHEET_HEADER = [
   "Outcome",
   "Note",
   "Source",
+  "Water %",
+  "Muscle (lb)",
 ];
 
 /** A lift weight (stored in kg) in the user's unit, with the unit attached: "135lb" or "61.5kg". */
@@ -39,6 +41,8 @@ export function logsToRows(logs: LogEntry[], liftUnit: "lb" | "kg" = "kg"): (str
       l.outcome ?? "",
       l.note ?? "",
       l.source,
+      l.waterPct ?? "",
+      l.muscleMassLb ?? "",
     ]);
 }
 

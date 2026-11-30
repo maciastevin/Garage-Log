@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Tags } from "./Brand";
+import { exerciseQualities } from "../engine/qualities";
 import { BW_REP_CAP, findHeavyWarning, findRepsWarning, prescribe, testInstruction } from "../engine/progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
 import { isEmptyFind } from "../engine/session";
@@ -135,6 +137,7 @@ export function StrengthCard({
     <div className="strength">
       <p className="method">{methodLabel}{p.kind === "test" ? " · max test" : p.kind === "work" ? " · work" : ""}</p>
       <h3>{exercise.name}</h3>
+      <div style={{ margin: "6px 0 2px" }}><Tags qualities={exerciseQualities(exercise)} /></div>
       {s.method === "bodyweight" && (
         <p className="muted">
           {s.variation} · max {s.testedMax ?? "not tested"}

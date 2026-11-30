@@ -1,4 +1,5 @@
-import { QualityTag, type Quality } from "../components/Brand";
+import { Tags } from "../components/Brand";
+import { logQualities } from "../engine/qualities";
 import { useState } from "react";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
@@ -36,7 +37,7 @@ export default function LogHistory() {
             <div className="card-head">
               <span className="eyebrow">{formatDay(l.date)}</span>
               <span className="tags">
-                {LOG_QUALITY[l.kind] ? <QualityTag quality={LOG_QUALITY[l.kind]!} /> : <span className="tag plain">{l.kind}</span>}
+                <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" ? "Body" : l.kind} />
                 <span className="tag plain">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : "App"}</span>
               </span>
             </div>
@@ -62,8 +63,6 @@ export default function LogHistory() {
   );
 }
 
-const LOG_QUALITY: Record<string, Quality | undefined> = { strength: "strength", run: "endurance", mobility: "mobility" };
-
 function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
   switch (l.kind) {
     case "strength": {
@@ -81,7 +80,12 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
         l.avgHr ? `${l.avgHr} bpm` : "",
       ].filter(Boolean).join(" · ");
     case "weigh-in":
-      return [l.weightLb ? showWeight(l.weightLb, s) : "", l.bodyFatPct ? `${l.bodyFatPct}% body fat` : ""].filter(Boolean).join(" · ");
+      return [
+        l.weightLb ? showWeight(l.weightLb, s) : "",
+        l.bodyFatPct ? `${l.bodyFatPct}% body fat` : "",
+        l.waterPct ? `${l.waterPct}% water` : "",
+        l.muscleMassLb ? `${showWeight(l.muscleMassLb, s)} muscle` : "",
+      ].filter(Boolean).join(" · ");
     default:
       return "Done";
   }

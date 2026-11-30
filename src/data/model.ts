@@ -1,3 +1,4 @@
+import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
@@ -28,6 +29,8 @@ export interface PlanItem {
   updatedBy?: string;
   /** Optional explicit exercise ids for a strength session. */
   exercises?: string[];
+  /** Training qualities (GL-1). Missing = derived from exercises or the area. */
+  qualities?: Quality[];
 }
 
 export interface ClaudeRequest {
@@ -74,6 +77,9 @@ export interface LogEntry {
   // weigh-in (canonical units: pounds)
   weightLb?: number;
   bodyFatPct?: number;
+  waterPct?: number;
+  /** Muscle mass as the scale shows it, in lb. */
+  muscleMassLb?: number;
 }
 
 export interface Settings {
@@ -84,7 +90,20 @@ export interface Settings {
   /** First Pull day of the 2-Set Method's 5-day cycle. */
   cycleStart: string;
   restSound: boolean;
+  /** Targets set by Claude, editable in Settings (ST-1). */
+  targets?: Targets;
   drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+}
+
+export interface Targets {
+  kcal?: number;
+  proteinG?: number;
+  /** Progress photo set every N days (default 14). */
+  photoEveryDays?: number;
+  /** Body fat % goal for the Body trend line and projection. */
+  bodyFatPct?: number;
+  /** Bodyweight goal in lb. */
+  weightLb?: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

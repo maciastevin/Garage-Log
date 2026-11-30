@@ -3,11 +3,13 @@ import { BarChart, LineChart, Meter } from "../components/Charts";
 import { useData } from "../data/store";
 import { addDays, localToday } from "../engine/dates";
 import { readyForTwoSet } from "../engine/progression";
-import { activeDays, bodyweightSeries, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
-import { KG_PER_LB, KM_PER_MI } from "../data/model";
+import { activeDays, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
+import { KM_PER_MI } from "../data/model";
 import { showDistance, showWeight } from "../lib/units";
+import { dailyReadings, latestAverage, projectTarget } from "../engine/body";
+import { formatDay } from "../engine/dates";
 
-export default function Progress() {
+export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const { state } = useData();
   const { logs, items, exercises, settings } = state;
   const today = localToday();
@@ -21,7 +23,11 @@ export default function Progress() {
   }, [logs, items, today]);
   const week = useMemo(() => weekCompletion(items, logs, today), [items, logs, today]);
   const miles = useMemo(() => weeklyMiles(logs, today, 12), [logs, today]);
-  const weights = useMemo(() => bodyweightSeries(logs), [logs]);
+  const weightAvg = useMemo(() => latestAverage(dailyReadings(logs, "weightLb")), [logs]);
+  const fatReadings = useMemo(() => dailyReadings(logs, "bodyFatPct"), [logs]);
+  const fatAvg = latestAverage(fatReadings);
+  const fatTarget = settings.targets?.bodyFatPct;
+  const fatProj = fatTarget != null ? projectTarget(fatReadings, fatTarget) : null;
   const series = useMemo(() => (ex ? strengthSeries(logs, ex.id) : { tests: [], work: [] }), [logs, ex]);
 
   const pull = exercises.find((e) => e.isPullup);
@@ -30,7 +36,6 @@ export default function Progress() {
   const unlocked = pull?.state.method === "two-set" || readyForTwoSet(maxOf(pull), maxOf(dip));
 
   const km = settings.distanceUnit === "km";
-  const kg = settings.weightUnit === "kg";
 
   return (
     <section>
@@ -40,7 +45,7 @@ export default function Progress() {
         <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
-        <div className="tile"><span className="tile-num">{weights.length ? showWeight(weights[weights.length - 1].value, settings) : "–"}</span><span className="tile-label">latest weight</span></div>
+        <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">weight · 7-day avg</span></div>
       </div>
 
       <article className="card">
@@ -86,22 +91,23 @@ export default function Progress() {
         />
       </article>
 
-      <article className="card">
-        <h2>Bodyweight</h2>
-        <LineChart
-          title="Bodyweight over time"
-          unit={settings.weightUnit}
-          series={[
-            {
-              name: "Weight",
-              points: weights.map((p) => {
-                const v = kg ? Math.round(p.value * KG_PER_LB * 10) / 10 : p.value;
-                return { x: p.date, y: v, label: `${v} ${settings.weightUnit}` };
-              }),
-            },
-          ]}
-        />
-      </article>
+      <button className="card link" onClick={onOpenBody}>
+        <div className="row-between">
+          <p className="eyebrow">Body fat · 7-day avg</p>
+          <span className="chev mono">Body →</span>
+        </div>
+        <div className="headline">
+          <span className="headline-num">{fatAvg ? fatAvg.value : "–"}</span>
+          <span className="headline-unit">%{weightAvg ? ` · ${showWeight(weightAvg.value, settings)} weight` : ""}</span>
+        </div>
+        {fatTarget != null && (
+          <p className="projection">
+            Target {fatTarget}%
+            {fatProj === "reached" ? " · reached" : fatProj ? ` · on pace for ${formatDay(fatProj.date, false)}` : " · projection after 2 weeks of weigh-ins"}
+          </p>
+        )}
+        {!fatAvg && <p className="muted">Log a weigh-in on Today. Weight, fat, water and muscle trends live in Body.</p>}
+      </button>
     </section>
   );
 }

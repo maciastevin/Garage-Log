@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import { addDays } from "./dates";
-import { dailyReadings, latestAverage, projectTarget, rollingAverage } from "./body";
+import { dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed } from "./body";
 import { itemQualities, logQualities } from "./qualities";
 import type { Exercise } from "./types";
 
@@ -104,5 +104,27 @@ describe("qualities come from data", () => {
     expect(logQualities({ ...base, kind: "run", itemId: "r1" }, exs, items)).toEqual(["speed", "cardio"]);
     expect(logQualities({ ...base, kind: "run" }, exs, items)).toEqual(["endurance"]);
     expect(logQualities({ ...base, kind: "weigh-in" }, exs, items)).toEqual([]);
+  });
+});
+
+describe("which scale", () => {
+  const logs = [
+    weigh("2026-12-01", { weightLb: 190, scale: "Bathroom" }),
+    weigh("2026-12-02", { weightLb: 189 }),
+    weigh("2026-12-03", { weightLb: 186, scale: "Gym InBody" }),
+    weigh("2026-12-04", { weightLb: 189, scale: "bathroom " }),
+    weigh("2026-12-05", { weightLb: 188, scale: "Bathroom" }),
+  ];
+
+  it("lists scales most recent first, without duplicates", () => {
+    expect(scalesUsed(logs)).toEqual(["Bathroom", "Gym InBody"]);
+    expect(scalesUsed([])).toEqual([]);
+  });
+
+  it("finds each switch and skips weigh-ins with no scale", () => {
+    expect(scaleChanges(logs)).toEqual([
+      { date: "2026-12-03", from: "Bathroom", to: "Gym InBody" },
+      { date: "2026-12-04", from: "Gym InBody", to: "bathroom" },
+    ]);
   });
 });

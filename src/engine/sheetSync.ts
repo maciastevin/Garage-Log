@@ -23,7 +23,7 @@ type Row = Cell[];
 export const HEADERS: Record<TabName, string[]> = {
   Plan: ["id", "updatedAt", "start", "end", "title", "area", "status", "detail", "results"],
   Log: ["id", "updatedAt", "date", "kind", "what", "sets (read-only)", "distance (mi)", "duration (min)", "avg HR", "outcome", "note", "source"],
-  Body: ["id", "updatedAt", "date", "weight (lb)", "body fat %", "water %", "muscle (lb)", "note"],
+  Body: ["id", "updatedAt", "date", "weight (lb)", "body fat %", "water %", "muscle (lb)", "note", "scale"],
   Fuel: ["id", "updatedAt", "date", "time", "meal", "kcal", "protein (g)", "carbs (g)", "fat (g)"],
 };
 
@@ -49,7 +49,7 @@ export function planRow(i: PlanItem): Row {
 export function logRow(l: LogEntry): Row {
   switch (tabOf(l)) {
     case "Body":
-      return [l.id, updatedOf(l), l.date, n(l.weightLb), n(l.bodyFatPct), n(l.waterPct), n(l.muscleMassLb), s(l.note)];
+      return [l.id, updatedOf(l), l.date, n(l.weightLb), n(l.bodyFatPct), n(l.waterPct), n(l.muscleMassLb), s(l.note), s(l.scale)];
     case "Fuel":
       return [l.id, updatedOf(l), l.date, s(l.time), s(l.title), n(l.kcal), n(l.proteinG), n(l.carbsG), n(l.fatG)];
     default:
@@ -121,7 +121,7 @@ export function fieldsFromRow(tab: TabName, r: Row): Record<string, unknown> | n
       const date = str(r[2]);
       const w = num(r[3]);
       if (!isDate(date) || w == null) return null;
-      return { kind: "weigh-in", date, weightLb: w, bodyFatPct: num(r[4]), waterPct: num(r[5]), muscleMassLb: num(r[6]), note: str(r[7]) };
+      return { kind: "weigh-in", date, weightLb: w, bodyFatPct: num(r[4]), waterPct: num(r[5]), muscleMassLb: num(r[6]), note: str(r[7]), scale: str(r[8]) };
     }
     case "Fuel": {
       const date = str(r[2]);

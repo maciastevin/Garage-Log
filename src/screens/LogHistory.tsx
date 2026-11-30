@@ -10,6 +10,7 @@ import { liftToKg } from "../lib/units";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
+import { scalesUsed } from "../engine/body";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -106,6 +107,7 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
         l.bodyFatPct ? `${l.bodyFatPct}% body fat` : "",
         l.waterPct ? `${l.waterPct}% water` : "",
         l.muscleMassLb ? `${showWeight(l.muscleMassLb, s)} muscle` : "",
+        l.scale ? `on ${l.scale}` : "",
       ].filter(Boolean).join(" · ");
     default:
       return "Done";
@@ -128,6 +130,7 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
     bodyFatPct: log.bodyFatPct != null ? String(log.bodyFatPct) : "",
     waterPct: log.waterPct != null ? String(log.waterPct) : "",
     muscleMassLb: log.muscleMassLb != null ? String(log.muscleMassLb) : "",
+    scale: log.scale ?? "",
     title: log.title ?? "",
     kcal: log.kcal != null ? String(log.kcal) : "",
     proteinG: log.proteinG != null ? String(log.proteinG) : "",
@@ -150,7 +153,7 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
   async function save() {
     const base: Partial<LogEntry> = { date, note: note.trim() || undefined };
     if (log.kind === "run") Object.assign(base, { distanceMi: num("distanceMi"), durationMin: num("durationMin"), avgHr: num("avgHr") });
-    if (log.kind === "weigh-in") Object.assign(base, { weightLb: num("weightLb"), bodyFatPct: num("bodyFatPct"), waterPct: num("waterPct"), muscleMassLb: num("muscleMassLb") });
+    if (log.kind === "weigh-in") Object.assign(base, { weightLb: num("weightLb"), bodyFatPct: num("bodyFatPct"), waterPct: num("waterPct"), muscleMassLb: num("muscleMassLb"), scale: f.scale.trim() || undefined });
     if (log.kind === "meal") Object.assign(base, { title: f.title.trim() || log.title, kcal: num("kcal") ?? 0, proteinG: num("proteinG") ?? 0, time: f.time || undefined });
     await actions.updateLog(log.id, base);
     if (log.kind === "strength" && rerun && log.sets) {
@@ -177,7 +180,7 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
         {log.kind === "run" && [field("distanceMi", "Distance (mi)"), field("durationMin", "Minutes"), field("avgHr", "Avg HR")]}
-        {log.kind === "weigh-in" && [field("weightLb", "Weight (lb)"), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", "Muscle (lb)")]}
+        {log.kind === "weigh-in" && [field("weightLb", "Weight (lb)"), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", "Muscle (lb)"), field("scale", "Scale", "text")]}
         {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("time", "Time (HH:MM)", "text")]}
         {log.kind === "strength" &&
           (rerun ? (
@@ -233,7 +236,7 @@ function AddEntry({ onDone }: { onDone: () => void }) {
         ))}
       </div>
       {kind === "run" && <RunForm settings={state.settings} onSave={async (r) => { await actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined }); onDone(); }} />}
-      {kind === "weigh-in" && <WeighInForm settings={state.settings} onSave={async (w) => { await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined }); onDone(); }} />}
+      {kind === "weigh-in" && <WeighInForm settings={state.settings} scales={scalesUsed(state.logs)} onSave={async (w) => { await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined }); onDone(); }} />}
       {kind === "meal" && (
         <div className="grid-form">
           <label className="set span"><span>Meal</span><input value={meal.title} onChange={(e) => setMeal({ ...meal, title: e.target.value })} /></label>

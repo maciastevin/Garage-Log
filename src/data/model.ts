@@ -126,6 +126,8 @@ export interface LogEntry {
   waterPct?: number;
   /** Muscle mass as the scale shows it, in lb. */
   muscleMassLb?: number;
+  /** Which scale took this weigh-in (e.g. "Renpho bathroom", "Gym InBody"). Different scales read differently. */
+  scale?: string;
   // meal (title = what you ate)
   kcal?: number;
   proteinG?: number;

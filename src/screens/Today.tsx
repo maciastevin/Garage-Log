@@ -16,7 +16,7 @@ import { cycleDay } from "../engine/progression";
 import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
-import { dailyReadings, latestAverage } from "../engine/body";
+import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { IntakeBar } from "./Fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
@@ -350,6 +350,7 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
                 {todays.bodyFatPct != null ? ` · ${todays.bodyFatPct}% fat` : ""}
                 {todays.waterPct != null ? ` · ${todays.waterPct}% water` : ""}
                 {todays.muscleMassLb != null ? ` · ${showWeight(todays.muscleMassLb, s)} muscle` : ""}
+                {todays.scale ? ` · ${todays.scale}` : ""}
               </div>
               <div className="mono muted">
                 7-day avg {avg ? showWeight(avg.value, s) : "–"}
@@ -364,6 +365,7 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
           settings={s}
           primary={false}
           compact
+          scales={scalesUsed(state.logs)}
           onSave={async (w) => {
             await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w, note: w.note || undefined });
             setAgain(false);

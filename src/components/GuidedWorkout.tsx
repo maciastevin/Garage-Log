@@ -9,7 +9,9 @@ type Step =
   | { type: "work"; index: number; targetReps: number; weightKg?: number; toFailure?: boolean }
   | { type: "test" };
 
-function stepsFor(p: Prescription): Step[] {
+export type GuidedPrescription = Exclude<Prescription, { kind: "find" }>;
+
+function stepsFor(p: GuidedPrescription): Step[] {
   if (p.kind === "test") return [{ type: "test" }];
   return [
     ...p.warmups.map((w, i) => ({ type: "warmup" as const, weightKg: w.weightKg, index: i })),
@@ -22,12 +24,15 @@ export function GuidedWorkout({
   exercise,
   prescription,
   sound,
+  fmt = (kg: number) => `${kg} kg`,
   onClose,
   onSave,
 }: {
   exercise: Exercise;
-  prescription: Prescription;
+  prescription: GuidedPrescription;
   sound: boolean;
+  /** Formats a stored kg weight in the user's unit. */
+  fmt?: (kg: number) => string;
   onClose: () => void;
   onSave: (sets: SetResult[], note: string) => Promise<string>;
 }) {
@@ -146,7 +151,7 @@ export function GuidedWorkout({
             {step.type === "warmup" && (
               <>
                 <p className="set-kind">Warm-up {step.index + 1}</p>
-                <p className="target">{step.weightKg} kg</p>
+                <p className="target">{fmt(step.weightKg)}</p>
                 <p className="muted">Easy reps, stop well short of hard.</p>
                 <button className="primary big" onClick={next}>Warm-up done</button>
               </>
@@ -166,7 +171,7 @@ export function GuidedWorkout({
                   {step.toFailure ? " · to failure" : ""}
                 </p>
                 <p className="target">
-                  {step.weightKg != null ? `${step.weightKg} kg × ` : ""}
+                  {step.weightKg != null ? `${fmt(step.weightKg)} × ` : ""}
                   {step.targetReps}
                 </p>
                 <p className="muted">Reps done</p>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BW_REP_CAP, prescribe } from "../engine/progression";
-import type { Exercise, Prescription, SetResult } from "../engine/types";
+import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
+import { liftToKg, planLiftLabel } from "../lib/units";
 import { GuidedWorkout } from "./GuidedWorkout";
 
 /** The prescription for an exercise, forcing a max test in a test session. */
@@ -18,27 +19,40 @@ export function StrengthCard({
   exercise,
   forceTest,
   sound,
+  unit = "lb",
   loggedToday,
   onSave,
 }: {
   exercise: Exercise;
   forceTest: boolean;
   sound: boolean;
+  unit?: "lb" | "kg";
   loggedToday: string | null;
-  onSave: (kind: "test" | "work", sets: SetResult[], note: string) => Promise<string>;
+  onSave: (kind: SessionKind, sets: SetResult[], note: string) => Promise<string>;
 }) {
   const p = prescriptionFor(exercise, forceTest);
   const [guided, setGuided] = useState(false);
   const [quick, setQuick] = useState(false);
   const [reps, setReps] = useState<string[]>([]);
+  const [weights, setWeights] = useState<string[]>([]);
   const [rir, setRir] = useState("0");
   const [saved, setSaved] = useState<string | null>(null);
 
   const s = exercise.state;
-  const methodLabel = s.method === "bodyweight" ? "Bodyweight" : "2-Set";
+  const methodLabel = s.method === "bodyweight" ? "Bodyweight" : s.weightKg == null ? "2-Set · find weight" : "2-Set";
+  const fmt = (kg: number) => planLiftLabel(kg, unit);
+  const weighted = p.kind === "find" || (p.kind === "work" && p.method === "two-set");
 
   function openQuick() {
-    setReps(p.kind === "test" ? [""] : p.sets.map((x) => String(x.targetReps)));
+    if (p.kind === "test") {
+      setReps([""]);
+    } else if (p.kind === "find") {
+      setReps([String(p.targetReps)]);
+      setWeights([""]);
+    } else {
+      setReps(p.sets.map((x) => String(x.targetReps)));
+      setWeights(p.sets.map((x) => (x.weightKg != null ? planLiftLabel(x.weightKg, unit).split(" ")[0] : "")));
+    }
     setRir("0");
     setQuick(true);
   }
@@ -46,14 +60,19 @@ export function StrengthCard({
   async function submitQuick(e: React.FormEvent) {
     e.preventDefault();
     const n = reps.map((r) => Math.max(0, parseInt(r, 10) || 0));
-    const sets: SetResult[] =
-      p.kind === "test"
-        ? [{ reps: n[0] }]
-        : p.sets.map((x, i) => ({
-            reps: n[i],
-            weightKg: x.weightKg,
-            rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
-          }));
+    const w = (i: number) => {
+      const v = parseFloat(weights[i] ?? "");
+      return Number.isFinite(v) && v > 0 ? Math.round(liftToKg(v, unit) * 100) / 100 : undefined;
+    };
+    let sets: SetResult[];
+    if (p.kind === "test") sets = [{ reps: n[0] }];
+    else if (p.kind === "find") sets = [{ reps: n[0], weightKg: w(0), rir: 2 }];
+    else
+      sets = p.sets.map((x, i) => ({
+        reps: n[i],
+        weightKg: p.method === "two-set" ? w(i) ?? x.weightKg : x.weightKg,
+        rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
+      }));
     setSaved(await onSave(p.kind, sets, ""));
     setQuick(false);
   }
@@ -71,9 +90,13 @@ export function StrengthCard({
           {s.repsPerSet === BW_REP_CAP ? " (cap)" : ""}
         </p>
       )}
-      <p className="instruction">{p.instruction}</p>
+      <p className="instruction">
+        {p.kind === "work" && p.method === "two-set" && p.sets[0].weightKg != null && p.sets[1].weightKg != null
+          ? `Set 1 to failure at ${fmt(p.sets[0].weightKg)} (target ${p.sets[0].targetReps}). Set 2 to failure at ${fmt(p.sets[1].weightKg)} (target ${p.sets[1].targetReps}). Hit both → heavier next time.`
+          : p.instruction}
+      </p>
       {p.kind === "work" && p.warmups.length > 0 && (
-        <p className="muted">Warm-ups: {p.warmups.map((w) => `${w.weightKg} kg`).join(" → ")}</p>
+        <p className="muted">Warm-ups: {p.warmups.map((x) => fmt(x.weightKg)).join(" → ")}</p>
       )}
       {p.kind === "work" && <p className="muted">Rest {p.restMinutes[0]}–{p.restMinutes[1]} min between sets.</p>}
 
@@ -81,19 +104,45 @@ export function StrengthCard({
 
       {quick ? (
         <form onSubmit={submitQuick} className="sets">
-          {p.kind === "test" ? (
+          {p.kind === "test" && (
             <label className="set">
               <span>Max reps</span>
               <input inputMode="numeric" value={reps[0]} onChange={(e) => setReps([e.target.value])} required autoFocus />
             </label>
-          ) : (
-            p.sets.map((x, i) => (
-              <label className="set" key={i}>
-                <span>Set {i + 1}{x.weightKg != null ? ` · ${x.weightKg} kg` : ""} · target {x.targetReps}</span>
-                <input inputMode="numeric" value={reps[i] ?? ""} onChange={(e) => setReps(reps.map((r, j) => (j === i ? e.target.value : r)))} />
-              </label>
-            ))
           )}
+          {p.kind === "find" && (
+            <>
+              <label className="set">
+                <span>Weight ({unit}) for about {p.targetReps} reps with 2 left</span>
+                <input inputMode="decimal" value={weights[0] ?? ""} onChange={(e) => setWeights([e.target.value])} required autoFocus />
+              </label>
+              <label className="set">
+                <span>Reps</span>
+                <input inputMode="numeric" value={reps[0] ?? ""} onChange={(e) => setReps([e.target.value])} required />
+              </label>
+            </>
+          )}
+          {p.kind === "work" &&
+            p.sets.map((x, i) => (
+              <div className="set" key={i}>
+                <span>Set {i + 1} · target {x.targetReps}</span>
+                {weighted && (
+                  <input
+                    aria-label={`Set ${i + 1} weight (${unit})`}
+                    inputMode="decimal"
+                    value={weights[i] ?? ""}
+                    onChange={(e) => setWeights(weights.map((v, j) => (j === i ? e.target.value : v)))}
+                  />
+                )}
+                <input
+                  aria-label={`Set ${i + 1} reps`}
+                  inputMode="numeric"
+                  value={reps[i] ?? ""}
+                  onChange={(e) => setReps(reps.map((r, j) => (j === i ? e.target.value : r)))}
+                />
+              </div>
+            ))}
+          {p.kind === "work" && weighted && <p className="muted">Weight in {unit}, then reps.</p>}
           {p.kind === "work" && p.method === "bodyweight" && (
             <label className="set">
               <span>Reps left in reserve on the last set</span>
@@ -107,16 +156,23 @@ export function StrengthCard({
         </form>
       ) : (
         <div className="actions">
-          <button className="primary" onClick={() => setGuided(true)}>{p.kind === "test" ? "Start test" : "Start guided"}</button>
-          <button onClick={openQuick}>Quick log</button>
+          {p.kind === "find" ? (
+            <button className="primary" onClick={openQuick}>Log weight</button>
+          ) : (
+            <>
+              <button className="primary" onClick={() => setGuided(true)}>{p.kind === "test" ? "Start test" : "Start guided"}</button>
+              <button onClick={openQuick}>Quick log</button>
+            </>
+          )}
         </div>
       )}
 
-      {guided && (
+      {guided && p.kind !== "find" && (
         <GuidedWorkout
           exercise={exercise}
           prescription={p}
           sound={sound}
+          fmt={fmt}
           onClose={() => setGuided(false)}
           onSave={async (sets, note) => {
             const out = await onSave(p.kind, sets, note);

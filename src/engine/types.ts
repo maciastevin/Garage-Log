@@ -18,8 +18,8 @@ export interface BodyweightState {
 /** 2-Set Method: top set to failure, back-off set ~20–25% lighter to failure. */
 export interface TwoSetState {
   method: "two-set";
-  /** Working weight for set 1 (added weight for pull-ups/dips). */
-  weightKg: number;
+  /** Working weight for set 1 (added weight for pull-ups/dips). Null until the first "find your weight" session. */
+  weightKg: number | null;
   /** Jump after hitting both targets: 5 kg early on, later 2.5 kg. */
   incrementKg: number;
 }
@@ -42,7 +42,7 @@ export interface SetResult {
   rir?: number;
 }
 
-export type SessionKind = "test" | "work";
+export type SessionKind = "test" | "work" | "find";
 
 export interface SessionLog {
   id: string;
@@ -66,6 +66,8 @@ export interface WorkingSet {
 
 export type Prescription =
   | { kind: "test"; instruction: string }
+  /** 2-Set exercise with no working weight yet: work up to a weight for ~10 reps with 2 left, and log it. */
+  | { kind: "find"; instruction: string; targetReps: number }
   | {
       kind: "work";
       method: Method;

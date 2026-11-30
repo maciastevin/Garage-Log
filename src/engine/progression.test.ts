@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBodyweightTest,
+  applyFoundWeight,
   backoffWeight,
   bodyweightStartingReps,
   cycleDay,
@@ -146,5 +147,22 @@ describe("level gates", () => {
   it("unlocks skills at +20 kg pull-ups and +40 kg dips for 10", () => {
     expect(readyForSkillsPhase(20, 40)).toBe(true);
     expect(readyForSkillsPhase(17.5, 40)).toBe(false);
+  });
+});
+
+describe("2-Set find-your-weight", () => {
+  const hack = { id: "hackSquat", name: "Hack squat", movement: "legs" as const, state: { method: "two-set" as const, weightKg: null, incrementKg: 2.5 } };
+  it("prescribes a find session until a weight exists", () => {
+    const p = prescribe(hack);
+    expect(p.kind).toBe("find");
+  });
+  it("sets the working weight from the heaviest logged set, as lifted", () => {
+    const s = applyFoundWeight(hack.state, [{ reps: 8, weightKg: 36.29 }, { reps: 10, weightKg: 40.82 }]); // 80, 90 lb
+    expect(s.weightKg).toBe(40.82);
+    expect(prescribe({ ...hack, state: s }).kind).toBe("work");
+  });
+  it("keeps the state when no weight was entered", () => {
+    expect(applyFoundWeight(hack.state, [{ reps: 10 }]).weightKg).toBeNull();
+    expect(progressTwoSet(hack.state, false, [{ reps: 10 }, { reps: 15 }]).outcome).toBe("repeat");
   });
 });

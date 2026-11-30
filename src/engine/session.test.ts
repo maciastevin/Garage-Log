@@ -24,7 +24,7 @@ describe("applyStrength", () => {
     const ex = { ...pullups, state: { method: "two-set" as const, weightKg: 10, incrementKg: 5 } };
     const r = applyStrength(ex, "work", [{ reps: 8, weightKg: 10 }, { reps: 12, weightKg: 7.5 }]);
     expect(r.exercise.state).toMatchObject({ weightKg: 15 });
-    expect(r.summary).toBe("Pull-ups: 8@10kg, 12@7.5kg");
+    expect(r.summary).toBe("Pull-ups: 8 @ 10 kg, 12 @ 7.5 kg");
   });
 });
 

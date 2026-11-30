@@ -27,6 +27,12 @@ export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean 
   return logs.some((l) => l.itemId === item.id && l.date === date);
 }
 
+/** Morning routine first, the day's sessions next, multi-day evening/other routines last. */
+function dayOrder(i: PlanItem): number {
+  if (i.area === "Morning") return 0;
+  return i.start === i.end ? 1 : 2;
+}
+
 export default function Today() {
   const { state } = useData();
   const today = localToday();
@@ -36,7 +42,7 @@ export default function Today() {
     () =>
       state.items
         .filter((i) => i.kind === "session" && inRange(date, i.start, i.end))
-        .sort((a, b) => (a.start === a.end ? 1 : 0) - (b.start === b.end ? 1 : 0) || a.title.localeCompare(b.title)),
+        .sort((a, b) => dayOrder(a) - dayOrder(b) || a.title.localeCompare(b.title)),
     [state.items, date]
   );
   const phase = state.items.find((i) => i.kind === "phase" && inRange(date, i.start, i.end));
@@ -44,7 +50,11 @@ export default function Today() {
     .filter((i) => i.kind === "milestone" && i.area === "Race" && i.end >= date)
     .sort((a, b) => a.start.localeCompare(b.start))[0];
 
-  const twoSetDay = state.exercises.some((e) => e.state.method === "two-set") ? cycleDay(state.settings.cycleStart, date) : null;
+  // The Pull / Rest / Push / Legs / Rest cycle only applies once the 2-Set cycle has started.
+  const twoSetDay =
+    date >= state.settings.cycleStart && state.exercises.some((e) => e.state.method === "two-set")
+      ? cycleDay(state.settings.cycleStart, date)
+      : null;
 
   return (
     <section>
@@ -177,6 +187,7 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
           exercise={ex}
           forceTest={test}
           sound={state.settings.restSound}
+          unit={state.settings.weightUnit}
           loggedToday={lastLogged(state.logs, ex, date)}
           onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
         />
@@ -217,6 +228,7 @@ function FreeDay({ date }: { date: string }) {
             exercise={ex}
             forceTest={false}
             sound={state.settings.restSound}
+            unit={state.settings.weightUnit}
             loggedToday={lastLogged(state.logs, ex, date)}
             onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
           />

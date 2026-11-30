@@ -183,7 +183,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
             <>
               <label className="set">
                 <span>Working weight (kg)</span>
-                <input inputMode="decimal" defaultValue={s.weightKg} onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== s.weightKg) save({ ...ex, state: { ...s, weightKg: n } }); }} />
+                <input inputMode="decimal" defaultValue={s.weightKg ?? ""} placeholder="Not set yet" onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== s.weightKg) save({ ...ex, state: { ...s, weightKg: n } }); }} />
               </label>
               <label className="set">
                 <span>Jump when both targets are hit</span>

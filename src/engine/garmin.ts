@@ -1,4 +1,4 @@
-import type { LogEntry } from "../data/model";
+import type { GarminActivity, LogEntry } from "../data/model";
 import { KM_PER_MI } from "../data/model";
 
 /** Minimal RFC 4180 CSV parser (quotes, escaped quotes, CRLF). */
@@ -145,4 +145,76 @@ export function connectorRunsToLogs(payload: unknown, now = new Date().toISOStri
     });
   }
   return out;
+}
+
+function findActivities(p: unknown): Record<string, unknown>[] | null {
+  if (!p || typeof p !== "object") return null;
+  const o = p as Record<string, unknown>;
+  if (Array.isArray(o.activities)) return o.activities as Record<string, unknown>[];
+  for (const k of ["structuredContent", "result", "data"]) {
+    const inner = findActivities(o[k]);
+    if (inner) return inner;
+  }
+  if (Array.isArray(o.content)) {
+    for (const c of o.content as { type?: string; text?: string }[]) {
+      if (c?.type === "text" && typeof c.text === "string" && c.text.trim().startsWith("{")) {
+        try {
+          const inner = findActivities(JSON.parse(c.text));
+          if (inner) return inner;
+        } catch {
+          /* not JSON */
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The garmin_recent_activities answer → run logs (moving time when Garmin has it, so walk breaks
+ * don't slow the pace) and the other activities, kept aside for linking to a workout.
+ */
+export function connectorActivities(payload: unknown, now = new Date().toISOString()): { runs: LogEntry[]; others: GarminActivity[] } {
+  const list = findActivities(payload);
+  if (!list) throw new Error("The Garmin connector answered in a shape Garage Log doesn't recognise.");
+  const runs: LogEntry[] = [];
+  const others: GarminActivity[] = [];
+  for (const a of list) {
+    const id = typeof a.id === "string" && /^garmin-\d{8,14}$/.test(a.id) ? a.id : null;
+    const date = typeof a.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : null;
+    const type = typeof a.typeKey === "string" ? a.typeKey : "other";
+    if (!id || !date) continue;
+    const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) ? (a[k] as number) : undefined);
+    if (/run/i.test(type)) {
+      const dist = n("distanceMi");
+      if (!dist) continue;
+      runs.push({
+        id,
+        date,
+        kind: "run",
+        createdAt: now,
+        source: "garmin",
+        title: typeof a.title === "string" && a.title ? a.title : "Run",
+        distanceMi: Math.round(dist * 100) / 100,
+        durationMin: n("movingMin") ?? n("durationMin"),
+        avgHr: n("avgHr"),
+      });
+    } else {
+      others.push({
+        id,
+        activityId: typeof a.activityId === "string" ? a.activityId : id,
+        date,
+        startTimeLocal: typeof a.startTimeLocal === "string" ? a.startTimeLocal : date,
+        typeKey: type,
+        title: typeof a.title === "string" && a.title ? a.title : type.replace(/_/g, " "),
+        durationMin: n("durationMin"),
+        movingMin: n("movingMin"),
+        distanceMi: n("distanceMi"),
+        avgHr: n("avgHr"),
+        maxHr: n("maxHr"),
+        calories: n("calories"),
+      });
+    }
+  }
+  return { runs, others };
 }

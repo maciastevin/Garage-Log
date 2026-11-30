@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
+import { WorkoutRunner } from "../components/WorkoutRunner";
+import { GarminAttach } from "../components/GarminAttach";
+import { buildWorkout, progressOf, workoutId, type Workout } from "../engine/workout";
 import { photoDue } from "../engine/photos";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
 import { LessonBody, useOpenLearn } from "./Learn";
@@ -166,6 +169,7 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
         </p>
       )}
       {!skipped && item.area === "Strength" && <LocationSwitch item={item} />}
+      {!skipped && <StartWorkout item={item} date={date} next={next && !done} done={done} />}
       {done && (
         <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
           {show ? "Hide" : "Show"}
@@ -209,21 +213,20 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
   );
 }
 
-function StrengthBlock({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
+function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: boolean }) {
   const { state, actions } = useData();
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
   }
-  // The amber start goes on the first exercise not logged yet today.
-  const firstOpen = exs.find((ex) => !lastLoggedEntry(state.logs, ex, date))?.id;
+  // The session's Start workout is the one amber action; per-lift buttons stay quiet (quick log).
   return (
     <div className="strength-list">
       {exs.map((ex) => (
         <StrengthCard
           key={ex.id}
-          emphasize={next && ex.id === firstOpen}
+          emphasize={false}
           exercise={ex}
           forceTest={test}
           sound={state.settings.restSound}
@@ -480,5 +483,48 @@ function LocationSwitch({ item }: { item: PlanItem }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Which exercises a session's workout uses (its lifts, in the garage or gym version). */
+function sessionExercises(item: PlanItem, all: Exercise[]): Exercise[] {
+  if (item.area !== "Strength") return [];
+  return forLocation(exercisesForSession(item.title, all, item.exercises), all, item.location ?? "gym");
+}
+
+/** Item 3: Start workout / Resume on every session; a finished workout shows its summary line and Garmin link. */
+function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string; next: boolean; done: boolean }) {
+  const { state, actions } = useData();
+  const [open, setOpen] = useState<Workout | null>(null);
+  const existing = state.workouts.find((w) => w.id === workoutId(item.id, date));
+  const hasContent = item.area === "Strength" || (item.steps?.length ?? 0) > 0;
+  if (!hasContent && !existing) return null;
+
+  async function start() {
+    if (existing && existing.status === "active") return setOpen(existing);
+    const w = buildWorkout(item, sessionExercises(item, state.exercises), date, new Date().toISOString(), isTestSession(item.title));
+    await actions.saveWorkout(w);
+    setOpen(w);
+  }
+
+  const p = existing ? progressOf(existing) : null;
+  return (
+    <>
+      {existing?.status === "finished" ? (
+        <>
+          <p className="mono muted">Workout · {p?.done}/{p?.total} done{existing.finishedAt ? ` · ${Math.round((Date.parse(existing.finishedAt) - Date.parse(existing.startedAt)) / 60000)} min` : ""}</p>
+          <GarminAttach workout={existing} />
+        </>
+      ) : (
+        !done && (
+          <div className="actions">
+            <button className={next ? "primary go" : "go secondary-go"} onClick={start}>
+              {existing ? `Resume workout · ${p?.done}/${p?.total}` : "Start workout"}
+            </button>
+          </div>
+        )
+      )}
+      {open && <WorkoutRunner initial={open} onClose={() => setOpen(null)} />}
+    </>
   );
 }

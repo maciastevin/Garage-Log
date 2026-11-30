@@ -1,11 +1,12 @@
 /**
  * A minimal, stateless MCP server over Streamable HTTP (JSON responses only).
- * One tool: garmin_recent_runs. Enough for claude.ai custom connectors and the Garage Log page.
+ * Tools: garmin_recent_runs, garmin_recent_activities. Enough for claude.ai custom connectors and the Garage Log page.
  */
-import { recentRuns } from "./garmin.js";
+import { recentActivities, recentRuns } from "./garmin.js";
 
 export const SERVER_INFO = { name: "garage-log-garmin", version: "0.1.0" };
 export const TOOL = "garmin_recent_runs";
+export const ACTIVITIES_TOOL = "garmin_recent_activities";
 
 const TOOLS = [
   {
@@ -13,6 +14,18 @@ const TOOLS = [
     title: "Recent Garmin runs",
     description:
       "Runs recorded on the user's Garmin in the last N days (default 14, max 60), newest first: date, title, distance in miles, duration in minutes, average heart rate. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 60, description: "How many days back (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  {
+    name: ACTIVITIES_TOOL,
+    title: "Recent Garmin activities",
+    description:
+      "Every activity on the user's Garmin in the last N days (default 14, max 60), newest first: type (strength_training, running, yoga, walking…), date, title, elapsed and moving minutes, distance in miles, average and max heart rate, calories. Read-only.",
     inputSchema: {
       type: "object",
       properties: { days: { type: "integer", minimum: 1, maximum: 60, description: "How many days back (default 14)." } },
@@ -37,7 +50,7 @@ export async function handleRpc(msg: Rpc, deps: Deps): Promise<object | null> {
         protocolVersion: typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: "Reads the user's own Garmin runs for Garage Log. Read-only.",
+        instructions: "Reads the user's own Garmin activities for Garage Log. Read-only.",
       });
     case "ping":
       return ok(msg.id, {});
@@ -45,7 +58,7 @@ export async function handleRpc(msg: Rpc, deps: Deps): Promise<object | null> {
       return ok(msg.id, { tools: TOOLS });
     case "tools/call": {
       const name = msg.params?.name;
-      if (name !== TOOL) return fail(msg.id, -32602, `Unknown tool: ${String(name)}`);
+      if (name !== TOOL && name !== ACTIVITIES_TOOL) return fail(msg.id, -32602, `Unknown tool: ${String(name)}`);
       const args = (msg.params?.arguments ?? {}) as { days?: unknown };
       const days = Math.min(60, Math.max(1, Math.round(Number(args.days ?? 14)) || 14));
       if (!deps.apiKey) {
@@ -53,8 +66,10 @@ export async function handleRpc(msg: Rpc, deps: Deps): Promise<object | null> {
       }
       try {
         const now = deps.now?.() ?? new Date();
-        const runs = await recentRuns(deps.apiKey, days, deps.fetchImpl ?? fetch, now);
-        const result = { runs, days, fetchedAt: now.toISOString() };
+        const result =
+          name === ACTIVITIES_TOOL
+            ? { activities: await recentActivities(deps.apiKey, days, deps.fetchImpl ?? fetch, now), days, fetchedAt: now.toISOString() }
+            : { runs: await recentRuns(deps.apiKey, days, deps.fetchImpl ?? fetch, now), days, fetchedAt: now.toISOString() };
         return ok(msg.id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });
       } catch (e) {
         return ok(msg.id, { isError: true, content: [{ type: "text", text: e instanceof Error ? e.message : "Garmin request failed." }] });

@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import type { LogEntry, PlanItem } from "../data/model";
+import type { Exercise } from "./types";
+import { buildWorkout, exerciseRecords, liftResult, newBests, previousSets, progressOf, type WorkoutLift } from "./workout";
+
+const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
+const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
+const pull: Exercise = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", variation: "Pull-up", testedMax: 10, repsPerSet: 5, needsRetest: false } };
+const item: PlanItem = {
+  id: "legs",
+  title: "Legs",
+  kind: "session",
+  area: "Strength",
+  start: "2026-12-07",
+  end: "2026-12-07",
+  status: "todo",
+  owner: "me",
+  detail: "",
+  results: "",
+  steps: [
+    { id: "w1", name: "Leg swings", section: "warmup", target: "10/side" },
+    { id: "f1", name: "Calf raises", section: "finish", target: "3 × 15" },
+  ],
+};
+
+describe("build a workout", () => {
+  const w = buildWorkout(item, [hack, findEx, pull], "2026-12-07", "2026-12-07T17:00:00Z");
+  it("puts warm-up steps first, lifts in plan order, finish steps last", () => {
+    expect(w.blocks.map((b) => (b.type === "lift" ? b.exerciseId : b.id))).toEqual(["w1", "hackSquat", "lunges", "pullups", "f1"]);
+    expect(w.id).toBe("legs_2026-12-07");
+  });
+  it("gives a 2-Set lift its warm-ups plus two working sets", () => {
+    const h = w.blocks[1] as WorkoutLift;
+    expect(h.sets.map((s) => s.tag)).toEqual(["warmup", "warmup", "warmup", "work", "work"]);
+    expect(h.sets.filter((s) => s.tag === "work").map((s) => s.targetReps)).toEqual([10, 15]);
+  });
+  it("gives a find three ramp sets and the set you log", () => {
+    expect((w.blocks[2] as WorkoutLift).sets.map((s) => s.tag)).toEqual(["ramp", "ramp", "ramp", "find"]);
+  });
+  it("counts progress across sets and steps", () => {
+    expect(progressOf(w)).toEqual({ done: 0, total: 2 + 5 + 4 + 4 });
+  });
+});
+
+describe("finish → progression", () => {
+  const lift = (p: Partial<WorkoutLift>): WorkoutLift => ({ type: "lift", exerciseId: "x", name: "X", kind: "work", method: "two-set", restMinutes: [5, 7], instruction: "", sets: [], ...p });
+  it("sends only working sets, in order, with the weights done", () => {
+    const r = liftResult(lift({
+      sets: [
+        { tag: "warmup", weightKg: 50, reps: 6, done: true },
+        { tag: "work", weightKg: 100, reps: 10, doneWeightKg: 102.5, done: true },
+        { tag: "work", weightKg: 80, reps: 13, done: true },
+        { tag: "extra", weightKg: 60, reps: 12, done: true },
+      ],
+    }));
+    expect(r).toEqual({ kind: "work", sets: [{ reps: 10, weightKg: 102.5, rir: undefined }, { reps: 13, weightKg: 80, rir: undefined }] });
+  });
+  it("counts an unchecked working set as missed", () => {
+    const r = liftResult(lift({ sets: [{ tag: "work", weightKg: 100, reps: 10, done: true }, { tag: "work", weightKg: 80, done: false }] }));
+    expect(r?.sets.map((s) => s.reps)).toEqual([10, 0]);
+  });
+  it("saves nothing for a lift you didn't do", () => {
+    expect(liftResult(lift({ sets: [{ tag: "warmup", weightKg: 50, reps: 6, done: true }, { tag: "work", done: false }] }))).toBeNull();
+  });
+  it("sends the logged find set and the bodyweight reserve", () => {
+    expect(liftResult(lift({ kind: "find", sets: [{ tag: "ramp", reps: 8, doneWeightKg: 40, done: true }, { tag: "find", reps: 10, doneWeightKg: 43, done: true }] }))).toEqual({
+      kind: "find",
+      sets: [{ reps: 10, weightKg: 43, rir: 2 }],
+    });
+    const bw = liftResult(lift({ method: "bodyweight", sets: [5, 5, 5, 5].map((n, i) => ({ tag: "work" as const, reps: n, done: true, rir: i === 3 ? 3 : undefined })) }));
+    expect(bw?.sets[3]).toEqual({ reps: 5, weightKg: undefined, rir: 3 });
+  });
+});
+
+describe("records", () => {
+  const logs: LogEntry[] = [
+    { id: "a", date: "2026-11-30", kind: "strength", createdAt: "x", source: "app", exerciseId: "hackSquat", sets: [{ reps: 10, weightKg: 100 }], allSets: [{ tag: "warmup", reps: 6, weightKg: 140 }, { tag: "extra", reps: 12, weightKg: 90 }] },
+    { id: "b", date: "2026-12-02", kind: "strength", createdAt: "y", source: "app", exerciseId: "pullups", sets: [{ reps: 6 }, { reps: 7 }] },
+  ];
+  it("finds the heaviest set, best e1RM and most reps, ignoring warm-ups", () => {
+    const r = exerciseRecords(logs, "hackSquat");
+    expect(r.heaviest).toEqual({ weightKg: 100, reps: 10, date: "2026-11-30" });
+    expect(r.best1rm?.weightKg).toBe(100);
+    expect(exerciseRecords(logs, "pullups").mostReps).toEqual({ reps: 7, date: "2026-12-02" });
+  });
+  it("flags new bests from a finished lift", () => {
+    const before = exerciseRecords(logs, "hackSquat");
+    const b: WorkoutLift = { type: "lift", exerciseId: "hackSquat", name: "Hack", kind: "work", method: "two-set", restMinutes: [5, 7], instruction: "", sets: [{ tag: "work", reps: 10, weightKg: 102.5, done: true }] };
+    expect(newBests(before, b).sort()).toEqual(["e1rm", "heaviest"]);
+    expect(newBests({}, b)).toEqual([]);
+  });
+  it("shows last session's sets as Previous", () => {
+    expect(previousSets(logs, "hackSquat", "2026-12-07").length).toBe(2);
+    expect(previousSets(logs, "hackSquat", "2026-11-30")).toEqual([]);
+  });
+});

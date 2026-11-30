@@ -389,3 +389,41 @@ textarea.note { font: inherit; color: var(--text); background: var(--bg); border
 .edit-entry { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 .loc-switch { margin: 8px 0 0; }
 .loc-switch > div { display: inline-flex; }
+
+/* Start workout (item 3) */
+button.go.secondary-go { background: var(--surface-2); color: var(--text); border-color: var(--line); }
+.overlay.workout .overlay-body { justify-content: flex-start; padding-bottom: 120px; }
+.wk-progress { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; margin-bottom: 4px; }
+.wk-progress span { display: block; height: 100%; background: var(--good); transition: width 0.2s; }
+.lift-card { padding: 14px; }
+.lift-name { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; text-transform: uppercase; margin: 2px 0; }
+.small-text { font-size: 0.88rem; }
+.set-table { display: grid; gap: 6px; margin: 10px 0 4px; }
+.set-row { display: grid; grid-template-columns: 40px 1fr 72px 48px; gap: 8px; align-items: center; border-radius: 10px; padding: 2px 0; }
+.set-table.weighted .set-row { grid-template-columns: 40px 1fr 72px 64px 48px; }
+.set-row.head { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.set-row input { min-height: 48px; padding: 8px 10px; text-align: center; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.set-row.done { background: var(--good-bg); }
+.set-row.done input { background: transparent; border-color: transparent; color: var(--good); }
+.set-label { font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; text-align: center; }
+.set-label.t-warmup, .set-label.t-ramp { color: var(--muted); font-size: 0.95rem; }
+.set-label.t-find, .set-label.t-test { color: var(--accent-ink); background: var(--text); border-radius: 6px; font-size: 0.7rem; padding: 4px 0; font-family: var(--font-mono); }
+.check { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.check.on { background: var(--good); color: var(--bg); border-color: var(--good); }
+.rir-inline { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 0.88rem; color: var(--text-2); padding: 2px 8px 8px; }
+.rir-inline select { min-height: 40px; padding: 4px 10px; }
+.step-row { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.step-row:first-of-type { border-top: 0; }
+.step-row.done .step-name { color: var(--muted); text-decoration: line-through; }
+.timer-btn { min-height: 44px; font-family: var(--font-mono); font-size: 0.85rem; }
+.rest-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 8px; align-items: center; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); background: var(--surface); border-top: 1px solid var(--line); overflow: hidden; }
+.rest-bar-fill { position: absolute; left: 0; top: 0; height: 3px; background: var(--accent); transition: width 0.4s linear; }
+.rest-bar.ready .rest-bar-fill { background: var(--good); }
+.rest-bar-clock { font-family: var(--font-display); font-weight: 800; font-size: 2rem; font-variant-numeric: tabular-nums; min-width: 72px; }
+.rest-bar.ready .rest-bar-clock { color: var(--good); }
+.rest-bar-label { font-size: 0.88rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-bar button { min-height: 44px; min-width: 48px; padding: 0 10px; }
+.tag.pr { color: var(--good); background: var(--good-bg); }
+.garmin-card .garmin-cand { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.danger-link { color: var(--danger); margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .wk-progress span, .rest-bar-fill { transition: none; } }

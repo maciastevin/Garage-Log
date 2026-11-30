@@ -1,0 +1,228 @@
+import type { LogEntry, PlanItem, Step } from "../data/model";
+import { prescribe } from "./progression";
+import type { Exercise, Prescription, SessionKind, SetResult } from "./types";
+
+/**
+ * Start workout: one screen for a whole session. Lifts get set rows (warm-ups marked W, then working
+ * sets, plus any you add); routine steps get a check box (and a timer for holds). Finishing writes the
+ * working sets into the existing progression (one strength log per lift) and keeps every set in the
+ * workout record.
+ */
+
+export type SetTag = "warmup" | "work" | "extra" | "test" | "find" | "ramp";
+
+export interface WorkoutSet {
+  tag: SetTag;
+  /** Target reps (or "max" for a test). */
+  targetReps?: number;
+  /** Suggested weight in kg (plan), editable. */
+  weightKg?: number;
+  /** What was done. */
+  reps?: number;
+  doneWeightKg?: number;
+  done: boolean;
+  rir?: number;
+}
+
+export interface WorkoutLift {
+  type: "lift";
+  exerciseId: string;
+  name: string;
+  kind: SessionKind;
+  method: Exercise["state"]["method"];
+  restMinutes: [number, number];
+  instruction: string;
+  sets: WorkoutSet[];
+}
+
+export interface WorkoutStepEntry {
+  type: "step";
+  id: string;
+  name: string;
+  section: Step["section"];
+  target?: string;
+  seconds?: number;
+  done: boolean;
+}
+
+export type WorkoutBlock = WorkoutLift | WorkoutStepEntry;
+
+export interface Workout {
+  id: string;
+  itemId: string;
+  date: string;
+  title: string;
+  area: string;
+  status: "active" | "finished";
+  startedAt: string;
+  finishedAt?: string;
+  blocks: WorkoutBlock[];
+  note?: string;
+  /** Item 2: the Garmin activity attached to this workout. */
+  garmin?: GarminLink;
+}
+
+export interface GarminLink {
+  activityId: string;
+  typeKey: string;
+  title: string;
+  durationMin?: number;
+  avgHr?: number;
+  maxHr?: number;
+  calories?: number;
+}
+
+export const workoutId = (itemId: string, date: string) => `${itemId}_${date}`;
+
+/** Sets for one lift from its prescription. A test is one max set; a find is 3 ramp sets + the set you log. */
+export function liftSets(p: Prescription): WorkoutSet[] {
+  if (p.kind === "test") return [{ tag: "test", done: false }];
+  if (p.kind === "find") return [
+    { tag: "ramp", targetReps: 8, done: false },
+    { tag: "ramp", targetReps: 6, done: false },
+    { tag: "ramp", targetReps: 5, done: false },
+    { tag: "find", targetReps: p.targetReps, done: false },
+  ];
+  return [
+    ...p.warmups.map((w) => ({ tag: "warmup" as const, targetReps: 6, weightKg: w.weightKg, done: false })),
+    ...p.sets.map((s) => ({ tag: "work" as const, targetReps: s.targetReps, weightKg: s.weightKg, done: false })),
+  ];
+}
+
+export function liftBlock(ex: Exercise, forceTest: boolean): WorkoutLift {
+  let p = prescribe(ex);
+  if (forceTest && ex.state.method === "bodyweight" && p.kind !== "test") p = { kind: "test", instruction: `One all-out set of ${ex.state.variation}.` };
+  return {
+    type: "lift",
+    exerciseId: ex.id,
+    name: ex.name,
+    kind: p.kind,
+    method: ex.state.method,
+    restMinutes: p.kind === "work" ? p.restMinutes : p.kind === "test" ? [4, 4] : [2, 4],
+    instruction: p.instruction,
+    sets: liftSets(p),
+  };
+}
+
+/** A new workout for a session: its steps (warm-up / main / finish) around its lifts. */
+export function buildWorkout(item: PlanItem, exercises: Exercise[], date: string, now: string, forceTest = false): Workout {
+  const steps = item.steps ?? [];
+  const toEntry = (s: Step): WorkoutStepEntry => ({ type: "step", id: s.id, name: s.name, section: s.section, target: s.target, seconds: s.seconds, done: false });
+  const lifts = exercises.map((e) => liftBlock(e, forceTest));
+  const blocks: WorkoutBlock[] = [
+    ...steps.filter((s) => s.section === "warmup").map(toEntry),
+    ...steps.filter((s) => s.section === "main").map(toEntry),
+    ...lifts,
+    ...steps.filter((s) => s.section === "finish").map(toEntry),
+  ];
+  return { id: workoutId(item.id, date), itemId: item.id, date, title: item.title, area: item.area, status: "active", startedAt: now, blocks };
+}
+
+/** Section a block belongs to (lifts are main work). */
+export const sectionOf = (b: WorkoutBlock): Step["section"] => (b.type === "lift" ? "main" : b.section);
+
+/** Done / total, counting lift sets and steps. */
+export function progressOf(w: Workout): { done: number; total: number } {
+  let done = 0;
+  let total = 0;
+  for (const b of w.blocks) {
+    if (b.type === "step") {
+      total++;
+      if (b.done) done++;
+    } else
+      for (const s of b.sets) {
+        total++;
+        if (s.done) done++;
+      }
+  }
+  return { done, total };
+}
+
+/**
+ * What one lift saves into progression when the workout finishes, or null if nothing that counts was done.
+ * test → the max set; find → the logged (find) set; work → the working sets in order (extras only for the record).
+ */
+export function liftResult(b: WorkoutLift): { kind: SessionKind; sets: SetResult[] } | null {
+  const done = b.sets.filter((s) => s.done && (s.reps ?? 0) > 0);
+  if (b.kind === "test") {
+    const t = done.find((s) => s.tag === "test");
+    return t ? { kind: "test", sets: [{ reps: t.reps! }] } : null;
+  }
+  if (b.kind === "find") {
+    const f = done.find((s) => s.tag === "find" && (s.doneWeightKg ?? s.weightKg ?? 0) > 0);
+    return f ? { kind: "find", sets: [{ reps: f.reps!, weightKg: f.doneWeightKg ?? f.weightKg, rir: 2 }] } : null;
+  }
+  const work = b.sets.filter((s) => s.tag === "work");
+  if (!work.some((s) => s.done)) return null;
+  // Progression needs every working set; an unchecked one counts as 0 reps (missed).
+  return {
+    kind: "work",
+    sets: work.map((s, i) => ({
+      reps: s.done ? s.reps ?? 0 : 0,
+      weightKg: b.method === "two-set" ? s.doneWeightKg ?? s.weightKg : undefined,
+      rir: b.method === "bodyweight" && i === work.length - 1 ? s.rir ?? 0 : undefined,
+    })),
+  };
+}
+
+/** Every done set of a lift, for the record (warm-ups and extras included). */
+export function allDoneSets(b: WorkoutLift): (SetResult & { tag: SetTag })[] {
+  return b.sets.filter((s) => s.done && (s.reps ?? 0) > 0).map((s) => ({ tag: s.tag, reps: s.reps!, weightKg: s.doneWeightKg ?? s.weightKg }));
+}
+
+// ---------- records ----------
+
+/** Estimated one-rep max (Epley); bodyweight sets have none. */
+export const e1rm = (kg: number, reps: number) => Math.round(kg * (1 + reps / 30) * 10) / 10;
+
+export interface Records {
+  /** Heaviest weight lifted (any reps), with reps. */
+  heaviest?: { weightKg: number; reps: number; date: string };
+  /** Best estimated 1RM. */
+  best1rm?: { value: number; weightKg: number; reps: number; date: string };
+  /** Most reps in one set (bodyweight). */
+  mostReps?: { reps: number; date: string };
+}
+
+/** Bests for an exercise across its strength logs (working and recorded extra sets). */
+export function exerciseRecords(logs: LogEntry[], exerciseId: string): Records {
+  const r: Records = {};
+  for (const l of logs) {
+    if (l.kind !== "strength" || l.exerciseId !== exerciseId) continue;
+    const sets = [...(l.sets ?? []), ...(l.allSets ?? []).filter((s) => s.tag !== "warmup" && s.tag !== "ramp")];
+    for (const s of sets) {
+      if (!s.reps) continue;
+      if (s.weightKg) {
+        if (!r.heaviest || s.weightKg > r.heaviest.weightKg || (s.weightKg === r.heaviest.weightKg && s.reps > r.heaviest.reps))
+          r.heaviest = { weightKg: s.weightKg, reps: s.reps, date: l.date };
+        const v = e1rm(s.weightKg, s.reps);
+        if (!r.best1rm || v > r.best1rm.value) r.best1rm = { value: v, weightKg: s.weightKg, reps: s.reps, date: l.date };
+      } else if (!r.mostReps || s.reps > r.mostReps.reps) r.mostReps = { reps: s.reps, date: l.date };
+    }
+  }
+  return r;
+}
+
+/** New bests a finished lift sets, compared with the records before it. */
+export function newBests(before: Records, b: WorkoutLift): string[] {
+  // The first time you log a lift there's nothing to beat yet.
+  if (!before.heaviest && !before.best1rm && !before.mostReps) return [];
+  const out: string[] = [];
+  const sets = allDoneSets(b).filter((s) => s.tag !== "warmup" && s.tag !== "ramp");
+  for (const s of sets) {
+    if (s.weightKg) {
+      if (!before.heaviest || s.weightKg > before.heaviest.weightKg) out.push("heaviest");
+      if (!before.best1rm || e1rm(s.weightKg, s.reps) > before.best1rm.value) out.push("e1rm");
+    } else if (!before.mostReps || s.reps > before.mostReps.reps) out.push("reps");
+  }
+  return [...new Set(out)];
+}
+
+/** The previous session's sets for this lift, for the "Previous" column (working sets first). */
+export function previousSets(logs: LogEntry[], exerciseId: string, beforeDate: string): SetResult[] {
+  const last = logs
+    .filter((l) => l.kind === "strength" && l.exerciseId === exerciseId && l.date < beforeDate)
+    .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
+  if (!last) return [];
+  return last.allSets?.length ? last.allSets : last.sets ?? [];
+}

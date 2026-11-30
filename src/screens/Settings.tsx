@@ -373,7 +373,7 @@ function DataSection() {
         <button
           onClick={async () => {
             const day = new Date().toISOString().slice(0, 10);
-            setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs)]), "text/csv"));
+            setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs, state.settings.weightUnit)]), "text/csv"));
           }}
         >
           Download log (CSV)

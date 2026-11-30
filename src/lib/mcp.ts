@@ -57,7 +57,7 @@ export async function exportToDrive(
 ): Promise<{ drive: NonNullable<Settings["drive"]>; added: number }> {
   const now = new Date().toISOString();
   if (!settings.drive) {
-    const rows = [SHEET_HEADER, ...logsToRows(logs)];
+    const rows = [SHEET_HEADER, ...logsToRows(logs, settings.weightUnit)];
     const res = await mcp.callTool(DRIVE, "create_file", {
       title: "Garage Log — training log",
       textContent: toCsv(rows),
@@ -77,7 +77,7 @@ export async function exportToDrive(
     await mcp.callTool(SHEETS, "append_values", {
       spreadsheetId: settings.drive.spreadsheetId,
       range: "A1",
-      values: logsToRows(fresh),
+      values: logsToRows(fresh, settings.weightUnit),
     });
   }
   return { drive: { ...settings.drive, lastExportAt: now }, added: fresh.length };

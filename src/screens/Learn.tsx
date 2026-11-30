@@ -1,0 +1,135 @@
+import { createContext, useContext, useMemo, useState } from "react";
+import { Tags } from "../components/Brand";
+import { CheckIcon, CloseIcon } from "../components/Icons";
+import type { Lesson } from "../data/lessons";
+import { useData } from "../data/store";
+import { localToday } from "../engine/dates";
+import { lessonsForDay, searchLessons } from "../engine/learn";
+import { QUALITIES } from "../engine/qualities";
+import { exercisesForSession } from "../engine/session";
+
+/** Opens Learn from anywhere (menu, How links, Today's lesson). */
+export const LearnNav = createContext<(lessonId?: string) => void>(() => {});
+export const useOpenLearn = () => useContext(LearnNav);
+
+/** One lesson card (LN-2): rules, cues, mistakes, the exercises it covers. */
+export function LessonBody({ lesson }: { lesson: Lesson }) {
+  const { state } = useData();
+  const names = lesson.exerciseIds.map((id) => state.exercises.find((e) => e.id === id)?.name).filter(Boolean) as string[];
+  return (
+    <div className="lesson-body">
+      <h3 className="sub">Key rules</h3>
+      <ol className="lesson-list">
+        {lesson.keyRules.map((r, i) => <li key={i}>{r}</li>)}
+      </ol>
+      {lesson.cues.length > 0 && (
+        <>
+          <h3 className="sub">Form cues</h3>
+          <ul className="lesson-list">{lesson.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </>
+      )}
+      {lesson.mistakes.length > 0 && (
+        <>
+          <h3 className="sub">Common mistakes</h3>
+          <ul className="lesson-list mistakes">{lesson.mistakes.map((c, i) => <li key={i}>{c}</li>)}</ul>
+        </>
+      )}
+      {names.length > 0 && <p className="mono muted">Applies to: {names.join(" · ")}</p>}
+    </div>
+  );
+}
+
+/** LN-1..LN-4: the library, with "For today" on top, quality filter and search. */
+export default function Learn({ focus, onClose }: { focus?: string; onClose: () => void }) {
+  const { state, actions } = useData();
+  const today = localToday();
+  const [quality, setQuality] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState<string | null>(focus ?? null);
+  const read = state.settings.learn?.read ?? {};
+
+  const forToday = useMemo(
+    () => lessonsForDay(state.lessons, state.items, today, (i) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : [])),
+    [state.lessons, state.items, state.exercises, today]
+  );
+  const list = searchLessons(state.lessons, quality, text, state.exercises);
+  const focused = focus ? state.lessons.find((l) => l.id === focus) : undefined;
+
+  const card = (l: Lesson) => {
+    const isOpen = open === l.id;
+    return (
+      <article key={l.id} className={isOpen ? "card lesson open" : "card lesson"}>
+        <button className="lesson-head" onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen}>
+          <span className="lesson-title">
+            {read[l.id] && <span className="tick" aria-label="read"><CheckIcon /></span>}
+            {l.title}
+          </span>
+          <span className="muted">{l.summary}</span>
+          <Tags qualities={l.qualities} />
+        </button>
+        {isOpen && (
+          <>
+            <LessonBody lesson={l} />
+            <div className="actions">
+              <button onClick={() => actions.markLessonRead(l.id, today, !read[l.id])}>{read[l.id] ? "Mark unread" : "Mark read"}</button>
+            </div>
+          </>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Learn">
+      <header className="overlay-head">
+        <div>
+          <p className="eyebrow">{state.lessons.length} cards · {Object.keys(read).length} read</p>
+          <h2>Learn</h2>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
+      </header>
+      <div className="overlay-body scroll">
+        {focused && (
+          <>
+            <h3 className="sub" style={{ marginTop: 0 }}>How</h3>
+            {card(focused)}
+          </>
+        )}
+        {!focused && forToday.length > 0 && !quality && !text && (
+          <>
+            <h3 className="sub" style={{ marginTop: 0 }}>For today</h3>
+            {forToday.slice(0, 4).map(card)}
+          </>
+        )}
+        <h3 className="sub">Library</h3>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by exercise or topic" aria-label="Search lessons" />
+        <div className="chips-row">
+          <button className={quality == null ? "chip on" : "chip"} onClick={() => setQuality(null)}>All</button>
+          {QUALITIES.filter((q) => state.lessons.some((l) => l.qualities.includes(q))).map((q) => (
+            <button key={q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q}</button>
+          ))}
+        </div>
+        {list.length === 0 ? <p className="muted">No cards match.</p> : list.map(card)}
+      </div>
+    </div>
+  );
+}
+
+/** Top-bar hamburger menu: Learn first (decided Nov 30), then Body and Settings. */
+export function MenuSheet({ onClose, onLearn, onBody, onSettings }: { onClose: () => void; onLearn: () => void; onBody: () => void; onSettings: () => void }) {
+  const item = (label: string, hint: string, fn: () => void) => (
+    <button className="menu-item" onClick={() => { onClose(); fn(); }}>
+      <span className="menu-label">{label}</span>
+      <span className="muted">{hint}</span>
+    </button>
+  );
+  return (
+    <div className="menu-scrim" onClick={onClose}>
+      <nav className="menu-sheet" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+        {item("Learn", "Lesson cards: how and why", onLearn)}
+        {item("Body", "Weigh-ins, trends, progress photos", onBody)}
+        {item("Settings", "Targets, exercises, Google Sheet, Garmin", onSettings)}
+      </nav>
+    </div>
+  );
+}

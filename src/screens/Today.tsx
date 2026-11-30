@@ -3,6 +3,8 @@ import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
 import { photoDue } from "../engine/photos";
+import { dailyLesson, lessonsForDay } from "../engine/learn";
+import { LessonBody, useOpenLearn } from "./Learn";
 import { StrengthCard } from "../components/StrengthCard";
 import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
@@ -95,6 +97,7 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
         sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} next={s.id === nextId} />)
       )}
 
+      {date === today && <DailyLesson date={date} />}
       <FuelCard date={date} onOpenFuel={onOpenFuel} />
       {date === today && <PhotoReminder onOpenBody={onOpenBody} />}
       <WeighInCard date={date} onOpenBody={onOpenBody} />
@@ -401,6 +404,47 @@ function PhotoReminder({ onOpenBody }: { onOpenBody: () => void }) {
         </div>
         <button onClick={onOpenBody}>Open Body</button>
       </div>
+    </article>
+  );
+}
+
+/** TD-7: one 2-minute card a day, picked to match today's sessions. Done counts; it never blocks training. */
+function DailyLesson({ date }: { date: string }) {
+  const { state, actions } = useData();
+  const openLearn = useOpenLearn();
+  const [open, setOpen] = useState(false);
+  const learn = state.settings.learn ?? {};
+  const read = learn.read ?? {};
+  const forToday = lessonsForDay(state.lessons, state.items, date, (i) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : []));
+  const lesson = dailyLesson(state.lessons, forToday, read, learn.assigned ?? {}, date);
+  if (!lesson) return null;
+  const done = read[lesson.id] === date;
+  return (
+    <article className={done ? "card session done" : "card"}>
+      <div className="card-head">
+        <span className="tags">
+          <span className="tag plain">Learn · {lesson.minutes ?? 2} min</span>
+          <Tags qualities={lesson.qualities} />
+        </span>
+        {done ? (
+          <button className="status done" onClick={() => actions.markLessonRead(lesson.id, date, false)} aria-label="Mark not read">✓ Done</button>
+        ) : (
+          <button className="status" onClick={() => actions.markLessonRead(lesson.id, date, true)}>Done</button>
+        )}
+      </div>
+      <h2 style={{ fontSize: "1.5rem", marginTop: 10 }}>{lesson.title}</h2>
+      <p className="muted">{lesson.summary}</p>
+      {open ? (
+        <>
+          <LessonBody lesson={lesson} />
+          <button className="link-btn" onClick={() => openLearn()}>All lessons</button>
+        </>
+      ) : (
+        <>
+          {lesson.keyRules[0] && <p>{lesson.keyRules[0]}</p>}
+          <button className="link-btn" onClick={() => setOpen(true)}>Read the card</button>
+        </>
+      )}
     </article>
   );
 }

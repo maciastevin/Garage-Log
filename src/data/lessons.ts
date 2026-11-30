@@ -1,0 +1,332 @@
+import type { Quality } from "../engine/qualities";
+
+/**
+ * LN-1/LN-2: lesson cards (the program pack's Learn content). Claude writes and updates these
+ * from the knowledge base; the app reads the `lessons` collection and falls back to this pack.
+ * No program or author names in anything shown (GL-8). `sourceRef` is for Claude only.
+ */
+export interface Lesson {
+  id: string;
+  title: string;
+  qualities: Quality[];
+  /** One line on what this card is for. */
+  summary: string;
+  keyRules: string[];
+  cues: string[];
+  mistakes: string[];
+  /** Exercises this card explains (How links). */
+  exerciseIds: string[];
+  /** Plan areas it applies to when a session has no exercises (Run, Morning, Mobility…). */
+  areas?: string[];
+  /** Reading time in minutes. */
+  minutes?: number;
+  order?: number;
+  /** Where it came from in the knowledge base. Never shown. */
+  sourceRef?: string;
+  updatedAt?: string;
+}
+
+const ALL_LIFTS = ["pullups", "pushups", "dips", "squats", "hackSquat", "lunges", "hamCurl", "cableRow", "inclineBench"];
+const GYM_LIFTS = ["hackSquat", "lunges", "hamCurl", "cableRow", "inclineBench"];
+
+export const LESSON_PACK: Lesson[] = [
+  {
+    id: "bodyweight-method",
+    order: 1,
+    title: "The Bodyweight Method",
+    qualities: ["strength"],
+    summary: "How your pull-up, push-up and dip numbers are set and how they grow.",
+    keyRules: [
+      "Test one all-out set; your working sets start at 40–60% of that max.",
+      "Do 4 working sets of the same reps, resting 3–4 minutes between them.",
+      "If the last set leaves 2 or more reps in reserve, add 1 rep to every set next time.",
+      "At 4 × 15, move to a harder version and test again.",
+      "Stay here until 15 pull-ups and 20 dips in one set; then the 2-Set Method starts.",
+    ],
+    cues: ["Count only clean reps.", "Rate the last set honestly: how many more could you have done?"],
+    mistakes: ["Going to failure on every set.", "Adding reps when the last set was a grind.", "Cutting rest short."],
+    exerciseIds: ["pullups", "pushups", "dips", "squats"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 01 Roadmap & Core Method",
+  },
+  {
+    id: "max-test",
+    order: 2,
+    title: "Running a max test",
+    qualities: ["strength", "gymnastics"],
+    summary: "One all-out set that sets your working numbers for the next weeks.",
+    keyRules: [
+      "Warm up first: dynamic stretches, then an easy set of 5–7.",
+      "One all-out set with strict form; stop at the first rep that breaks form.",
+      "Rest 4 minutes before testing the next exercise.",
+      "Log the number straight away; the app builds your sets from it.",
+    ],
+    cues: ["Full hang at the bottom of a pull-up, chin over the bar at the top.", "Pause 2–3 seconds before a rep you sense will be bad instead of grinding a half rep."],
+    mistakes: ["Counting half reps.", "Testing cold.", "Testing two days in a row."],
+    exerciseIds: ["pullups", "pushups", "dips"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 01, 12",
+  },
+  {
+    id: "two-set-method",
+    order: 3,
+    title: "The 2-Set Method",
+    qualities: ["strength"],
+    summary: "Two hard sets per lift, each progressing on its own.",
+    keyRules: [
+      "Set 1 to failure, target 10 reps (pull-ups 8).",
+      "Set 2 about 20–25% lighter, to failure, target 15 (pull-ups 12).",
+      "Hit a set's target: that set goes up 5 lb next time. Miss: same weight.",
+      "Rest 5–7 minutes between sets (legs and curls: 3–4).",
+      "If set 1 goes badly, drop 10–20 lb, stop about 5 reps short, and rest 3 days.",
+    ],
+    cues: ["Failure means the next clean rep won't come, not that it hurts.", "Write down both sets before you leave."],
+    mistakes: ["Adding weight to both sets when only one hit.", "Short rest because the gym is busy.", "Swapping the second exercise every week."],
+    exerciseIds: GYM_LIFTS,
+    minutes: 2,
+    sourceRef: "Bars Eagle 01, 07 Batch 2",
+  },
+  {
+    id: "find-your-weight",
+    order: 4,
+    title: "Finding your starting weight",
+    qualities: ["strength"],
+    summary: "The first session of a new lift: work up to a weight you can do about 10 times.",
+    keyRules: [
+      "Start light and add weight in small jumps over a few sets.",
+      "Stop at the weight where you get about 10 reps with 2 left in the tank.",
+      "Log that weight and those reps; it becomes set 1's weight.",
+      "If you land far from 10 reps (under 8 or over 12), try again next session.",
+    ],
+    cues: ["Same form at every weight.", "Rest 2–3 minutes between the heavier attempts."],
+    mistakes: ["Going to failure on the find.", "Jumping too fast and missing the right weight."],
+    exerciseIds: GYM_LIFTS,
+    minutes: 2,
+    sourceRef: "Garage Log plan, Bars Eagle 07",
+  },
+  {
+    id: "warm-up",
+    order: 5,
+    title: "The warm-up ramp",
+    qualities: ["mobility", "strength"],
+    summary: "Dynamic stretches first, then lighter sets of the lift itself.",
+    keyRules: [
+      "Dynamic stretches only before training: about 3 pulsed sets per area, building pressure.",
+      "Hold stretches only after training.",
+      "Then the lift: bodyweight × 5–7, then 50% × 5–6 (legs: 20%, 50%, 70%).",
+      "Warm-ups are on the first lift of the day; later lifts need less.",
+    ],
+    cues: ["Warm-up sets should feel easy and fast.", "Don't train cold, and skip massage or a heavy sauna before key sessions."],
+    mistakes: ["Long static holds before lifting.", "Warm-up sets so hard they tire you out."],
+    exerciseIds: ALL_LIFTS,
+    areas: ["Morning", "Mobility"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 08 Batch 3",
+  },
+  {
+    id: "pull-ups",
+    order: 6,
+    title: "Pull-ups",
+    qualities: ["strength", "gymnastics"],
+    summary: "Form and pacing for your main pulling lift.",
+    keyRules: [
+      "Continuous and explosive on the way up; under control on the way down.",
+      "Only clean reps count: full hang, chin over the bar.",
+      "Your ladder step decides the version: band-assisted, 5-second negatives or full pull-ups.",
+      "15 clean pull-ups opens weighted work and, later, the muscle-up.",
+    ],
+    cues: ["Pull the bar to the chest, elbows down and back.", "Squeeze the glutes; legs together, no kicking."],
+    mistakes: ["Half reps at the top or bottom.", "Kipping to finish a set.", "Grinding a rep you sensed would fail."],
+    exerciseIds: ["pullups"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 10, 12",
+  },
+  {
+    id: "dips",
+    order: 7,
+    title: "Dips",
+    qualities: ["strength", "gymnastics"],
+    summary: "Full-depth dips that build pressing strength safely.",
+    keyRules: [
+      "Legs straight and slightly forward; quads and abs braced.",
+      "Full depth every rep.",
+      "Go down no faster than you come up.",
+      "Fix form at the same weight before adding weight.",
+    ],
+    cues: ["Shoulders down, away from the ears.", "Lock out at the top without shrugging."],
+    mistakes: ["Dropping fast into the bottom.", "Shallow reps to hit a number.", "Swinging the legs."],
+    exerciseIds: ["dips"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 12",
+  },
+  {
+    id: "push-ups",
+    order: 8,
+    title: "Push-up ladder",
+    qualities: ["strength"],
+    summary: "Pick the push-up you can do cleanly, then climb.",
+    keyRules: [
+      "Ladder: knee push-ups → hands elevated → full push-ups.",
+      "Use the step where your max is between 8 and 20 clean reps.",
+      "Same Bodyweight Method rules: 4 sets, +1 rep when the last set leaves 2 in reserve.",
+      "At 4 × 15, move one step up and test again.",
+    ],
+    cues: ["Body in one straight line, glutes tight.", "Chest to a fist's height from the floor, elbows about 45°."],
+    mistakes: ["Sagging hips.", "Elbows flared straight out.", "Shortening the range as you tire."],
+    exerciseIds: ["pushups"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 01, Garage Log plan",
+  },
+  {
+    id: "leg-day",
+    order: 9,
+    title: "Leg day",
+    qualities: ["strength"],
+    summary: "Three compound lifts, hack squat first, controlled tempo.",
+    keyRules: [
+      "Hack squat (or goblet squat) first, then walking lunges, then hamstring curls.",
+      "Tempo: 1–2 seconds down, fast up.",
+      "Lunges and curls rest 3–4 minutes.",
+      "Two rest days after legs; legs again every 5–6 days.",
+      "If a leg session goes badly, deload, then train about 2 reps short of failure (4 × 8).",
+    ],
+    cues: ["Knees track over the toes.", "Full depth you can control; heels down."],
+    mistakes: ["Bouncing out of the bottom.", "Rushing the lowering.", "Training legs the day before a hard pull day."],
+    exerciseIds: ["hackSquat", "lunges", "hamCurl", "squats"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 01, 10",
+  },
+  {
+    id: "second-lifts",
+    order: 10,
+    title: "Rows and presses",
+    qualities: ["strength"],
+    summary: "Your second lift on pull and push days, and why it stays the same.",
+    keyRules: [
+      "Pull days: pull-ups, then seated cable row. Push days: dips or push-ups, then incline bench or chest press.",
+      "Exactly two compound lifts per day.",
+      "Never swap the second exercise; switching costs a week of progress.",
+      "Accessories (when added): slow, controlled, 3–4 reps short of failure.",
+    ],
+    cues: ["Row to the lower ribs, chest up.", "Press with shoulder blades pulled back and down."],
+    mistakes: ["Using momentum on the row.", "Changing machines or gyms mid-progression."],
+    exerciseIds: ["cableRow", "inclineBench"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 01, 10",
+  },
+  {
+    id: "weird-pain",
+    order: 11,
+    title: "Pain versus a weird feeling",
+    qualities: ["strength"],
+    summary: "Train lighter instead of skipping when something feels off.",
+    keyRules: [
+      "Check after the warm-up, not before.",
+      "Feels great: 5 lb lighter than last time is fine.",
+      "Last warm-up set feels off: 10–20 lb lighter than planned.",
+      "Feels bad: 30–45 lb lighter, or swap to a pain-free movement.",
+      "Only train where pain stays at 2–3 out of 10 or lower; keep sessions lighter for 2 cycles after a niggle.",
+    ],
+    cues: ["Note it in the log so the next session is planned around it.", "Sharp or worsening pain means stop and get it checked."],
+    mistakes: ["Skipping the session entirely.", "Testing a sore joint with a heavy single."],
+    exerciseIds: ALL_LIFTS,
+    minutes: 2,
+    sourceRef: "Bars Eagle 11",
+  },
+  {
+    id: "recovery",
+    order: 12,
+    title: "Rest between sessions",
+    qualities: ["strength", "endurance"],
+    summary: "Why an extra rest day beats one fewer.",
+    keyRules: [
+      "About 5 days between sessions of the same lift is normal and still progresses.",
+      "One extra rest day is always better than one fewer.",
+      "Missed a session? Move it to the next day; the cycle grows by one day.",
+      "6 hours of sleep or less: no hard skill or max session that day.",
+    ],
+    cues: ["Readiness check: normal → 100%, a bit off → 80–90%, clearly tired → about 60%."],
+    mistakes: ["Doubling up two sessions to catch up.", "Logging a skip instead of moving the session."],
+    exerciseIds: [],
+    areas: ["Review"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 06, 10",
+  },
+  {
+    id: "log-every-set",
+    order: 13,
+    title: "Log every set",
+    qualities: ["strength"],
+    summary: "Your numbers from last time are the plan for this time.",
+    keyRules: [
+      "Log reps, weight and how many you had left on every working set.",
+      "Look at last session's numbers before you start.",
+      "Add weight only with about 2 solid reps in reserve; when unsure, wait a session.",
+      "One concrete goal per lift: a number, not a deadline.",
+    ],
+    cues: ["Film a set now and then to check form."],
+    mistakes: ["Logging from memory hours later.", "Chasing a number with worse form."],
+    exerciseIds: ["pullups", "dips", "cableRow", "inclineBench", "hackSquat"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 10",
+  },
+  {
+    id: "morning-mobility",
+    order: 14,
+    title: "Morning mobility",
+    qualities: ["mobility"],
+    summary: "Fifteen minutes that keep shoulders, hips and wrists ready.",
+    keyRules: [
+      "Move through ranges with control; pulse into end range, don't force it.",
+      "Squats, push-ups and dead hangs at an easy effort; nothing near failure.",
+      "Wrist prep before any hand-balancing: 4 short sets building pressure.",
+      "Save long held stretches for after training or the evening.",
+    ],
+    cues: ["Breathe out as you sink deeper.", "Same routine daily beats a long one weekly."],
+    mistakes: ["Turning the morning routine into a workout.", "Holding painful positions."],
+    exerciseIds: [],
+    areas: ["Morning", "Mobility"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 08, Basic Loaded Mobility Routine",
+  },
+  {
+    id: "building-mileage",
+    order: 15,
+    title: "Building running mileage",
+    qualities: ["endurance", "cardio"],
+    summary: "Grow the weekly miles slowly so the legs keep up with the lungs.",
+    keyRules: [
+      "Raise weekly mileage by 10% or less.",
+      "Keep the long run at or under about 30% of the week.",
+      "Every 4th week, cut back about 20%.",
+      "Most runs easy: you can talk in full sentences.",
+      "Taper before races: about 7 days for a 10-miler.",
+    ],
+    cues: ["Short quick steps, land under the hips.", "Easy days easy, so hard days can be hard."],
+    mistakes: ["Running every run at the same medium pace.", "Jumping mileage after a good week."],
+    exerciseIds: [],
+    areas: ["Run"],
+    minutes: 2,
+    sourceRef: "Garage Log requirements (run rules)",
+  },
+  {
+    id: "eating-for-training",
+    order: 16,
+    title: "Eating for training",
+    qualities: ["strength", "endurance"],
+    summary: "Hit protein, watch the 7-day weight average, adjust calories slowly.",
+    keyRules: [
+      "Weigh in every morning; watch the 7-day average, not single readings.",
+      "Hit your protein target first; calories second.",
+      "If the 7-day average isn't moving the way you want after two weeks, change calories a little.",
+      "Regular meals through the day make the target easier.",
+      "Drink water right after waking.",
+    ],
+    cues: ["Log meals as you eat them, not at night."],
+    mistakes: ["Reacting to one high reading.", "Cutting hard during a heavy training block."],
+    exerciseIds: [],
+    areas: ["Review"],
+    minutes: 2,
+    sourceRef: "Bars Eagle 10",
+  },
+];

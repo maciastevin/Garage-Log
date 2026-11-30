@@ -2,7 +2,7 @@ import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
-export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods"] as const;
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons"] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
 export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
@@ -125,6 +125,8 @@ export interface Settings {
   /** Targets set by Claude, editable in Settings (ST-1). */
   targets?: Targets;
   drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+  /** Learn: lesson id → date read; date → the daily lesson that day (TD-7). */
+  learn?: { read?: Record<string, string>; assigned?: Record<string, string> };
   /** Drive folder "Garage Log Photos" (BD-4). */
   photosFolderId?: string;
   /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
@@ -158,6 +160,8 @@ export interface AppState {
   logs: LogEntry[];
   settings: Settings;
   foods: Food[];
+  /** Lesson cards from the database; the app falls back to the bundled pack when empty. */
+  lessons: import("./lessons").Lesson[];
 }
 
 export const KM_PER_MI = 1.609344;

@@ -54,8 +54,8 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
       : null;
 
   // One next thing per screen: only the first unfinished, single-day session gets the amber action.
-  const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && !doneOn(s, date, state.logs))?.id
-    ?? sessions.find((s) => !doneOn(s, date, state.logs))?.id;
+  const open = (s: PlanItem) => s.status !== "skipped" && !doneOn(s, date, state.logs);
+  const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && open(s))?.id ?? sessions.find(open)?.id;
   const phaseName = phase?.title.replace(/^Phase \d+ · /, "");
   const raceDays = nextRace ? daysBetween(date, nextRace.start) : null;
 
@@ -110,6 +110,7 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
 function SessionCard({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
   const { state, actions } = useData();
   const done = doneOn(item, date, state.logs);
+  const skipped = item.status === "skipped";
   const multiDay = item.start !== item.end;
   const [busy, setBusy] = useState(false);
   // Done cards collapse to their header row; long session text is clamped to 3 lines.
@@ -159,6 +160,12 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
         )}
       </div>
       <h2>{item.title}</h2>
+      {skipped && (
+        <p className="muted">
+          Skipped. <button className="link-btn" onClick={() => actions.updateItem(item.id, { status: "todo" })}>Restore</button>
+        </p>
+      )}
+      {!skipped && item.area === "Strength" && <LocationSwitch item={item} />}
       {done && (
         <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
           {show ? "Hide" : "Show"}
@@ -204,7 +211,7 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
 
 function StrengthBlock({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
   const { state, actions } = useData();
-  const exs = exercisesForSession(item.title, state.exercises, item.exercises);
+  const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
@@ -446,5 +453,32 @@ function DailyLesson({ date }: { date: string }) {
         </>
       )}
     </article>
+  );
+}
+
+/** TD-3: an exercise's version for a location (its garage or gym variant), else itself. */
+function forLocation(exs: Exercise[], all: Exercise[], location: "garage" | "gym"): Exercise[] {
+  return exs.map((e) => {
+    const id = e.variants?.[location];
+    return (id && all.find((x) => x.id === id)) || e;
+  });
+}
+
+/** TD-3: Garage / Gym switch, shown when this session has exercises with a version for each place. */
+function LocationSwitch({ item }: { item: PlanItem }) {
+  const { state, actions } = useData();
+  const exs = exercisesForSession(item.title, state.exercises, item.exercises);
+  if (!exs.some((e) => e.variants?.garage || e.variants?.gym)) return null;
+  const loc = item.location ?? "gym";
+  return (
+    <div className="segmented loc-switch" role="group" aria-label="Where you're training">
+      <div>
+        {(["garage", "gym"] as const).map((l) => (
+          <button key={l} className={loc === l ? "on" : ""} aria-pressed={loc === l} onClick={() => actions.updateItem(item.id, { location: l })}>
+            {l === "garage" ? "Garage" : "Gym"}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

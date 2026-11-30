@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CloseIcon, PersonIcon } from "../components/Icons";
-import { KG_PER_LB, type AppState, type Settings as SettingsT, type Targets } from "../data/model";
+import { KG_PER_LB, type AppState, type Goal, type Settings as SettingsT, type Targets } from "../data/model";
+import { GOAL_MEASURES, goalProgress } from "../engine/plan";
 import { newId, useData } from "../data/store";
 import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
@@ -69,6 +70,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </article>
 
         <TargetsSection />
+        <GoalsSection />
         <ExercisesSection />
         <DriveSection />
         <GarminSection />
@@ -76,6 +78,117 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
+  );
+}
+
+/** TD-3: which exercise to do instead when training in the garage (it keeps its own progression). */
+function VariantPicker({ ex, onSave }: { ex: Exercise; onSave: (e: Exercise) => void }) {
+  const { state } = useData();
+  const others = state.exercises.filter((x) => x.id !== ex.id && x.movement === ex.movement);
+  if (!others.length) return null;
+  return (
+    <label className="set">
+      <span>In the garage, do instead</span>
+      <select
+        value={ex.variants?.garage ?? ""}
+        onChange={(e) => onSave({ ...ex, variants: { ...ex.variants, garage: e.target.value || undefined } })}
+      >
+        <option value="">Same exercise</option>
+        {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** ST-2: add, change and retire goals (PR-4 shows the active ones). */
+function GoalsSection() {
+  const { state, actions } = useData();
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [measure, setMeasure] = useState<Goal["measure"]>("pullups-max");
+  const [target, setTarget] = useState("");
+  const [date, setDate] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const today = new Date().toISOString().slice(0, 10);
+
+  async function add() {
+    const t = parseFloat(target);
+    if (!title.trim() || !Number.isFinite(t) || t <= 0) return setErr("Name the goal and give it a target number.");
+    const start = goalProgress({ id: "x", title, measure, target: t, status: "active" }, state.logs, state.exercises, today).current ?? undefined;
+    await actions.saveGoal({ id: newId("g-"), title: title.trim(), measure, target: t, start, date: date || undefined, status: "active", createdAt: new Date().toISOString() });
+    setAdding(false);
+    setTitle("");
+    setTarget("");
+    setDate("");
+    setErr(null);
+  }
+
+  const goals = [...state.goals].sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
+  return (
+    <article className="card">
+      <h2>Goals</h2>
+      <p className="muted">One number per goal. Active goals show on Progress.</p>
+      <ul className="plain">
+        {goals.map((g) => (
+          <li key={g.id} className={g.status !== "active" ? "past" : ""}>
+            <div className="row-between">
+              <span>
+                <strong>{g.title}</strong> <span className="mono muted">{GOAL_MEASURES.find((m) => m.id === g.measure)?.label} → {g.target}{g.date ? ` by ${g.date}` : ""}{g.status !== "active" ? ` · ${g.status}` : ""}</span>
+              </span>
+              {g.status === "active" ? (
+                <span className="actions" style={{ margin: 0 }}>
+                  {g.measure === "manual" && (
+                    <input
+                      aria-label={`${g.title} current value`}
+                      inputMode="decimal"
+                      style={{ width: 90 }}
+                      defaultValue={g.current ?? ""}
+                      onBlur={(e) => {
+                        const v = parseFloat(e.target.value);
+                        if (Number.isFinite(v) && v !== g.current) actions.saveGoal({ ...g, current: v });
+                      }}
+                    />
+                  )}
+                  <button onClick={() => actions.saveGoal({ ...g, status: "done" })}>Done</button>
+                  <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "retired" })}>Retire</button>
+                </span>
+              ) : (
+                <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "active" })}>Reactivate</button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {adding ? (
+        <div className="grid-form">
+          <label className="set span">
+            <span>Goal</span>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 15 strict pull-ups" />
+          </label>
+          <label className="set">
+            <span>Measure</span>
+            <select value={measure} onChange={(e) => setMeasure(e.target.value as Goal["measure"])}>
+              {GOAL_MEASURES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </label>
+          <label className="set">
+            <span>Target</span>
+            <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+          <label className="set">
+            <span>By (optional)</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          {err && <p className="error span">{err}</p>}
+          <div className="actions span">
+            <button className="primary" onClick={add}>Add goal</button>
+            <button className="link-btn" onClick={() => setAdding(false)}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="actions"><button onClick={() => setAdding(true)}>Add a goal</button></div>
+      )}
+    </article>
   );
 }
 
@@ -210,6 +323,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
             <span>Name</span>
             <input defaultValue={ex.name} onBlur={(e) => e.target.value.trim() && e.target.value !== ex.name && save({ ...ex, name: e.target.value.trim() })} />
           </label>
+          <VariantPicker ex={ex} onSave={save} />
           {s.method === "bodyweight" ? (
             <>
               <label className="set">

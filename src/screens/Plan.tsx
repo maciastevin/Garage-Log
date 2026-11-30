@@ -3,6 +3,10 @@ import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart } from "../engine/dates";
 import { doneOn } from "./Today";
+import type { PlanItem } from "../data/model";
+import { moveSession, swapSessions, weekBalance, balanceShares } from "../engine/plan";
+import { QUALITIES, type Quality } from "../engine/qualities";
+import { CloseIcon } from "../components/Icons";
 import { ClaudeLabel, Tags } from "../components/Brand";
 import { itemQualities } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
@@ -10,7 +14,9 @@ import { exercisesForSession } from "../engine/session";
 export default function Plan() {
   const { state } = useData();
   const today = localToday();
+  const [view, setView] = useState<"week" | "road">("week");
   const [week, setWeek] = useState(weekStart(today));
+  const [acting, setActing] = useState<{ item: PlanItem; day: string } | null>(null);
 
   const phases = useMemo(() => state.items.filter((i) => i.kind === "phase").sort((a, b) => a.start.localeCompare(b.start)), [state.items]);
   const milestones = useMemo(
@@ -18,12 +24,23 @@ export default function Plan() {
     [state.items]
   );
   const current = phases.find((p) => inRange(today, p.start, p.end)) ?? phases.find((p) => p.start > today);
+  const weekPhase = phases.find((p) => inRange(addDays(week, 3), p.start, p.end));
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+  const exFor = (i: PlanItem) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : []);
+  const balance = useMemo(() => weekBalance(state.items, week, exFor), [state.items, state.exercises, week]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section>
       <h1>Plan</h1>
+      <div className="segmented view-switch" role="group" aria-label="Plan view">
+        <div>
+          <button className={view === "week" ? "on" : ""} aria-pressed={view === "week"} onClick={() => setView("week")}>This week</button>
+          <button className={view === "road" ? "on" : ""} aria-pressed={view === "road"} onClick={() => setView("road")}>Road to Beast</button>
+        </div>
+      </div>
 
+      {view === "week" && (
+        <>
       {current && (
         <article className="card">
           <p className="eyebrow">{inRange(today, current.start, current.end) ? "Current phase" : `Starts ${formatDay(current.start)}`}</p>
@@ -41,6 +58,7 @@ export default function Plan() {
           <h2 style={{ fontSize: "1.3rem" }}>Week of {formatDay(week, false)}</h2>
           <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><ChevronRight /></button>
         </div>
+        <BalanceBar minutes={balance.minutes} total={balance.total} target={weekPhase?.targetMix} />
         <ul className="week">
           {days.map((d) => {
             const sessions = state.items.filter((i) => i.kind === "session" && inRange(d, i.start, i.end));
@@ -53,11 +71,18 @@ export default function Plan() {
                   <ul>
                     {sessions.map((s) => {
                       const done = doneOn(s, d, state.logs);
+                      const skipped = s.status === "skipped";
                       return (
-                        <li key={s.id} className={done ? "done" : ""}>
-                          <Tags qualities={itemQualities(s, s.area === "Strength" ? exercisesForSession(s.title, state.exercises, s.exercises) : [])} area={s.area} />
-                          <span>{s.title}</span>
-                          <span className="tick" aria-label={done ? "done" : "to do"}>{done ? "✓" : ""}</span>
+                        <li key={s.id} className={done || skipped ? "done" : ""}>
+                          <span className="day-session">
+                            <span className={skipped ? "skipped" : ""}>{s.title}{skipped ? " · skipped" : ""}</span>
+                            <Tags qualities={itemQualities(s, exFor(s))} area={s.area} />
+                          </span>
+                          {done ? (
+                            <span className="tick" aria-label="done">✓</span>
+                          ) : (
+                            <button className="icon-btn more-btn" aria-label={`Move, swap or skip ${s.title}`} onClick={() => setActing({ item: s, day: d })}>⋯</button>
+                          )}
                         </li>
                       );
                     })}
@@ -68,29 +93,12 @@ export default function Plan() {
           })}
         </ul>
       </article>
+        </>
+      )}
 
-      <article className="card">
-        <h2>Races & milestones</h2>
-        <ul className="milestones">
-          {milestones.map((m) => {
-            const n = daysBetween(today, m.start);
-            return (
-              <li key={m.id} className={m.status === "done" || n < 0 ? "past" : ""}>
-                <Tags qualities={itemQualities(m)} area={m.area} />
-                <span className="m-title">{m.title}</span>
-                <span className="m-when">
-                  {m.status === "done" ? "Done" : n < 0 ? formatDay(m.start, false) : n === 0 ? "Today" : `${n} days`}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </article>
+      {view === "road" && <RoadToBeast phases={phases} milestones={milestones} today={today} />}
 
-      <article className="card">
-        <h2>Season</h2>
-        <Timeline phases={phases} milestones={milestones.filter((m) => m.area === "Race")} today={today} />
-      </article>
+      {acting && <SessionActions item={acting.item} day={acting.day} week={days} onClose={() => setActing(null)} />}
 
       <ClaudePanel />
     </section>
@@ -194,5 +202,145 @@ function ClaudePanel() {
         ))}
       </ul>
     </article>
+  );
+}
+
+/** PL-1 Road to Beast: phases in order, races and milestones, the season timeline. */
+function RoadToBeast({ phases, milestones, today }: { phases: PlanItem[]; milestones: PlanItem[]; today: string }) {
+  return (
+    <>
+      <article className="card">
+        <h2>Phases</h2>
+        <ol className="phases">
+          {phases.map((p) => {
+            const now = inRange(today, p.start, p.end);
+            return (
+              <li key={p.id} className={p.end < today ? "past" : now ? "now" : ""}>
+                <span className="mono muted">{formatDay(p.start, false)} → {formatDay(p.end, false)}</span>
+                <span className="phase-title">{p.title}{now ? " · now" : ""}</span>
+                {p.detail && <span className="muted">{p.detail}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </article>
+      <article className="card">
+        <h2>Races & milestones</h2>
+        <ul className="milestones">
+          {milestones.map((m) => {
+            const n = daysBetween(today, m.start);
+            return (
+              <li key={m.id} className={m.status === "done" || n < 0 ? "past" : ""}>
+                <Tags qualities={itemQualities(m)} area={m.area} />
+                <span className="m-title">{m.title}</span>
+                <span className="m-when">
+                  {m.status === "done" ? "Done" : n < 0 ? formatDay(m.start, false) : n === 0 ? "Today" : `${n} days`}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </article>
+
+      <article className="card">
+        <h2>Season</h2>
+        <Timeline phases={phases} milestones={milestones.filter((m) => m.area === "Race")} today={today} />
+      </article>
+    </>
+  );
+}
+
+/** PL-2: minutes per quality this week, with the phase's target mix as ticks. */
+function BalanceBar({ minutes, total, target }: { minutes: Record<Quality, number>; total: number; target?: Partial<Record<Quality, number>> }) {
+  const shares = balanceShares(minutes);
+  const present = QUALITIES.filter((q) => minutes[q] > 0);
+  if (!total) return null;
+  let acc = 0;
+  return (
+    <div className="balance">
+      <div className="balance-bar" role="img" aria-label={`Week balance: ${present.map((q) => `${q} ${shares[q]}%`).join(", ")}`}>
+        {present.map((q) => (
+          <span key={q} className={`seg q-${q}`} style={{ width: `${(minutes[q] / total) * 100}%` }} />
+        ))}
+        {target &&
+          QUALITIES.filter((q) => target[q]).map((q) => {
+            acc += target[q] ?? 0;
+            return <i key={q} className="target-tick" style={{ left: `${Math.min(100, acc)}%` }} title={`${q} target ${target[q]}%`} />;
+          })}
+      </div>
+      <div className="balance-legend">
+        {present.map((q) => (
+          <span key={q} className={`tag q-${q}`}>{q} {Math.round(minutes[q])}m{target?.[q] != null ? ` · ${shares[q]}% / ${target[q]}%` : ""}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** PL-3: move to another day, swap with another session this week, or skip. */
+function SessionActions({ item, day, week, onClose }: { item: PlanItem; day: string; week: string[]; onClose: () => void }) {
+  const { state, actions } = useData();
+  const [to, setTo] = useState(addDays(day, 1));
+  const [swapWith, setSwapWith] = useState("");
+  const multi = item.start !== item.end;
+  const others = state.items.filter(
+    (i) => i.kind === "session" && i.id !== item.id && i.start === i.end && i.start >= week[0] && i.start <= week[6] && i.status !== "done"
+  );
+  const skipped = item.status === "skipped";
+  const done = async (p: Promise<unknown>) => {
+    await p;
+    onClose();
+  };
+  return (
+    <div className="menu-scrim" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={`Change ${item.title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="row-between">
+          <div>
+            <p className="eyebrow">{formatDay(day)}</p>
+            <h2 style={{ fontSize: "1.4rem" }}>{item.title}</h2>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
+        </div>
+        {skipped ? (
+          <div className="actions">
+            <button className="primary" onClick={() => done(actions.updateItem(item.id, { status: "todo" }))}>Restore</button>
+          </div>
+        ) : (
+          <>
+            <h3 className="sub">Move</h3>
+            <div className="actions" style={{ marginTop: 0 }}>
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Move to date" />
+              <button className="primary" onClick={() => to && done(actions.updateItem(item.id, moveSession(item, to)))}>Move</button>
+            </div>
+            {!multi && <p className="muted">Missed it? Move it to the next day; the week just runs one day longer.</p>}
+            {!multi && others.length > 0 && (
+              <>
+                <h3 className="sub">Swap with</h3>
+                <div className="actions" style={{ marginTop: 0 }}>
+                  <select value={swapWith} onChange={(e) => setSwapWith(e.target.value)} aria-label="Swap with">
+                    <option value="">Choose a session</option>
+                    {others.map((o) => <option key={o.id} value={o.id}>{formatDay(o.start)} · {o.title}</option>)}
+                  </select>
+                  <button
+                    disabled={!swapWith}
+                    onClick={() => {
+                      const other = others.find((o) => o.id === swapWith);
+                      if (!other) return;
+                      const [a, b] = swapSessions(item, other);
+                      done(Promise.all([actions.updateItem(item.id, a), actions.updateItem(other.id, b)]));
+                    }}
+                  >
+                    Swap
+                  </button>
+                </div>
+              </>
+            )}
+            <h3 className="sub">Skip</h3>
+            <p className="muted">Moving is usually better than skipping. Skip only when the session truly won't happen.</p>
+            <button className="danger" onClick={() => done(actions.updateItem(item.id, { status: "skipped" }))}>Skip this session</button>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

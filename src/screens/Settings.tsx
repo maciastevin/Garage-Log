@@ -8,6 +8,7 @@ import type { Exercise, Movement } from "../engine/types";
 import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
 import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
+import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
@@ -133,7 +134,8 @@ function ExercisesSection() {
 }
 
 function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
-  const { actions } = useData();
+  const { state, actions } = useData();
+  const unit = state.settings.weightUnit;
   const [open, setOpen] = useState(false);
   const [startKg, setStartKg] = useState("0");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -145,7 +147,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
       <button className="ex-summary" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>{ex.name}</span>
         <span className="muted">
-          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg} kg`}
+          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg != null ? liftLabel(s.weightKg, unit) : "find weight"}`}
         </span>
       </button>
       {open && (
@@ -183,8 +185,19 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
           ) : (
             <>
               <label className="set">
-                <span>Working weight (kg)</span>
-                <input inputMode="decimal" defaultValue={s.weightKg ?? ""} placeholder="Not set yet" onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== s.weightKg) save({ ...ex, state: { ...s, weightKg: n } }); }} />
+                <span>Working weight ({unit})</span>
+                <input
+                  key={unit}
+                  inputMode="decimal"
+                  defaultValue={s.weightKg != null ? kgToLiftUnit(s.weightKg, unit) : ""}
+                  placeholder="Not set yet"
+                  onBlur={(e) => {
+                    const n = parseFloat(e.target.value);
+                    if (!Number.isFinite(n) || n <= 0) return;
+                    if (s.weightKg != null && n === kgToLiftUnit(s.weightKg, unit)) return;
+                    save({ ...ex, state: { ...s, weightKg: Math.round(liftToKg(n, unit) * 100) / 100 } });
+                  }}
+                />
               </label>
               <label className="set">
                 <span>Jump when both targets are hit</span>

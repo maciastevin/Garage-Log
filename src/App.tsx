@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Mark } from "./components/Brand";
-import { ChartIcon, FuelIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import { ChartIcon, FuelIcon, ListIcon, MenuIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import Learn, { LearnNav, MenuSheet } from "./screens/Learn";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
 import { useSheetSync } from "./lib/sheetSync";
@@ -37,11 +38,18 @@ function Shell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bodyOpen, setBodyOpen] = useState(false);
   const [fuelPhoto, setFuelPhoto] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [learn, setLearn] = useState<{ focus?: string } | null>(null);
+  const openLearn = (focus?: string) => setLearn({ focus });
 
   const mode = runtime?.backend.mode;
   return (
+    <LearnNav.Provider value={openLearn}>
     <div className="app">
       <header className="topbar">
+        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu: Learn, Body, Settings">
+          <MenuIcon />
+        </button>
         <span className="brand"><Mark size={28} />Garage Log</span>
         <span
           className={`sync ${!runtime || stale ? "syncing" : mode === "cloud" ? "cloud" : "local"}`}
@@ -104,6 +112,16 @@ function Shell() {
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {bodyOpen && <Body onClose={() => setBodyOpen(false)} />}
+      {learn && <Learn focus={learn.focus} onClose={() => setLearn(null)} />}
+      {menuOpen && (
+        <MenuSheet
+          onClose={() => setMenuOpen(false)}
+          onLearn={() => openLearn()}
+          onBody={() => setBodyOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+        />
+      )}
     </div>
+    </LearnNav.Provider>
   );
 }

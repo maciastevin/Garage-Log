@@ -3,6 +3,7 @@ import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine } from ".
 import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
+import { LESSON_PACK, type Lesson } from "./lessons";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -45,6 +46,8 @@ interface Actions {
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
+  /** TD-7: mark a lesson read (and keep it as that day's lesson). */
+  markLessonRead(lessonId: string, date: string, read: boolean): Promise<void>;
   /** GL-10: apply rows added or edited in the Google Sheet. */
   applySheetChanges(changes: import("../engine/sheetSync").AppChange[]): Promise<void>;
   saveExercise(ex: Exercise): Promise<void>;
@@ -74,6 +77,7 @@ const EMPTY: AppState = {
   logs: [],
   settings: DEFAULT_SETTINGS,
   foods: [],
+  lessons: LESSON_PACK,
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -136,6 +140,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       logs: (rows.logs ?? []) as unknown as LogEntry[],
       settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
       foods: (rows.foods ?? []) as unknown as Food[],
+      lessons: rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK,
     };
   }, [rows]);
 
@@ -257,6 +262,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+
+      markLessonRead: async (lessonId, date, read) => {
+        const learn = state.settings.learn ?? {};
+        const r = { ...(learn.read ?? {}) };
+        const a = { ...(learn.assigned ?? {}) };
+        if (read) {
+          r[lessonId] = date;
+          a[date] = lessonId;
+        } else {
+          delete r[lessonId];
+        }
+        await guard(need().set("settings", "app", { ...state.settings, learn: { read: r, assigned: a } }));
+      },
 
       applySheetChanges: async (changes) => {
         const bk = need();

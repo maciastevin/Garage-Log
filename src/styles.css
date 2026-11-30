@@ -56,7 +56,7 @@ a { color: var(--accent); }
   padding: calc(env(safe-area-inset-top) + 8px) 12px 8px 18px;
   background: var(--bg); border-bottom: 1px solid var(--surface-2);
 }
-.brand { display: flex; align-items: center; gap: 10px; flex: 1; font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
+.brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; white-space: nowrap; font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text); }
 .brand svg { flex: none; }
 .sync { font-family: var(--font-mono); font-weight: 500; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .sync::before { content: "●"; margin-right: 6px; color: var(--muted); }
@@ -340,3 +340,18 @@ button.danger { color: var(--danger); }
 .chip.done-chip { color: var(--good); background: var(--good-bg); border-color: var(--good-bg); }
 textarea.note { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
 @media (prefers-reduced-motion: reduce) { .photo-tile img { transition: none; } }
+
+/* Learn */
+.menu-btn { margin-left: -10px; }
+.menu-scrim { position: fixed; inset: 0; z-index: 25; background: rgba(0,0,0,0.5); }
+.menu-sheet { position: absolute; top: calc(env(safe-area-inset-top) + 56px); left: 10px; right: 10px; max-width: 360px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 6px; display: grid; }
+.menu-item { display: grid; gap: 2px; justify-items: start; justify-content: stretch; width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 12px 14px; min-height: 56px; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--surface-2); }
+.menu-label { font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; text-transform: uppercase; }
+.lesson-head { display: grid; gap: 6px; justify-items: start; justify-content: stretch; text-align: left; width: 100%; background: none; border: 0; padding: 0; min-height: auto; font-weight: 400; }
+.lesson-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; text-transform: uppercase; color: var(--text); }
+.lesson-title .tick { display: inline-flex; color: var(--good); }
+.lesson-list { margin: 4px 0 8px; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
+.lesson-list.mistakes li::marker { color: var(--danger); }
+.how-link { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); min-height: 44px; padding: 0 4px; }
+@media (max-width: 400px) { .sync { font-size: 0.62rem; } .topbar { gap: 6px; } }

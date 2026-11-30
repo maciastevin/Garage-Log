@@ -52,7 +52,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <Segmented label="Bodyweight" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
             <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
           </div>
-          <p className="muted">Strength weights stay in kg, as in the Barseagle program.</p>
+          <p className="muted">Lift weights show in this unit too (stored in kg, as in the Barseagle program).</p>
         </article>
 
         <article className="card">
@@ -133,6 +133,18 @@ function ExercisesSection() {
   );
 }
 
+/** 2-Set jump choices. The stored value always has an option, so the select never shows (or saves) a different one. */
+const INCREMENTS: { value: number; label: string }[] = [
+  { value: 5, label: "+5 kg" },
+  { value: 2.5, label: "+2.5 kg" },
+  { value: 2.27, label: "+5 lb (2.27 kg)" },
+];
+function incrementOptions(current: number): { value: number; label: string }[] {
+  return INCREMENTS.some((o) => String(o.value) === String(current))
+    ? INCREMENTS
+    : [...INCREMENTS, { value: current, label: `+${current} kg` }];
+}
+
 function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
   const { state, actions } = useData();
   const unit = state.settings.weightUnit;
@@ -201,9 +213,10 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
               </label>
               <label className="set">
                 <span>Jump when both targets are hit</span>
-                <select value={s.incrementKg} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
-                  <option value={5}>+5 kg</option>
-                  <option value={2.5}>+2.5 kg</option>
+                <select value={String(s.incrementKg)} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
+                  {incrementOptions(s.incrementKg).map((o) => (
+                    <option key={o.value} value={String(o.value)}>{o.label}</option>
+                  ))}
                 </select>
               </label>
             </>

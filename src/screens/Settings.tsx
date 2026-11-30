@@ -52,7 +52,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <Segmented label="Bodyweight" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
             <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
           </div>
-          <p className="muted">Lift weights show in this unit too (stored in kg, as in the Barseagle program).</p>
+          <p className="muted">Strength weights are stored in kg; the app shows your unit.</p>
         </article>
 
         <article className="card">
@@ -84,6 +84,7 @@ function Segmented({ label, value, options, onChange }: { label: string; value: 
         {options.map((o) => (
           <button key={o} className={o === value ? "on" : ""} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>
         ))}
+        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
   );

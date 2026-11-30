@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Mark } from "./components/Brand";
 import { ChartIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
@@ -34,9 +35,12 @@ function Shell() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">Garage Log</span>
-        <span className={`sync ${mode ?? "pending"}`} title={mode === "cloud" ? "Synced across devices" : "Saved on this device"}>
-          {!runtime ? "Connecting…" : mode === "cloud" ? (stale ? "Reconnecting…" : "Synced") : "This device"}
+        <span className="brand"><Mark size={28} />Garage Log</span>
+        <span
+          className={`sync ${!runtime || stale ? "syncing" : mode === "cloud" ? "cloud" : "local"}`}
+          title={mode === "cloud" ? "Synced across your devices" : "Saved on this phone. It'll sync when you're back online."}
+        >
+          {!runtime || stale ? "Syncing" : mode === "cloud" ? "Synced" : "On this phone"}
         </span>
         <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Profile and settings">
           <PersonIcon />
@@ -49,7 +53,7 @@ function Shell() {
           <button className="link-btn" onClick={() => setError(null)}>Dismiss</button>
         </div>
       )}
-      {stale && !error && <div className="banner subtle">Your data can't be reached yet. What you see may be out of date.</div>}
+      {stale && !error && <div className="banner subtle">Can't reach your other devices right now. Keep logging; it syncs when you're back online.</div>}
 
       <main className="content">
         {loading ? (

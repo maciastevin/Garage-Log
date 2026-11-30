@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { BarChart, LineChart, Meter } from "../components/Charts";
 import { useData } from "../data/store";
-import { localToday } from "../engine/dates";
+import { addDays, localToday } from "../engine/dates";
 import { readyForTwoSet } from "../engine/progression";
-import { activeDays, bodyweightSeries, currentStreak, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
+import { activeDays, bodyweightSeries, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
 import { KG_PER_LB, KM_PER_MI } from "../data/model";
 import { showDistance, showWeight } from "../lib/units";
 
@@ -14,7 +14,11 @@ export default function Progress() {
   const [exId, setExId] = useState<string | null>(null);
   const ex = exercises.find((e) => e.id === exId) ?? exercises[0];
 
-  const streak = useMemo(() => currentStreak(activeDays(logs, items), today), [logs, items, today]);
+  // Training days in the last 4 weeks. No streaks: missing a day isn't a failure.
+  const recent = useMemo(() => {
+    const from = addDays(today, -27);
+    return [...activeDays(logs, items)].filter((d) => d >= from && d <= today).length;
+  }, [logs, items, today]);
   const week = useMemo(() => weekCompletion(items, logs, today), [items, logs, today]);
   const miles = useMemo(() => weeklyMiles(logs, today, 12), [logs, today]);
   const weights = useMemo(() => bodyweightSeries(logs), [logs]);
@@ -33,7 +37,7 @@ export default function Progress() {
       <h1>Progress</h1>
 
       <div className="tiles">
-        <div className="tile"><span className="tile-num">{streak}</span><span className="tile-label">day streak</span></div>
+        <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
         <div className="tile"><span className="tile-num">{weights.length ? showWeight(weights[weights.length - 1].value, settings) : "–"}</span><span className="tile-label">latest weight</span></div>

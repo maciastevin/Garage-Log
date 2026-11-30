@@ -25,7 +25,10 @@ export function StrengthCard({
   nextDay,
   todayLog,
   onSave,
+  emphasize = true,
 }: {
+  /** Amber start button only when this is the screen's one next action. */
+  emphasize?: boolean;
   exercise: Exercise;
   forceTest: boolean;
   sound: boolean;
@@ -53,7 +56,7 @@ export function StrengthCard({
   const [warning, setWarning] = useState<string | null>(null);
 
   const s = exercise.state;
-  const methodLabel = s.method === "bodyweight" ? "Bodyweight" : s.weightKg == null ? "Find weight" : "2-Set";
+  const methodLabel = s.method === "bodyweight" ? "Bodyweight Method" : s.weightKg == null ? "2-Set Method · find weight" : "2-Set Method";
   const fmt = (kg: number) => planLiftLabel(kg, unit);
   const doneText = loggedToday ?? saved;
   // Logged today: show the result and a muted preview of next time; no start/log buttons.
@@ -130,10 +133,8 @@ export function StrengthCard({
 
   return (
     <div className="strength">
-      <div className="card-head">
-        <h3>{exercise.name}</h3>
-        <span className="pill">{methodLabel}</span>
-      </div>
+      <p className="method">{methodLabel}{p.kind === "test" ? " · max test" : p.kind === "work" ? " · work" : ""}</p>
+      <h3>{exercise.name}</h3>
       {s.method === "bodyweight" && (
         <p className="muted">
           {s.variation} · max {s.testedMax ?? "not tested"}
@@ -222,10 +223,10 @@ export function StrengthCard({
       ) : (
         <div className="actions">
           {p.kind === "find" ? (
-            <button className="primary" onClick={openQuick}>Log weight</button>
+            <button className={emphasize ? "primary" : undefined} onClick={openQuick}>Log weight</button>
           ) : (
             <>
-              <button className="primary" onClick={() => setGuided(true)}>{p.kind === "test" ? "Start test" : "Start guided"}</button>
+              <button className={emphasize ? "primary go" : undefined} onClick={() => setGuided(true)}>{p.kind === "test" ? "Start test" : "Start session"}</button>
               <button onClick={openQuick}>Quick log</button>
             </>
           )}
@@ -236,6 +237,7 @@ export function StrengthCard({
         <GuidedWorkout
           exercise={exercise}
           prescription={p}
+          methodLabel={methodLabel}
           sound={sound}
           fmt={fmt}
           onClose={() => setGuided(false)}

@@ -25,11 +25,13 @@ export function GuidedWorkout({
   exercise,
   prescription,
   sound,
+  methodLabel,
   fmt,
   onClose,
   onSave,
 }: {
   exercise: Exercise;
+  methodLabel?: string;
   prescription: GuidedPrescription;
   sound: boolean;
   /** Formats a stored kg weight in the user's unit (required: no raw-kg fallback). */
@@ -104,9 +106,16 @@ export function GuidedWorkout({
     <div className="overlay" role="dialog" aria-modal="true" aria-label={`${exercise.name} session`}>
       <header className="overlay-head">
         <div>
+          <p className="eyebrow" style={{ color: "var(--accent)" }}>
+            {methodLabel ?? "Session"} · {prescription.kind === "test" ? "max test" : "work"}
+          </p>
           <h2>{exercise.name}</h2>
           <p className="muted">
-            {finished ? "Wrap up" : step.type === "test" ? "Max test" : `Step ${i + 1} of ${steps.length}`}
+            {finished
+              ? "Wrap up"
+              : prescription.kind === "test"
+                ? "One all-out set"
+                : `${prescription.sets.length} × ${prescription.sets[0]?.targetReps ?? ""}${step.type === "warmup" ? ` · warm-up ${step.index + 1}` : ""}`}
           </p>
         </div>
         <button className="icon-btn" onClick={requestClose} aria-label="Close">
@@ -121,10 +130,26 @@ export function GuidedWorkout({
         </div>
       )}
 
+      {prescription.kind === "work" && !result && (
+        <div className="set-strip" aria-label="Sets">
+          {prescription.sets.map((x, idx) => {
+            const cur = !finished && step.type === "work" && step.index === idx && !resting;
+            const upNext = resting && steps[i + 1]?.type === "work" && (steps[i + 1] as { index: number }).index === idx;
+            const isDone = finished || (step.type === "work" && (idx < step.index || (resting && idx === step.index)));
+            return (
+              <div key={idx} className={isDone ? "done" : cur || upNext ? "now" : ""}>
+                <span>SET {idx + 1}</span>
+                <b>{isDone ? `${reps[idx]} ✓` : x.targetReps}</b>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div className="overlay-body">
         {result ? (
           <div className="done-panel">
-            <p className="big-text">Saved</p>
+            <p className="big-text">Logged</p>
             <p>{result}</p>
             <button className="primary big" onClick={onClose}>Done</button>
           </div>
@@ -145,7 +170,7 @@ export function GuidedWorkout({
                     </button>
                   ))}
                 </div>
-                <p className="muted">2 or more means +1 rep per set next time.</p>
+                <p className="muted">2 or more left means +1 rep per set next time.</p>
               </>
             )}
             <input className="note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -158,6 +183,7 @@ export function GuidedWorkout({
             seconds={restSeconds}
             range={step.type === "warmup" ? [1.5, 2] : rest}
             sound={sound}
+            nextLabel={nextStepLabel(steps, i, fmt)}
             onDone={() => {
               setResting(false);
               setI(i + 1);
@@ -169,7 +195,7 @@ export function GuidedWorkout({
               <>
                 <p className="set-kind">Warm-up {step.index + 1}</p>
                 <p className="target">{fmt(step.weightKg)}</p>
-                <p className="muted">Easy reps, stop well short of hard.</p>
+                <p className="muted">Easy reps. Stop well short of hard.</p>
                 <button className="primary big" onClick={next}>Warm-up done</button>
               </>
             )}
@@ -201,6 +227,17 @@ export function GuidedWorkout({
       </div>
     </div>
   );
+}
+
+function nextStepLabel(steps: Step[], i: number, fmt: (kg: number) => string): string {
+  const n = steps[i + 1];
+  if (!n) return "";
+  if (n.type === "warmup") return `Next: warm-up ${n.index + 1} at ${fmt(n.weightKg)}`;
+  if (n.type === "work") {
+    const total = steps.filter((s) => s.type === "work").length;
+    return `Next: set ${n.index + 1} of ${total} · ${n.weightKg != null ? `${fmt(n.weightKg)} × ` : ""}${n.targetReps}${n.toFailure ? " to failure" : ""}`;
+  }
+  return "";
 }
 
 function Counter({ value, onChange, onSet }: { value: number; onChange: (delta: number) => void; onSet: (n: number) => void }) {

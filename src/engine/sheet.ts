@@ -17,6 +17,7 @@ export const SHEET_HEADER = [
   "Muscle (lb)",
   "Calories",
   "Protein (g)",
+  "Scale",
 ];
 
 /** A lift weight (stored in kg) in the user's unit, with the unit attached: "135lb" or "61.5kg". */
@@ -47,6 +48,7 @@ export function logsToRows(logs: LogEntry[], liftUnit: "lb" | "kg" = "kg"): (str
       l.muscleMassLb ?? "",
       l.kcal ?? "",
       l.proteinG ?? "",
+      l.scale ?? "",
     ]);
 }
 

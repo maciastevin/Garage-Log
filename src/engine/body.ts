@@ -75,3 +75,44 @@ export function projectTarget(
   if (daysToGo > 730) return null; // more than two years out: not a useful projection
   return { date: addDays(last.date, daysToGo), perWeek };
 }
+
+/** Weigh-ins that name a scale, oldest first. */
+function scaled(logs: LogEntry[]): LogEntry[] {
+  return logs
+    .filter((l) => l.kind === "weigh-in" && l.scale?.trim())
+    .sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+}
+
+/** Scales used so far, most recently used first, no duplicates (case-insensitive). */
+export function scalesUsed(logs: LogEntry[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const l of scaled(logs).reverse()) {
+    const name = l.scale!.trim();
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(name);
+    }
+  }
+  return out;
+}
+
+export interface ScaleChange {
+  /** First day on the new scale. */
+  date: string;
+  from: string;
+  to: string;
+}
+
+/** Each time the scale changed between named weigh-ins, oldest first. Weigh-ins with no scale are skipped. */
+export function scaleChanges(logs: LogEntry[]): ScaleChange[] {
+  const out: ScaleChange[] = [];
+  let prev: string | null = null;
+  for (const l of scaled(logs)) {
+    const name = l.scale!.trim();
+    if (prev != null && prev.toLowerCase() !== name.toLowerCase()) out.push({ date: l.date, from: prev, to: name });
+    prev = name;
+  }
+  return out;
+}

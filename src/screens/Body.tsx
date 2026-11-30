@@ -3,7 +3,7 @@ import { PhotosSection } from "../components/Photos";
 import { CloseIcon } from "../components/Icons";
 import { KG_PER_LB, type Settings } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, latestAverage, projectTarget, rollingAverage, type ScaleField } from "../engine/body";
+import { dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
 import { formatDay } from "../engine/dates";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
@@ -23,6 +23,9 @@ export default function Body({ onClose }: { onClose: () => void }) {
   const { state } = useData();
   const s = state.settings;
   const targets = s.targets ?? {};
+  const current = scalesUsed(state.logs)[0];
+  const changes = scaleChanges(state.logs).slice(-3).reverse();
+  const weighIns = state.logs.some((l) => l.kind === "weigh-in");
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Body">
@@ -38,6 +41,20 @@ export default function Body({ onClose }: { onClose: () => void }) {
         <p className="muted">
           One reading moves with water and food. The bold line is your 7-day average; that's the number to watch. Dots are daily readings.
         </p>
+        {current ? (
+          <div className="card scale-note">
+            <p className="eyebrow">Scale</p>
+            <p>Weighing on <strong>{current}</strong>.</p>
+            {changes.map((c) => (
+              <p key={c.date + c.to} className="muted">
+                Switched from {c.from} to {c.to} on {formatDay(c.date, false)}. Scales read body fat, water and muscle differently, so a jump that day is
+                the scale, not you. Compare readings on the same scale, and give the 7-day average a week to settle.
+              </p>
+            ))}
+          </div>
+        ) : (
+          weighIns && <p className="muted">Add which scale you use when you weigh in. Different scales read differently, so the app can flag a switch.</p>
+        )}
         {FIELDS.map(({ field, title, kind }) => {
           const unit = kind === "pct" ? "%" : s.weightUnit;
           const conv = (v: number) => (kind === "mass" ? massOut(v, s) : v);

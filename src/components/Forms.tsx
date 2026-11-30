@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Settings } from "../data/model";
 import { distanceToMi, parseMinutes, weightToLb } from "../lib/units";
 
@@ -73,6 +73,7 @@ export interface WeighIn {
   bodyFatPct?: number;
   waterPct?: number;
   muscleMassLb?: number;
+  scale?: string;
   note: string;
 }
 
@@ -82,9 +83,12 @@ export function WeighInForm({
   onSave,
   primary = true,
   compact = false,
+  scales = [],
 }: {
   settings: Settings;
   primary?: boolean;
+  /** Scales used before, most recent first. The first one is filled in. */
+  scales?: string[];
   /** No note field: the Today card. */
   compact?: boolean;
   onSave: (w: WeighIn) => Promise<void>;
@@ -93,6 +97,8 @@ export function WeighInForm({
   const [bf, setBf] = useState("");
   const [water, setWater] = useState("");
   const [muscle, setMuscle] = useState("");
+  const [scale, setScale] = useState(scales[0] ?? "");
+  const scaleList = useId();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -119,6 +125,7 @@ export function WeighInForm({
         bodyFatPct: fat,
         waterPct: wat,
         muscleMassLb: mus != null ? Math.round(weightToLb(mus, settings) * 10) / 10 : undefined,
+        scale: scale.trim() || undefined,
         note,
       });
       setW("");
@@ -148,6 +155,13 @@ export function WeighInForm({
       <label className="set">
         <span>Muscle ({unit})</span>
         <input inputMode="decimal" value={muscle} onChange={(e) => setMuscle(e.target.value)} />
+      </label>
+      <label className="set span">
+        <span>Scale</span>
+        <input list={scaleList} value={scale} onChange={(e) => setScale(e.target.value)} placeholder="Which scale, e.g. Bathroom or Gym InBody" autoComplete="off" />
+        <datalist id={scaleList}>
+          {scales.map((n) => <option key={n} value={n} />)}
+        </datalist>
       </label>
       {!compact && <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
       {err && <p className="error span">{err}</p>}

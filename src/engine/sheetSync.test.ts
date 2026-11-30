@@ -124,6 +124,16 @@ describe("sheet sync", () => {
     expect(r.changes).toEqual([]);
   });
 
+  it("reads rows written before the scale column as unchanged, and takes a scale typed in the sheet", () => {
+    const old = asRead(first.tabs.Body).map((row) => row.slice(0, 8));
+    expect(reconcile(items, logs, { Body: old }, LAST, NOW, ids).changes).toEqual([]);
+    const body = asRead(first.tabs.Body);
+    body[1][8] = "Gym InBody";
+    const r = reconcile(items, logs, { Body: body }, LAST, NOW, ids);
+    expect(r.changes).toHaveLength(1);
+    expect(r.changes[0].data).toMatchObject({ scale: "Gym InBody" });
+  });
+
   it("pads with blank rows to clear what a longer write left behind", () => {
     expect(padRows([["a", "b"]], 3, 3)).toEqual([["a", "b", ""], ["", "", ""], ["", "", ""]]);
   });

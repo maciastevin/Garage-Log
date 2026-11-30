@@ -136,6 +136,19 @@ describe("prescribe", () => {
     expect(p.warmups.map((w) => w.weightKg)).toEqual([10, 15]);
     expect(p.restMinutes).toEqual([5, 7]);
   });
+
+  it("uses an exercise's own 2-Set rest when set, else 5–7 min", () => {
+    const two = { method: "two-set" as const, weightKg: 40, incrementKg: 2.27 };
+    const lunges = { id: "lunges", name: "Walking lunges", movement: "legs" as const, state: two };
+    const rest = (ex: Parameters<typeof prescribe>[0]) => {
+      const p = prescribe(ex);
+      if (p.kind !== "work") throw new Error("expected work");
+      return p.restMinutes;
+    };
+    expect(rest({ ...lunges, restMinutes: [3, 4] })).toEqual([3, 4]);
+    expect(rest(lunges)).toEqual([5, 7]);
+    expect(rest({ ...lunges, restMinutes: [4, 2] })).toEqual([5, 7]);
+  });
 });
 
 describe("level gates", () => {

@@ -134,6 +134,12 @@ export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, in
 
 // ---------- prescriptions ----------
 
+/** 2-Set rest: the exercise's own [min, max] when valid, else the program's 5–7 min. */
+export function twoSetRest(exercise: Exercise): [number, number] {
+  const r = exercise.restMinutes;
+  return Array.isArray(r) && r.length === 2 && r[0] > 0 && r[1] >= r[0] ? [r[0], r[1]] : [5, 7];
+}
+
 export function prescribe(exercise: Exercise): Prescription {
   const s = exercise.state;
   if (s.method === "bodyweight") {
@@ -172,7 +178,7 @@ export function prescribe(exercise: Exercise): Prescription {
       { targetReps: t1, weightKg: s.weightKg, toFailure: true },
       { targetReps: t2, weightKg: back, toFailure: true },
     ],
-    restMinutes: [5, 7],
+    restMinutes: twoSetRest(exercise),
     instruction: `Set 1 to failure at ${s.weightKg} kg (target ${t1}). Set 2 to failure at ${back} kg (target ${t2}). Hit both → +${s.incrementKg} kg next time.`,
   };
 }

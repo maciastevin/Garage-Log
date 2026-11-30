@@ -18,7 +18,7 @@ The rules live in `src/engine/progression.ts` and are covered by `src/engine/pro
 - Set 1 to failure, target 10 (pull-ups 8).
 - Set 2 about 20–25% lighter (the app uses 22.5%, rounded to 2.5 kg), to failure, target 15 (pull-ups 12).
 - Hit both → +5 kg next time (later +2.5 kg; switch per exercise in Setup). Miss → same weight.
-- Rest 5–7 min.
+- Rest 5–7 min (default). An exercise can set its own rest range (`restMinutes`, e.g. 3–4 min for walking lunges and hamstring curls).
 - **Find your weight** (gym lifts with no working weight yet, e.g. hack squat, cable row, incline bench in Week 1 of the 4-week plan): work up to a weight that goes about 10 reps with 2 left; the app stores it (rounded to 2.5 kg) as the set-1 weight. The 4-week plan uses a +2.5 kg (~5 lb) jump for these lifts.
 - Weights are stored in kg and shown in the user's unit (whole pounds by default).
 - 5-day cycle: Pull / Rest / Push / Legs / Rest.

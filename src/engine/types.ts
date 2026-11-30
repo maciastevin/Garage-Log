@@ -32,6 +32,8 @@ export interface Exercise {
   movement: Movement;
   /** Pull-ups use lower 2-Set targets (8 / 12 instead of 10 / 15). */
   isPullup?: boolean;
+  /** 2-Set rest between sets in minutes, [min, max]. Defaults to the program's 5–7. */
+  restMinutes?: [number, number];
   state: ExerciseState;
 }
 

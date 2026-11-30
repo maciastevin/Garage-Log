@@ -222,3 +222,4 @@ button.danger { color: var(--danger); }
 .skeleton.short { height: 60px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .meter-fill { transition: none; } }
+.confirm-close { padding: 8px 16px; flex-wrap: wrap; align-items: center; }

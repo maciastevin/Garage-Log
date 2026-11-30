@@ -3,6 +3,7 @@ import type { Exercise, Prescription, SetResult } from "../engine/types";
 import { CloseIcon } from "./Icons";
 import { RestTimer } from "./RestTimer";
 import { unlockAudio } from "../lib/sound";
+import { BW_SETS, bodyweightStartingReps } from "../engine/progression";
 
 type Step =
   | { type: "warmup"; weightKg: number; index: number }
@@ -49,6 +50,10 @@ export function GuidedWorkout({
   const [finished, setFinished] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  // Anything entered but not saved yet: closing asks first.
+  const unsaved = !result && (finished || i > 0 || prescription.kind === "test");
+  const requestClose = () => (unsaved ? setConfirmClose(true) : onClose());
 
   // Keep the screen on during a session where supported.
   useEffect(() => {
@@ -104,10 +109,17 @@ export function GuidedWorkout({
             {finished ? "Wrap up" : step.type === "test" ? "Max test" : `Step ${i + 1} of ${steps.length}`}
           </p>
         </div>
-        <button className="icon-btn" onClick={onClose} aria-label="Close">
+        <button className="icon-btn" onClick={requestClose} aria-label="Close">
           <CloseIcon />
         </button>
       </header>
+      {confirmClose && (
+        <div className="actions confirm-close" role="alert">
+          <span>{prescription.kind === "test" ? "Discard this test?" : "Discard this session?"} Nothing is saved yet.</span>
+          <button className="danger" onClick={onClose}>Discard</button>
+          <button onClick={() => setConfirmClose(false)}>Keep going</button>
+        </div>
+      )}
 
       <div className="overlay-body">
         {result ? (
@@ -118,6 +130,11 @@ export function GuidedWorkout({
           </div>
         ) : finished ? (
           <div className="done-panel">
+            {prescription.kind === "test" && (
+              <p className="big-text">
+                {reps[0]} reps → your working sets: {BW_SETS} × {bodyweightStartingReps(reps[0])}
+              </p>
+            )}
             {isBodyweight && (
               <>
                 <p className="big-text">Reps left in reserve on the last set?</p>

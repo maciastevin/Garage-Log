@@ -2,7 +2,7 @@
  * A minimal, stateless MCP server over Streamable HTTP (JSON responses only).
  * One tool: garmin_recent_runs. Enough for claude.ai custom connectors and the Garage Log page.
  */
-import { recentRuns } from "./garmin";
+import { recentRuns } from "./garmin.js";
 
 export const SERVER_INFO = { name: "garage-log-garmin", version: "0.1.0" };
 export const TOOL = "garmin_recent_runs";

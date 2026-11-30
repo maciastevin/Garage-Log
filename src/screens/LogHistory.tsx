@@ -63,8 +63,8 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
       if (l.sessionKind === "test") return `Max test: ${l.sets?.[0]?.reps ?? 0} reps`;
       const sets = l.sets ?? [];
       const last = sets[sets.length - 1];
-      return sets.map((x) => `${x.reps}${x.weightKg != null ? ` @ ${liftLabel(x.weightKg, s.weightUnit)}` : ""}`).join(" · ") +
-        (last?.rir != null ? ` (RIR ${last.rir})` : "");
+      return sets.map((x) => `${x.reps} reps${x.weightKg != null ? ` × ${liftLabel(x.weightKg, s.weightUnit)}` : ""}`).join(" · ") +
+        (last?.rir != null ? ` · ${last.rir} left in the tank` : "");
     }
     case "run":
       return [

@@ -102,7 +102,8 @@ function ExercisesSection() {
     <article className="card">
       <h2>Exercises & level</h2>
       <p className="muted">
-        {maxOf(pull) ?? "–"} pull-ups, {maxOf(dip) ?? "–"} dips. {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 and 20."}
+        Max so far: pull-ups {maxOf(pull) ?? "not tested"}, dips {maxOf(dip) ?? "not tested"}.{" "}
+        {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 pull-ups and 20 dips."}
       </p>
       {state.exercises.map((ex) => (
         <ExerciseRow key={ex.id} ex={ex} unlocked={unlocked} />

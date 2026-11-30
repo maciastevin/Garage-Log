@@ -48,7 +48,7 @@ export interface ActivityEntry {
   text: string;
 }
 
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal";
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set";
 
 export interface LogEntry {
   id: string;
@@ -91,9 +91,16 @@ export interface LogEntry {
   updatedAt?: string;
   /** "sheet" when the entry came from the Google Sheet. */
   via?: "sheet";
+  // photo-set (BD-2): Google Drive file ids, never the images themselves
+  photos?: Partial<Record<Pose, string>>;
+  /** BD-5: Claude's note comparing this set with earlier ones; pending until you confirm it. */
+  claudeNote?: { text: string; status: "pending" | "confirmed"; comparedWith?: string };
   /** Set when Claude estimated it (FU-4); pending until confirmed. */
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
 }
+
+export type Pose = "front" | "side" | "back";
+export const POSES: Pose[] = ["front", "side", "back"];
 
 /** A saved food or meal for one-tap logging (FU-3). */
 export interface Food {
@@ -118,6 +125,8 @@ export interface Settings {
   /** Targets set by Claude, editable in Settings (ST-1). */
   targets?: Targets;
   drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+  /** Drive folder "Garage Log Photos" (BD-4). */
+  photosFolderId?: string;
   /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
   sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
 }

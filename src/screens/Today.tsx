@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
-import { CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
+import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
+import { photoDue } from "../engine/photos";
 import { StrengthCard } from "../components/StrengthCard";
 import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
@@ -27,7 +28,7 @@ function dayOrder(i: PlanItem): number {
   return i.start === i.end ? 1 : 2;
 }
 
-export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: () => void }) {
+export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
   const { state } = useData();
   const today = localToday();
   const [date, setDate] = useState(today);
@@ -95,6 +96,7 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
       )}
 
       <FuelCard date={date} onOpenFuel={onOpenFuel} />
+      {date === today && <PhotoReminder onOpenBody={onOpenBody} />}
       <WeighInCard date={date} onOpenBody={onOpenBody} />
 
       <AskClaude />
@@ -360,8 +362,8 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
 }
 
 /** TD-5: calories and protein so far vs today's targets; + Meal opens Fuel. */
-function FuelCard({ date, onOpenFuel }: { date: string; onOpenFuel: () => void }) {
-  const { state } = useData();
+function FuelCard({ date, onOpenFuel }: { date: string; onOpenFuel: (photo?: boolean) => void }) {
+  const { state, runtime } = useData();
   const t = dayTotals(state.logs, date);
   const targets = state.settings.targets ?? {};
   return (
@@ -371,10 +373,34 @@ function FuelCard({ date, onOpenFuel }: { date: string; onOpenFuel: () => void }
           <p className="eyebrow">Fuel</p>
           <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{t.meals ? `${t.meals} meal${t.meals === 1 ? "" : "s"}` : "Nothing logged"}</h2>
         </div>
-        <button onClick={onOpenFuel} aria-label="Add a meal">+ Meal</button>
+        <span className="actions" style={{ margin: 0 }}>
+          {runtime?.sample && (
+            <button onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
+          )}
+          <button onClick={() => onOpenFuel()} aria-label="Add a meal">+ Meal</button>
+        </span>
       </div>
       <IntakeBar label="Calories" value={t.kcal} target={targets.kcal} unit="kcal" />
       <IntakeBar label="Protein" value={t.proteinG} target={targets.proteinG} unit="g" />
+    </article>
+  );
+}
+
+/** BD-2 reminder: shows on Today only when a photo set is due. */
+function PhotoReminder({ onOpenBody }: { onOpenBody: () => void }) {
+  const { state } = useData();
+  const due = photoDue(state.logs, localToday(), state.settings.targets?.photoEveryDays ?? 14);
+  if (!due.due) return null;
+  return (
+    <article className="card">
+      <div className="row-between">
+        <div>
+          <p className="eyebrow">Body · under a minute</p>
+          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{due.lastDate ? "Progress photos due" : "First progress photos"}</h2>
+          <p className="muted">Front, side, back. Saved only to your Google Drive.</p>
+        </div>
+        <button onClick={onOpenBody}>Open Body</button>
+      </div>
     </article>
   );
 }

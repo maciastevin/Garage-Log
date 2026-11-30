@@ -30,3 +30,12 @@ export const CloseIcon = () => (
 export const FuelIcon = () => (
   <svg {...base}><circle cx="13" cy="12" r="7" /><path d="M4 3v6a2 2 0 002 2v10M4 3v4M8 3v4" /></svg>
 );
+export const LockIcon = () => (
+  <svg {...base} width={16} height={16}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
+);
+export const CameraIcon = () => (
+  <svg {...base}><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+);
+export const MenuIcon = () => (
+  <svg {...base}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+);

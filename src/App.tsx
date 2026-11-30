@@ -36,6 +36,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bodyOpen, setBodyOpen] = useState(false);
+  const [fuelPhoto, setFuelPhoto] = useState(false);
 
   const mode = runtime?.backend.mode;
   return (
@@ -70,8 +71,16 @@ function Shell() {
           </div>
         ) : (
           <>
-            {tab === "today" && <Today onOpenBody={() => setBodyOpen(true)} onOpenFuel={() => setTab("fuel")} />}
-            {tab === "fuel" && <Fuel />}
+            {tab === "today" && (
+              <Today
+                onOpenBody={() => setBodyOpen(true)}
+                onOpenFuel={(photo) => {
+                  setFuelPhoto(!!photo);
+                  setTab("fuel");
+                }}
+              />
+            )}
+            {tab === "fuel" && <Fuel startPhoto={fuelPhoto} onPhotoStarted={() => setFuelPhoto(false)} />}
             {tab === "plan" && <Plan />}
             {tab === "progress" && <Progress onOpenBody={() => setBodyOpen(true)} />}
             {tab === "log" && <LogHistory />}

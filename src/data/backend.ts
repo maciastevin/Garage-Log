@@ -183,12 +183,19 @@ export interface Runtime {
   backend: Backend;
   mcp: McpLike | null;
   user: UserLike | null;
+  /** Claude inside the app (artifact `sample` capability), or null outside Claude / not granted. */
+  sample?: SampleLike | null;
   /** Why the app is on local storage, if it is. */
   localReason?: string;
 }
 
 export interface McpLike {
   callTool(server: string, tool: string, input?: unknown): Promise<{ payload?: unknown }>;
+}
+export interface SampleLike {
+  (input: string, opts?: { images?: Blob[]; modelTier?: "quick" | "default" | "complex"; cache?: boolean }): Promise<{ text: string; truncated?: boolean }>;
+  json(input: string, opts?: { images?: Blob[]; modelTier?: "quick" | "default" | "complex"; cache?: boolean }): Promise<unknown>;
+  limits?(): Promise<{ images?: boolean }>;
 }
 export interface UserLike {
   me(): Promise<{ id: string | null; name: string; avatarUrl: string; isOwner: boolean }>;
@@ -211,18 +218,20 @@ export async function connect(): Promise<Runtime> {
   const claude = await waitForClaude(1500);
   if (!claude) return { backend: localBackend(), mcp: null, user: null, localReason: "dev" };
 
-  const [db, mcp, user] = await Promise.all([
+  const [db, mcp, user, sample] = await Promise.all([
     withTimeout(claude.use("db").catch(() => null), 10_000),
     withTimeout(claude.use("mcp").catch(() => null), 10_000),
     withTimeout(claude.use("user").catch(() => null), 10_000),
+    withTimeout(claude.use("sample").catch(() => null), 10_000),
   ]);
   if (!db) {
     return {
       backend: localBackend(),
       mcp: mcp as McpLike | null,
       user: user as UserLike | null,
+      sample: sample as SampleLike | null,
       localReason: "signed-out",
     };
   }
-  return { backend: cloudBackend(db as ArtifactDb), mcp: mcp as McpLike | null, user: user as UserLike | null };
+  return { backend: cloudBackend(db as ArtifactDb), mcp: mcp as McpLike | null, user: user as UserLike | null, sample: sample as SampleLike | null };
 }

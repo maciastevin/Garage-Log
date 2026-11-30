@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CameraIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
+import { ClaudeLabel } from "../components/Brand";
+import { MEAL_PROMPT, parseMealEstimate, type MealEstimate } from "../engine/photos";
+import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
 import { dailyReadings, latestAverage } from "../engine/body";
@@ -35,8 +38,8 @@ export function IntakeBar({ label, value, target, unit }: { label: string; value
   );
 }
 
-export default function Fuel() {
-  const { state, actions } = useData();
+export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhoto?: boolean; onPhotoStarted?: () => void }) {
+  const { state, actions, runtime } = useData();
   const today = localToday();
   const [date, setDate] = useState(today);
   const targets = state.settings.targets ?? {};
@@ -49,7 +52,41 @@ export default function Fuel() {
   const wNow = latestAverage(weights);
   const wWeekAgo = latestAverage(weights.filter((r) => r.date <= addDays(today, -7)));
   const [adding, setAdding] = useState(false);
+  const [prefill, setPrefill] = useState<MealEstimate | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [estimate, setEstimate] = useState<MealEstimate | null>(null);
+  const [estimating, setEstimating] = useState(false);
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const sample = runtime?.sample ?? null;
+
+  // Today's camera button opens Fuel straight into the photo picker.
+  useEffect(() => {
+    if (startPhoto && sample) {
+      camera.current?.click();
+      onPhotoStarted?.();
+    }
+  }, [startPhoto, sample, onPhotoStarted]);
+
+  /** FU-4: Claude estimates the meal from a photo; you confirm or edit. */
+  async function estimateFrom(file: File | undefined) {
+    if (!file || !sample) return;
+    setPhotoErr(null);
+    setEstimate(null);
+    setEstimating(true);
+    try {
+      const img = await shrinkImage(file, 1024);
+      const v = await sample.json(MEAL_PROMPT, { images: [img], modelTier: "default", cache: false });
+      const est = parseMealEstimate(v);
+      if (!est) setPhotoErr("Claude couldn't read a meal in that photo. Add it by hand.");
+      else setEstimate(est);
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      setPhotoErr(code === "rate_limited" ? "Claude is busy. Try again in a minute, or add it by hand." : code === "not_granted" ? "Allow Claude for Garage Log to estimate meals from photos." : "Couldn't get an estimate. Add it by hand.");
+    } finally {
+      setEstimating(false);
+    }
+  }
 
   async function quick(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -77,19 +114,54 @@ export default function Fuel() {
           <p className="mono muted">Carbs {totals.carbsG} g · fat {totals.fatG} g</p>
         )}
         {!targets.kcal && <p className="muted">No targets yet. Claude sets them at your weekly review, or set your own in Settings → Targets.</p>}
-        {!adding && (
+        {!adding && !estimate && (
           <div className="actions">
-            <button className="primary go" onClick={() => setAdding(true)}>Add meal</button>
+            <button className="primary go" onClick={() => { setPrefill(null); setAdding(true); }}>Add meal</button>
+            {sample && (
+              <button onClick={() => camera.current?.click()} disabled={estimating} aria-label="Estimate a meal from a photo">
+                <CameraIcon /> {estimating ? "Claude is looking…" : "Photo"}
+              </button>
+            )}
           </div>
         )}
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => estimateFrom(e.target.files?.[0] ?? undefined).then(() => (e.target.value = ""))} />
+        {photoErr && <p className="error">{photoErr}</p>}
       </article>
+
+      {estimate && (
+        <article className="card claude">
+          <ClaudeLabel>Claude estimate</ClaudeLabel>
+          <h2 style={{ fontSize: "1.4rem", marginTop: 8 }}>{estimate.name}</h2>
+          <p className="mono">
+            {estimate.kcal} kcal · {estimate.proteinG} g protein
+            {estimate.carbsG != null ? ` · ${estimate.carbsG} g carbs` : ""}
+            {estimate.fatG != null ? ` · ${estimate.fatG} g fat` : ""}
+          </p>
+          {estimate.confidence && <p className="muted">Confidence: {estimate.confidence}. Photos miss oil, sauces and portion depth; edit if you know better.</p>}
+          <div className="actions">
+            <button
+              className="primary"
+              onClick={async () => {
+                await actions.logMeal({ date, title: estimate.name, kcal: estimate.kcal, proteinG: estimate.proteinG, carbsG: estimate.carbsG, fatG: estimate.fatG, time: date === today ? nowTime() : undefined, estimate: { by: "claude", status: "confirmed" } });
+                setEstimate(null);
+              }}
+            >
+              Confirm
+            </button>
+            <button onClick={() => { setPrefill(estimate); setEstimate(null); setAdding(true); }}>Edit</button>
+            <button className="link-btn" onClick={() => setEstimate(null)}>Discard</button>
+          </div>
+        </article>
+      )}
 
       {adding && (
         <MealForm
+          prefill={prefill}
           onCancel={() => setAdding(false)}
           onSave={async (m, saveAs) => {
-            await actions.logMeal({ date, ...m }, { saveAs });
+            await actions.logMeal({ date, ...m, estimate: prefill ? { by: "claude", status: "confirmed" } : undefined }, { saveAs });
             setAdding(false);
+            setPrefill(null);
           }}
         />
       )}
@@ -202,15 +274,17 @@ function MealRow({ meal, onDelete }: { meal: LogEntry; onDelete: () => void }) {
 function MealForm({
   onSave,
   onCancel,
+  prefill,
 }: {
+  prefill?: MealEstimate | null;
   onSave: (m: { title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string }, saveAs: boolean) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [kcal, setKcal] = useState("");
-  const [protein, setProtein] = useState("");
-  const [carbs, setCarbs] = useState("");
-  const [fat, setFat] = useState("");
+  const [name, setName] = useState(prefill?.name ?? "");
+  const [kcal, setKcal] = useState(prefill ? String(prefill.kcal) : "");
+  const [protein, setProtein] = useState(prefill ? String(prefill.proteinG) : "");
+  const [carbs, setCarbs] = useState(prefill?.carbsG != null ? String(prefill.carbsG) : "");
+  const [fat, setFat] = useState(prefill?.fatG != null ? String(prefill.fatG) : "");
   const [time, setTime] = useState(nowTime());
   const [save, setSave] = useState(true);
   const [err, setErr] = useState<string | null>(null);

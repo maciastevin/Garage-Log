@@ -38,7 +38,7 @@ export default function LogHistory() {
             <div className="card-head">
               <span className="eyebrow">{formatDay(l.date)}</span>
               <span className="tags">
-                <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
+                <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
                 <span className="tag plain">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : "App"}</span>
               </span>
             </div>
@@ -80,6 +80,8 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
         l.distanceMi && l.durationMin ? paceLabel(l.distanceMi, l.durationMin, s) : "",
         l.avgHr ? `${l.avgHr} bpm` : "",
       ].filter(Boolean).join(" · ");
+    case "photo-set":
+      return `Front, side and back photos in Google Drive${l.claudeNote ? " · Claude note" : ""}`;
     case "meal":
       return [`${l.kcal ?? 0} kcal`, `${l.proteinG ?? 0} g protein`, l.carbsG != null ? `${l.carbsG} g carbs` : "", l.fatG != null ? `${l.fatG} g fat` : "", l.time ?? ""]
         .filter(Boolean)

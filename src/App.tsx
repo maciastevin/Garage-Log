@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChartIcon, ListIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
 import { DataProvider, useData } from "./data/store";
+import { useGarminSync } from "./lib/garminSync";
 import LogHistory from "./screens/LogHistory";
 import Plan from "./screens/Plan";
 import Progress from "./screens/Progress";
@@ -25,6 +26,7 @@ export default function App() {
 
 function Shell() {
   const { runtime, loading, stale, error, setError } = useData();
+  useGarminSync();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
 

@@ -1,0 +1,12 @@
+{
+  "name": "garage-log-garmin-connector",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Personal MCP connector: reads your own runs from the Garmin Connect Personal API for Garage Log.",
+  "engines": { "node": ">=20" },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.6.3"
+  }
+}

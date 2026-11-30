@@ -5,7 +5,8 @@ import { newId, useData } from "../data/store";
 import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
 import type { Exercise, Movement } from "../engine/types";
-import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
+import { mcpErrorText, SHEETS } from "../lib/mcp";
+import { createSheet, requestSheetSync, useSheetStatus } from "../lib/sheetSync";
 import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
 import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
@@ -286,25 +287,24 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
   );
 }
 
+/** GL-10: two-way Google Sheet backup of the plan and the log. */
 function DriveSection() {
   const { state, actions, runtime } = useData();
+  const st = useSheetStatus();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const drive = state.settings.drive;
+  const sheet = state.settings.sheet;
   const available = !!runtime?.mcp;
 
-  async function run() {
+  async function create() {
     if (!runtime?.mcp) return;
     setBusy(true);
     setErr(null);
-    setMsg(null);
     try {
-      const r = await exportToDrive(runtime.mcp, state.logs, state.settings);
-      await actions.saveSettings({ drive: r.drive });
-      setMsg(drive ? (r.added ? `Added ${r.added} new row${r.added === 1 ? "" : "s"}.` : "Already up to date.") : `Created the sheet with ${r.added} rows.`);
+      const made = await createSheet(runtime.mcp);
+      await actions.saveSettings({ sheet: made }); // the sync hook fills it right away
     } catch (e) {
-      setErr(mcpErrorText(e, (e as { server?: string })?.server ?? DRIVE));
+      setErr(mcpErrorText(e, (e as { server?: string })?.server ?? SHEETS));
     } finally {
       setBusy(false);
     }
@@ -312,26 +312,36 @@ function DriveSection() {
 
   return (
     <article className="card">
-      <h2>Google Drive</h2>
+      <h2>Google Sheet backup</h2>
       <p className="muted">
-        {drive
-          ? `Exports to your "Garage Log — training log" sheet. Last sync ${drive.lastExportAt.slice(0, 10)}.`
-          : "Copy every log into a Google Sheet in your Drive. After that, each sync adds only new rows."}
+        A copy of your plan and log in a Google Sheet (tabs Plan, Log, Body, Fuel), so you can keep training if Claude or the app is down.
+        The app writes every change to it. Rows you add or edit in the sheet come into the app the next time it opens.
       </p>
-      {drive?.url.startsWith("https://") && (
-        <p><a href={drive.url} target="_blank" rel="noreferrer">Open the sheet</a></p>
-      )}
-      {available ? (
-        <div className="actions">
-          <button className="primary" onClick={run} disabled={busy}>{busy ? "Working…" : drive ? "Sync new logs" : "Create sheet"}</button>
-          {drive && (
-            <button className="link-btn" onClick={() => actions.saveSettings({ drive: undefined })}>Start a new sheet next time</button>
+      {sheet ? (
+        <>
+          {sheet.url.startsWith("https://") && <p><a href={sheet.url} target="_blank" rel="noreferrer">Open the Garage Log sheet</a></p>}
+          <p className="mono muted">
+            {st.state === "syncing" ? "Syncing…" : sheet.lastSyncAt ? `Last synced ${sheet.lastSyncAt.slice(0, 16).replace("T", " ")} UTC` : "Not synced yet"}
+            {st.state === "ok" && (st.lastAdded || st.lastEdited) ? ` · from the sheet: ${st.lastAdded ?? 0} new, ${st.lastEdited ?? 0} edited` : ""}
+          </p>
+          <p className="muted">
+            In the sheet: add a row with no id to add an entry. Edit dates, titles, status, notes, weigh-ins and meals freely. Lift sets are read-only there, and deleting a row doesn't delete anything in the app.
+          </p>
+          {available && (
+            <div className="actions">
+              <button onClick={() => requestSheetSync()} disabled={st.state === "syncing"}>Sync now</button>
+              <button className="link-btn" onClick={() => actions.saveSettings({ sheet: undefined })}>Stop using this sheet</button>
+            </div>
           )}
+          {st.message && <p className={st.state === "error" ? "error" : "muted"}>{st.message}</p>}
+        </>
+      ) : available ? (
+        <div className="actions">
+          <button onClick={create} disabled={busy}>{busy ? "Creating…" : "Create the sheet"}</button>
         </div>
       ) : (
-        <p className="muted">Open Garage Log inside Claude to use Google Drive.</p>
+        <p className="muted">Open Garage Log inside Claude to use Google Sheets.</p>
       )}
-      {msg && <p className="saved">{msg}</p>}
       {err && <p className="error">{err}</p>}
     </article>
   );

@@ -43,6 +43,8 @@ interface Actions {
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
+  /** GL-10: apply rows added or edited in the Google Sheet. */
+  applySheetChanges(changes: import("../engine/sheetSync").AppChange[]): Promise<void>;
   saveExercise(ex: Exercise): Promise<void>;
   removeExercise(id: string): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
@@ -159,7 +161,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       addLog: async (log) => {
         const id = log.id ?? newId("l-");
-        await guard(need().set("logs", id, { source: "app", ...log, id, createdAt: nowIso() }));
+        const at = nowIso();
+        await guard(need().set("logs", id, { source: "app", ...log, id, createdAt: at, updatedAt: at }));
       },
 
       addLogs: async (logs) => {
@@ -250,6 +253,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+
+      applySheetChanges: async (changes) => {
+        const bk = need();
+        for (const c of changes) {
+          if (c.op === "set") await guard(bk.set(c.collection, c.id, { ...c.data, id: c.id }));
+          else await guard(bk.merge(c.collection, c.id, c.data));
+        }
+        const added = changes.filter((c) => c.op === "set").length;
+        const edited = changes.length - added;
+        await activity(`From the Google Sheet: ${[added ? `${added} new` : "", edited ? `${edited} edited` : ""].filter(Boolean).join(", ")}`);
+      },
 
       saveExercise: (ex) => guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>)),
       removeExercise: (id) => guard(need().remove("exercises", id)),

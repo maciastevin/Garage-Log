@@ -87,6 +87,10 @@ export interface LogEntry {
   fatG?: number;
   /** HH:MM local time eaten. */
   time?: string;
+  /** Last edit (app or sheet); falls back to createdAt. */
+  updatedAt?: string;
+  /** "sheet" when the entry came from the Google Sheet. */
+  via?: "sheet";
   /** Set when Claude estimated it (FU-4); pending until confirmed. */
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
 }
@@ -114,6 +118,8 @@ export interface Settings {
   /** Targets set by Claude, editable in Settings (ST-1). */
   targets?: Targets;
   drive?: { spreadsheetId: string; url: string; lastExportAt: string };
+  /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
+  sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
 }
 
 export interface Targets {

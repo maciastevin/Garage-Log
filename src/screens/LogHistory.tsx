@@ -1,3 +1,4 @@
+import { QualityTag, type Quality } from "../components/Brand";
 import { useState } from "react";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
@@ -28,19 +29,23 @@ export default function LogHistory() {
           <button key={f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
         ))}
       </div>
-      {logs.length === 0 && <p className="muted">Nothing logged yet. Your baseline tests will show up here.</p>}
+      {logs.length === 0 && <p className="muted">Nothing logged yet. Your baseline tests show up here.</p>}
       <ul className="history">
         {logs.map((l) => (
           <li key={l.id} className="card">
             <div className="card-head">
-              <h2>{l.exerciseName ?? l.title ?? l.kind}</h2>
-              <span className="muted">{formatDay(l.date)}</span>
+              <span className="eyebrow">{formatDay(l.date)}</span>
+              <span className="tags">
+                {LOG_QUALITY[l.kind] ? <QualityTag quality={LOG_QUALITY[l.kind]!} /> : <span className="tag plain">{l.kind}</span>}
+                <span className="tag plain">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : "App"}</span>
+              </span>
             </div>
+            <h2 style={{ marginTop: 10 }}>{l.exerciseName ?? l.title ?? l.kind}</h2>
             <p>{describe(l, state.settings)}</p>
             {l.outcome && <p className="muted">{l.outcome}</p>}
             {l.note && <p className="note-text">{l.note}</p>}
             <div className="card-foot">
-              <span className="pill">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : l.kind}</span>
+              <span />
               {confirm === l.id ? (
                 <span className="actions">
                   <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
@@ -57,14 +62,16 @@ export default function LogHistory() {
   );
 }
 
+const LOG_QUALITY: Record<string, Quality | undefined> = { strength: "strength", run: "endurance", mobility: "mobility" };
+
 function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
   switch (l.kind) {
     case "strength": {
       if (l.sessionKind === "test") return `Max test: ${l.sets?.[0]?.reps ?? 0} reps`;
       const sets = l.sets ?? [];
       const last = sets[sets.length - 1];
-      return sets.map((x) => `${x.reps}${x.weightKg != null ? ` @ ${liftLabel(x.weightKg, s.weightUnit)}` : ""}`).join(" · ") +
-        (last?.rir != null ? ` (RIR ${last.rir})` : "");
+      return sets.map((x) => `${x.reps} reps${x.weightKg != null ? ` × ${liftLabel(x.weightKg, s.weightUnit)}` : ""}`).join(" · ") +
+        (last?.rir != null ? ` · ${last.rir} left in the tank` : "");
     }
     case "run":
       return [

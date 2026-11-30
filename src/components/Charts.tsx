@@ -2,7 +2,8 @@ import { useState } from "react";
 import { formatDay } from "../engine/dates";
 
 /** Series colors validated for the dark surface (dataviz palette, slots 1–2). */
-export const SERIES = ["#338ced", "#e76624"];
+/** Chalk for the headline series, Endurance blue for the second; they differ in lightness, not hue alone. */
+export const SERIES = ["#F1EEE6", "#7FB3E3"];
 
 export interface ChartPoint {
   x: string; // YYYY-MM-DD or category

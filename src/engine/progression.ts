@@ -128,11 +128,61 @@ export function applyFoundWeight(state: TwoSetState, sets: SetResult[]): TwoSetS
   return best > 0 ? { ...state, weightKg: Math.round(best * 100) / 100 } : state;
 }
 
+/**
+ * Soft check on a "find your weight" entry: more than 2 reps off the target (8–12 for a 10-rep target)
+ * means the weight is likely too heavy or too light to start from. Advice only; saving is still allowed.
+ */
+export function findRepsWarning(reps: number, targetReps: number): string | null {
+  if (!(reps > 0)) return null;
+  if (reps < targetReps - 2) return "That weight is likely too heavy for your starting weight — try again or save anyway.";
+  if (reps > targetReps + 2) return "That weight is likely too light for your starting weight — try again or save anyway.";
+  return null;
+}
+
+/**
+ * Copy for a forced max test. A "ladder step" variation (a choice of steps, e.g. for pull-ups) gets
+ * "pick your step" copy instead of being pasted into the sentence.
+ */
+export function testInstruction(variation: string): string {
+  const m = /^\s*your ladder step\s*:\s*(.+)$/i.exec(variation);
+  if (m) {
+    const steps = m[1].replace(/negatives\s*\(5 s down\)/i, "5-second negatives").replace(/\s+/g, " ").trim().replace(/\s*\.$/, "");
+    return `Pick your step (${steps}): the hardest one you can do 3+ clean reps of. Then one all-out strict set. Rest 4 min before the next exercise.`;
+  }
+  return `One all-out strict set of ${variation}. Clean reps only. Rest 4 min before the next exercise.`;
+}
+
+/** Over 500 lb (≈226.8 kg) a found weight is probably a typo: ask before saving. */
+export const HEAVY_FIND_KG = 500 * 0.45359237;
+export function findHeavyWarning(weightKg: number | undefined): string | null {
+  return weightKg != null && weightKg > HEAVY_FIND_KG ? "That's over 500 lb (227 kg). Check the number, or save anyway." : null;
+}
+
+/**
+ * Deleting today's "find your weight" log: if the exercise still holds the weight that log set,
+ * go back to the weight before it (`prevWeightKg`, null for a first find). Otherwise leave it.
+ */
+export function stateAfterRemovingFind(
+  state: TwoSetState | BodyweightState,
+  log: { sessionKind?: string; sets?: SetResult[]; prevWeightKg?: number | null }
+): TwoSetState | BodyweightState {
+  if (log.sessionKind !== "find" || state.method !== "two-set") return state;
+  const found = applyFoundWeight({ ...state, weightKg: null }, log.sets ?? []).weightKg;
+  if (found == null || state.weightKg !== found) return state;
+  return { ...state, weightKg: log.prevWeightKg ?? null };
+}
+
 export function convertToTwoSet(exercise: Exercise, startingWeightKg: number, incrementKg = 5): Exercise {
   return { ...exercise, state: { method: "two-set", weightKg: startingWeightKg, incrementKg } };
 }
 
 // ---------- prescriptions ----------
+
+/** 2-Set rest: the exercise's own [min, max] when valid, else the program's 5–7 min. */
+export function twoSetRest(exercise: Exercise): [number, number] {
+  const r = exercise.restMinutes;
+  return Array.isArray(r) && r.length === 2 && r[0] > 0 && r[1] >= r[0] ? [r[0], r[1]] : [5, 7];
+}
 
 export function prescribe(exercise: Exercise): Prescription {
   const s = exercise.state;
@@ -142,7 +192,9 @@ export function prescribe(exercise: Exercise): Prescription {
         kind: "test",
         instruction: s.needsRetest
           ? `You hit 4×${BW_REP_CAP}. Switch to a harder variation, then do one all-out set to set a new max.`
-          : `Baseline test: one all-out set of ${s.variation}, clean reps only.`,
+          : /^\s*your ladder step/i.test(s.variation)
+            ? testInstruction(s.variation)
+            : `Baseline test: one all-out set of ${s.variation}, clean reps only.`,
       };
     }
     return {
@@ -172,7 +224,7 @@ export function prescribe(exercise: Exercise): Prescription {
       { targetReps: t1, weightKg: s.weightKg, toFailure: true },
       { targetReps: t2, weightKg: back, toFailure: true },
     ],
-    restMinutes: [5, 7],
+    restMinutes: twoSetRest(exercise),
     instruction: `Set 1 to failure at ${s.weightKg} kg (target ${t1}). Set 2 to failure at ${back} kg (target ${t2}). Hit both → +${s.incrementKg} kg next time.`,
   };
 }

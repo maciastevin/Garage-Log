@@ -8,7 +8,8 @@
 - Keep training rules in `src/engine/` as pure functions with tests. UI must not re-implement rules.
 - Any change to a rule: update `docs/barseagle-rules.md` and the tests in the same commit.
 - Before committing: `npm test` and `npm run build` must pass.
-- Units: strength in kg (rounded to 2.5 kg); stored runs in miles + minutes, bodyweight in lb; display converts.
+- Units: strength stored in kg as lifted (a found weight is kept, not rounded; prescriptions round to the plate
+  step and display rounds to 5 lb / 0.5 kg in the user's unit); stored runs in miles + minutes, bodyweight in lb; display converts.
 - Connectors from the page (declared in the artifact): Google Drive `create_file`, Google Sheets `append_values`,
   Garage Log Garmin `garmin_recent_runs` (our own MCP server in `garmin-connector/`, deployed as a separate Vercel
   project with Root Directory `garmin-connector`). Sync logic: `src/lib/garminSync.ts`.

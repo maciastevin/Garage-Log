@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { applyStrength, defaultExercises, exercisesForSession, isTestSession, summarizeSets } from "./session";
+import {
+  applyStrength,
+  defaultExercises,
+  doneSummary,
+  exercisesForSession,
+  isEmptyFind,
+  isTestSession,
+  nextSessionFor,
+  findLinePrefix,
+  replaceResultLine,
+  summarizeSets,
+} from "./session";
 
 const exs = defaultExercises();
 const pullups = exs.find((e) => e.id === "pullups")!;
@@ -34,8 +45,51 @@ describe("summarizeSets", () => {
   });
 });
 
+describe("done today / next session", () => {
+  it("summarizes a find as reps × weight, else uses the outcome", () => {
+    expect(doneSummary("find", [{ reps: 10, weightKg: 40.82, rir: 2 }], "x", "lb")).toBe("10 × 90 lb · working weight set");
+    expect(doneSummary("work", [{ reps: 10 }], "Same prescription next time.")).toBe("Same prescription next time.");
+  });
+  it("finds the next strength session containing the exercise", () => {
+    const items = [
+      { start: "2026-12-14", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-11-30", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-12-07", title: "Legs (gym)", kind: "session", area: "Strength", exercises: ["squats"] },
+      { start: "2026-12-01", title: "Pull", kind: "session", area: "Strength", exercises: ["pullups"] },
+    ];
+    expect(nextSessionFor(items, exs, "squats", "2026-11-30")?.start).toBe("2026-12-07");
+    expect(nextSessionFor(items, exs, "dips", "2026-11-30")).toBeUndefined();
+  });
+});
+
+describe("results lines", () => {
+  const p = findLinePrefix("Hack squat");
+  const res = "Morning done\nHack squat: found 10 @ 41 kg\nLunges: found 10 @ 60 lb";
+  it("replaces a find line whatever unit it was written in", () => {
+    expect(replaceResultLine(res, p, "Hack squat: found 10 @ 100 lb")).toBe("Morning done\nHack squat: found 10 @ 100 lb\nLunges: found 10 @ 60 lb");
+  });
+  it("removes it, or appends when missing", () => {
+    expect(replaceResultLine(res, p, null)).toBe("Morning done\nLunges: found 10 @ 60 lb");
+    expect(replaceResultLine("", p, "Hack squat: found 1 @ 2 lb")).toBe("Hack squat: found 1 @ 2 lb");
+    expect(replaceResultLine("a", findLinePrefix("Dips"), null)).toBe("a");
+  });
+});
+
+describe("isEmptyFind", () => {
+  it("is true for a find with 0 reps or no weight, false otherwise", () => {
+    expect(isEmptyFind("find", [{ reps: 0, weightKg: 40 }])).toBe(true);
+    expect(isEmptyFind("find", [{ reps: 10 }])).toBe(true);
+    expect(isEmptyFind("find", [{ reps: 10, weightKg: 40 }])).toBe(false);
+    expect(isEmptyFind("work", [{ reps: 0 }])).toBe(false);
+  });
+});
+
 describe("exercisesForSession", () => {
   const ids = (title: string) => exercisesForSession(title, exs).map((e) => e.id);
+  it("keeps the plan's explicit order and skips unknown ids", () => {
+    const order = exercisesForSession("Legs", exs, ["squats", "nope", "pullups", "dips"]).map((e) => e.id);
+    expect(order).toEqual(["squats", "pullups", "dips"]);
+  });
   it("matches the dashboard's session titles", () => {
     expect(ids("Max test: pull-ups, dips, push-ups")).toEqual(["pullups", "dips", "pushups"]);
     expect(ids("Bodyweight Method · Pull + Push")).toEqual(["pullups", "dips", "pushups"]);

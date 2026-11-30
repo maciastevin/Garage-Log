@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyBodyweightTest,
   applyFoundWeight,
+  findRepsWarning,
+  findHeavyWarning,
+  testInstruction,
+  stateAfterRemovingFind,
   backoffWeight,
   bodyweightStartingReps,
   cycleDay,
@@ -136,6 +140,19 @@ describe("prescribe", () => {
     expect(p.warmups.map((w) => w.weightKg)).toEqual([10, 15]);
     expect(p.restMinutes).toEqual([5, 7]);
   });
+
+  it("uses an exercise's own 2-Set rest when set, else 5–7 min", () => {
+    const two = { method: "two-set" as const, weightKg: 40, incrementKg: 2.27 };
+    const lunges = { id: "lunges", name: "Walking lunges", movement: "legs" as const, state: two };
+    const rest = (ex: Parameters<typeof prescribe>[0]) => {
+      const p = prescribe(ex);
+      if (p.kind !== "work") throw new Error("expected work");
+      return p.restMinutes;
+    };
+    expect(rest({ ...lunges, restMinutes: [3, 4] })).toEqual([3, 4]);
+    expect(rest(lunges)).toEqual([5, 7]);
+    expect(rest({ ...lunges, restMinutes: [4, 2] })).toEqual([5, 7]);
+  });
 });
 
 describe("level gates", () => {
@@ -150,7 +167,38 @@ describe("level gates", () => {
   });
 });
 
+describe("test copy", () => {
+  it("asks to pick a step when the variation is a ladder-step choice", () => {
+    const t = testInstruction("Your ladder step: band-assisted, negatives (5 s down) or full pull-ups");
+    expect(t).toBe(
+      "Pick your step (band-assisted, 5-second negatives or full pull-ups): the hardest one you can do 3+ clean reps of. Then one all-out strict set. Rest 4 min before the next exercise."
+    );
+    expect(testInstruction("Push-up")).toBe("One all-out strict set of Push-up. Clean reps only. Rest 4 min before the next exercise.");
+  });
+});
+
 describe("2-Set find-your-weight", () => {
+  it("asks before saving a found weight over 500 lb", () => {
+    expect(findHeavyWarning(230)).toMatch(/over 500 lb/);
+    expect(findHeavyWarning(200)).toBeNull();
+    expect(findHeavyWarning(undefined)).toBeNull();
+  });
+  it("deleting a find log restores the weight before it, if nothing changed since", () => {
+    const st: TwoSetState = { method: "two-set", weightKg: 40.82, incrementKg: 2.27 };
+    const log = { sessionKind: "find", sets: [{ reps: 10, weightKg: 40.82 }] };
+    expect(stateAfterRemovingFind(st, log)).toMatchObject({ weightKg: null });
+    expect(stateAfterRemovingFind(st, { ...log, prevWeightKg: 36.29 })).toMatchObject({ weightKg: 36.29 });
+    // progressed since (or a different log): leave it alone
+    expect(stateAfterRemovingFind({ ...st, weightKg: 43.09 }, log)).toMatchObject({ weightKg: 43.09 });
+    expect(stateAfterRemovingFind(st, { ...log, sessionKind: "work" })).toBe(st);
+  });
+  it("warns (softly) when found reps are more than 2 off the target", () => {
+    expect(findRepsWarning(7, 10)).toMatch(/too heavy/);
+    expect(findRepsWarning(13, 10)).toMatch(/too light/);
+    expect(findRepsWarning(8, 10)).toBeNull();
+    expect(findRepsWarning(12, 10)).toBeNull();
+    expect(findRepsWarning(0, 10)).toBeNull();
+  });
   const hack = { id: "hackSquat", name: "Hack squat", movement: "legs" as const, state: { method: "two-set" as const, weightKg: null, incrementKg: 2.5 } };
   it("prescribes a find session until a weight exists", () => {
     const p = prescribe(hack);

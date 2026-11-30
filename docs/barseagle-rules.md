@@ -17,9 +17,9 @@ The rules live in `src/engine/progression.ts` and are covered by `src/engine/pro
 ## 2-Set Method
 - Set 1 to failure, target 10 (pull-ups 8).
 - Set 2 about 20–25% lighter (the app uses 22.5%, rounded to 2.5 kg), to failure, target 15 (pull-ups 12).
-- Hit both → +5 kg next time (later +2.5 kg; switch per exercise in Setup). Miss → same weight.
-- Rest 5–7 min.
-- **Find your weight** (gym lifts with no working weight yet, e.g. hack squat, cable row, incline bench in Week 1 of the 4-week plan): work up to a weight that goes about 10 reps with 2 left; the app stores it (rounded to 2.5 kg) as the set-1 weight. The 4-week plan uses a +2.5 kg (~5 lb) jump for these lifts.
+- Hit both → +5 kg next time (later +2.5 kg, or +2.27 kg = 5 lb; switch per exercise in Setup). Miss → same weight.
+- Rest 5–7 min (default). An exercise can set its own rest range (`restMinutes`, e.g. 3–4 min for walking lunges and hamstring curls).
+- **Find your weight** (gym lifts with no working weight yet, e.g. hack squat, cable row, incline bench in Week 1 of the 4-week plan): work up to a weight that goes about 10 reps with 2 left; the app stores it as lifted (converted to kg, not rounded: a 90 lb stack stays 90 lb) as the set-1 weight; prescriptions round only for display. The 4-week plan uses a +2.27 kg (5 lb) jump for these lifts ("+5 lb (2.27 kg)" in Setup). If the logged reps are more than 2 off the target (outside 8–12 for 10), the app warns that the weight is likely too heavy/light and offers "Save anyway" (soft check, never blocks). Over 500 lb (227 kg) it asks the same way. A find entry with 0 reps or no weight saves nothing. "Fix weight" on today's find replaces that log (no duplicate) and overwrites the working weight; deleting a find log restores the weight before it (none for a first find) unless the weight has changed since.
 - Weights are stored in kg and shown in the user's unit (whole pounds by default).
 - 5-day cycle: Pull / Rest / Push / Legs / Rest.
 
@@ -33,5 +33,5 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 ## How sessions map to exercises
 A plan session's exercises come from its `exercises` list when set; otherwise from its title:
 "pull" → pull exercises, "push"/"dip" → push, "leg"/"squat"/"lunge"/"pistol" → legs.
-A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises.
+A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises. When the variation is a ladder-step choice ("Your ladder step: …"), the test copy asks to pick the hardest step done for 3+ clean reps first.
 (`src/engine/session.ts`, tested in `session.test.ts`.)

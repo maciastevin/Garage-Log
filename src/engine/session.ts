@@ -68,6 +68,55 @@ export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]
   return { exercise: { ...ex, state }, outcome, summary: summarizeSets(ex.name, kind, sets, unit) };
 }
 
+/** A "find your weight" entry with no set that has both reps and a weight: nothing to log. */
+export function isEmptyFind(kind: SessionKind, sets: SetResult[]): boolean {
+  return kind === "find" && !sets.some((s) => s.reps > 0 && (s.weightKg ?? 0) > 0);
+}
+
+/** The short "done today" line for a logged lift: "10 × 90 lb · working weight set" for a find, else the outcome. */
+export function doneSummary(kind: SessionKind | undefined, sets: SetResult[], outcome: string, unit: "lb" | "kg" = "kg"): string {
+  if (kind === "find") {
+    const s = sets.find((x) => x.reps > 0 && (x.weightKg ?? 0) > 0);
+    if (s) return `${s.reps} × ${weightText(s.weightKg as number, unit)} · working weight set`;
+  }
+  return outcome;
+}
+
+/** The next strength session after `afterDate` (YYYY-MM-DD) that includes this exercise. */
+export function nextSessionFor<T extends { start: string; title: string; kind: string; area?: string; exercises?: string[] }>(
+  items: T[],
+  exercises: Exercise[],
+  exerciseId: string,
+  afterDate: string
+): T | undefined {
+  return items
+    .filter((i) => i.kind === "session" && (i.area == null || i.area === "Strength") && i.start > afterDate)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .find((i) => exercisesForSession(i.title, exercises, i.exercises).some((e) => e.id === exerciseId));
+}
+
+/** The start of a find's line in an item's results ("Hack squat: found …"), whatever unit it was written in. */
+export function findLinePrefix(exerciseName: string): string {
+  return `${exerciseName}: found `;
+}
+
+/**
+ * Replace the last results line starting with `prefix` by `line` (append when there is none),
+ * or remove that line when `line` is null.
+ */
+export function replaceResultLine(results: string, prefix: string, line: string | null): string {
+  const lines = results ? results.split("\n") : [];
+  let at = -1;
+  lines.forEach((l, i) => {
+    if (l.startsWith(prefix)) at = i;
+  });
+  if (line == null) {
+    if (at >= 0) lines.splice(at, 1);
+  } else if (at >= 0) lines[at] = line;
+  else lines.push(line);
+  return lines.join("\n");
+}
+
 export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
   if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;
@@ -85,7 +134,8 @@ export function exercisesForSession(
   exercises: Exercise[],
   explicit?: string[]
 ): Exercise[] {
-  if (explicit?.length) return exercises.filter((e) => explicit.includes(e.id));
+  // An explicit list sets the order too (the plan's lift order), skipping ids that don't exist.
+  if (explicit?.length) return explicit.flatMap((id) => exercises.filter((e) => e.id === id).slice(0, 1));
   const t = title.toLowerCase();
   const wanted = new Set<Movement>();
   if (/pull/.test(t)) wanted.add("pull");

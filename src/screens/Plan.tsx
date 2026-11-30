@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart } from "../engine/dates";
-import { AREA_LABEL, doneOn } from "./Today";
+import { doneOn } from "./Today";
+import { AreaTags, ClaudeLabel } from "../components/Brand";
 
 export default function Plan() {
   const { state } = useData();
@@ -23,7 +24,7 @@ export default function Plan() {
 
       {current && (
         <article className="card">
-          <p className="muted">{inRange(today, current.start, current.end) ? "Current phase" : `Starts ${formatDay(current.start)}`}</p>
+          <p className="eyebrow">{inRange(today, current.start, current.end) ? "Current phase" : `Starts ${formatDay(current.start)}`}</p>
           <h2>{current.title}</h2>
           <p>{current.detail}</p>
           {inRange(today, current.start, current.end) && (
@@ -35,7 +36,7 @@ export default function Plan() {
       <article className="card">
         <div className="card-head">
           <button className="icon-btn" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week"><ChevronLeft /></button>
-          <h2>Week of {formatDay(week, false)}</h2>
+          <h2 style={{ fontSize: "1.3rem" }}>Week of {formatDay(week, false)}</h2>
           <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><ChevronRight /></button>
         </div>
         <ul className="week">
@@ -52,7 +53,7 @@ export default function Plan() {
                       const done = doneOn(s, d, state.logs);
                       return (
                         <li key={s.id} className={done ? "done" : ""}>
-                          <span className={`area area-${s.area.toLowerCase()}`}>{AREA_LABEL[s.area] ?? s.area}</span>
+                          <AreaTags area={s.area} title={s.title} />
                           <span>{s.title}</span>
                           <span className="tick" aria-label={done ? "done" : "to do"}>{done ? "✓" : ""}</span>
                         </li>
@@ -73,7 +74,7 @@ export default function Plan() {
             const n = daysBetween(today, m.start);
             return (
               <li key={m.id} className={m.status === "done" || n < 0 ? "past" : ""}>
-                <span className={`area area-${m.area.toLowerCase()}`}>{AREA_LABEL[m.area] ?? m.area}</span>
+                <AreaTags area={m.area} title={m.title} />
                 <span className="m-title">{m.title}</span>
                 <span className="m-when">
                   {m.status === "done" ? "Done" : n < 0 ? formatDay(m.start, false) : n === 0 ? "Today" : `${n} days`}
@@ -141,7 +142,7 @@ function Timeline({
           )}
         </div>
       </div>
-      <p className="muted">{formatDay(first, false)} → {formatDay(last, false)}. Dots are races; the white line is today.</p>
+      <p className="muted">{formatDay(first, false)} → {formatDay(last, false)}. Dots are races. The white line is today.</p>
     </div>
   );
 }
@@ -153,6 +154,7 @@ function ClaudePanel() {
   const activity = [...state.activity].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
   return (
     <article className="card">
+      <p className="eyebrow">Optional</p>
       <h2>Claude</h2>
       <h3 className="sub">Your notes to Claude</h3>
       {requests.length === 0 ? (
@@ -162,7 +164,12 @@ function ClaudePanel() {
           {requests.map((r) => (
             <li key={r.id}>
               <span className={`pill ${r.status}`}>{r.status}</span> {r.text}
-              {r.reply && <p className="reply">{r.reply}</p>}
+              {r.reply && (
+                <div className="claude-box" style={{ marginTop: 6 }}>
+                  <ClaudeLabel>Claude reply</ClaudeLabel>
+                  <p>{r.reply}</p>
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -171,8 +178,8 @@ function ClaudePanel() {
       <ul className="plain">
         {tasks.map((t) => (
           <li key={t.id} className={t.status === "done" ? "past" : ""}>
-            <span className="pill">{t.owner === "claude" ? "Claude" : "You"}</span> {t.title}
-            <span className="muted"> · by {formatDay(t.end, false)}</span>
+            {t.owner === "claude" ? <ClaudeLabel /> : <span className="pill">You</span>} {t.title}
+            <span className="mono muted"> · by {formatDay(t.end, false)}</span>
           </li>
         ))}
       </ul>
@@ -180,7 +187,7 @@ function ClaudePanel() {
       <ul className="plain small">
         {activity.map((a) => (
           <li key={a.id}>
-            <span className="muted">{a.at.slice(0, 10)} · {a.who}</span> {a.text}
+            <span className="mono muted">{a.who} · {a.at.slice(0, 10)}</span> {a.text}
           </li>
         ))}
       </ul>

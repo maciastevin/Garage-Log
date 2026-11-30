@@ -8,6 +8,7 @@ import type { Exercise, Movement } from "../engine/types";
 import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
 import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
+import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
@@ -51,7 +52,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <Segmented label="Bodyweight" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
             <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
           </div>
-          <p className="muted">Strength weights stay in kg, as in the Barseagle program.</p>
+          <p className="muted">Strength weights are stored in kg; the app shows your unit.</p>
         </article>
 
         <article className="card">
@@ -83,6 +84,7 @@ function Segmented({ label, value, options, onChange }: { label: string; value: 
         {options.map((o) => (
           <button key={o} className={o === value ? "on" : ""} aria-pressed={o === value} onClick={() => onChange(o)}>{o}</button>
         ))}
+        <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
   );
@@ -101,7 +103,8 @@ function ExercisesSection() {
     <article className="card">
       <h2>Exercises & level</h2>
       <p className="muted">
-        {maxOf(pull) ?? "–"} pull-ups, {maxOf(dip) ?? "–"} dips. {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 and 20."}
+        Max so far: pull-ups {maxOf(pull) ?? "not tested"}, dips {maxOf(dip) ?? "not tested"}.{" "}
+        {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 pull-ups and 20 dips."}
       </p>
       {state.exercises.map((ex) => (
         <ExerciseRow key={ex.id} ex={ex} unlocked={unlocked} />
@@ -132,8 +135,21 @@ function ExercisesSection() {
   );
 }
 
+/** 2-Set jump choices. The stored value always has an option, so the select never shows (or saves) a different one. */
+const INCREMENTS: { value: number; label: string }[] = [
+  { value: 5, label: "+5 kg" },
+  { value: 2.5, label: "+2.5 kg" },
+  { value: 2.27, label: "+5 lb (2.27 kg)" },
+];
+function incrementOptions(current: number): { value: number; label: string }[] {
+  return INCREMENTS.some((o) => String(o.value) === String(current))
+    ? INCREMENTS
+    : [...INCREMENTS, { value: current, label: `+${current} kg` }];
+}
+
 function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
-  const { actions } = useData();
+  const { state, actions } = useData();
+  const unit = state.settings.weightUnit;
   const [open, setOpen] = useState(false);
   const [startKg, setStartKg] = useState("0");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -145,7 +161,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
       <button className="ex-summary" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>{ex.name}</span>
         <span className="muted">
-          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg} kg`}
+          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg != null ? liftLabel(s.weightKg, unit) : "find weight"}`}
         </span>
       </button>
       {open && (
@@ -183,14 +199,26 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
           ) : (
             <>
               <label className="set">
-                <span>Working weight (kg)</span>
-                <input inputMode="decimal" defaultValue={s.weightKg ?? ""} placeholder="Not set yet" onBlur={(e) => { const n = parseFloat(e.target.value); if (Number.isFinite(n) && n !== s.weightKg) save({ ...ex, state: { ...s, weightKg: n } }); }} />
+                <span>Working weight ({unit})</span>
+                <input
+                  key={unit}
+                  inputMode="decimal"
+                  defaultValue={s.weightKg != null ? kgToLiftUnit(s.weightKg, unit) : ""}
+                  placeholder="Not set yet"
+                  onBlur={(e) => {
+                    const n = parseFloat(e.target.value);
+                    if (!Number.isFinite(n) || n <= 0) return;
+                    if (s.weightKg != null && n === kgToLiftUnit(s.weightKg, unit)) return;
+                    save({ ...ex, state: { ...s, weightKg: Math.round(liftToKg(n, unit) * 100) / 100 } });
+                  }}
+                />
               </label>
               <label className="set">
                 <span>Jump when both targets are hit</span>
-                <select value={s.incrementKg} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
-                  <option value={5}>+5 kg</option>
-                  <option value={2.5}>+2.5 kg</option>
+                <select value={String(s.incrementKg)} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
+                  {incrementOptions(s.incrementKg).map((o) => (
+                    <option key={o.value} value={String(o.value)}>{o.label}</option>
+                  ))}
                 </select>
               </label>
             </>
@@ -373,7 +401,7 @@ function DataSection() {
         <button
           onClick={async () => {
             const day = new Date().toISOString().slice(0, 10);
-            setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs)]), "text/csv"));
+            setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs, state.settings.weightUnit)]), "text/csv"));
           }}
         >
           Download log (CSV)

@@ -6,8 +6,11 @@ export function RunForm({
   settings,
   onSave,
   submitLabel = "Log run",
+  primary = true,
 }: {
   settings: Settings;
+  /** Amber only when this is the screen's one next action. */
+  primary?: boolean;
   onSave: (r: { distanceMi: number; durationMin?: number; avgHr?: number; note: string }) => Promise<void>;
   submitLabel?: string;
 }) {
@@ -59,7 +62,7 @@ export function RunForm({
       <input className="note span" placeholder="How it felt (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
-        <button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : submitLabel}</button>
+        <button type="submit" className={primary ? "primary" : undefined} disabled={busy}>{submitLabel}</button>
       </div>
     </form>
   );
@@ -68,8 +71,10 @@ export function RunForm({
 export function WeighInForm({
   settings,
   onSave,
+  primary = true,
 }: {
   settings: Settings;
+  primary?: boolean;
   onSave: (w: { weightLb: number; bodyFatPct?: number; note: string }) => Promise<void>;
 }) {
   const [w, setW] = useState("");
@@ -112,7 +117,7 @@ export function WeighInForm({
       <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
-        <button type="submit" className="primary" disabled={busy}>{busy ? "Saving…" : "Log weigh-in"}</button>
+        <button type="submit" className={primary ? "primary" : undefined} disabled={busy}>Log weigh-in</button>
       </div>
     </form>
   );

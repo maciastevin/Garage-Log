@@ -127,4 +127,10 @@ describe("sheet export", () => {
     expect(rows[1][3]).toBe("6, 6");
     expect(toCsv([rows[1]])).toContain('"felt ""good"", strong"');
   });
+  it("writes lift weights in the user's unit", () => {
+    const l = log({ kind: "strength", exerciseName: "Hack squat", sets: [{ reps: 10, weightKg: 61.23 }] });
+    expect(logsToRows([l], "lb")[0][3]).toBe("10@135lb");
+    expect(logsToRows([l], "kg")[0][3]).toBe("10@61kg");
+    expect(logsToRows([l])[0][3]).toBe("10@61kg");
+  });
 });

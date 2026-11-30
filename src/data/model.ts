@@ -65,6 +65,8 @@ export interface LogEntry {
   sessionKind?: SessionKind;
   sets?: SetResult[];
   outcome?: string;
+  /** Find logs: the exercise's working weight before this find (null for a first find), so deleting it can undo it. */
+  prevWeightKg?: number | null;
   // run (canonical units: miles, minutes)
   distanceMi?: number;
   durationMin?: number;

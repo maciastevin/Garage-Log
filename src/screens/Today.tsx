@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AreaTags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { StrengthCard } from "../components/StrengthCard";
@@ -6,20 +7,9 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
-import { exercisesForSession, isTestSession } from "../engine/session";
+import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
-
-export const AREA_LABEL: Record<string, string> = {
-  Strength: "Strength",
-  Run: "Run",
-  Morning: "Morning",
-  Mobility: "Mobility",
-  Review: "Review",
-  Race: "Race",
-  Plan: "Plan",
-  App: "App",
-};
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
 export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean {
@@ -56,34 +46,48 @@ export default function Today() {
       ? cycleDay(state.settings.cycleStart, date)
       : null;
 
+  // One next thing per screen: only the first unfinished, single-day session gets the amber action.
+  const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && !doneOn(s, date, state.logs))?.id
+    ?? sessions.find((s) => !doneOn(s, date, state.logs))?.id;
+  const phaseName = phase?.title.replace(/^Phase \d+ · /, "");
+  const raceDays = nextRace ? daysBetween(date, nextRace.start) : null;
+
   return (
     <section>
       <div className="date-nav">
-        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
         <div className="date-title">
-          <h1>{date === today ? "Today" : formatDay(date)}</h1>
-          <p className="muted">{date === today ? formatDay(date) : date < today ? "Past day" : "Upcoming"}</p>
+          <p className="eyebrow">
+            {formatDay(date)}
+            {phaseName ? ` · ${phaseName}` : ""}
+            {phase ? ` ${daysBetween(phase.start, date) + 1}/${daysBetween(phase.start, phase.end) + 1}` : ""}
+          </p>
+          <h1>{date === today ? "Today" : date < today ? "Past day" : "Upcoming"}</h1>
         </div>
-        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day"><ChevronRight /></button>
-      </div>
-      {date !== today && (
-        <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>
-      )}
-
-      <div className="chips-row">
-        {phase && (
-          <span className="info-chip">
-            {phase.title.replace(/^Phase \d+ · /, "")} · day {daysBetween(phase.start, date) + 1} of {daysBetween(phase.start, phase.end) + 1}
-          </span>
+        {nextRace && raceDays != null && (
+          <div className="countdown">
+            <div className="countdown-num">{raceDays}</div>
+            <div className="mono muted">days · {nextRace.title}</div>
+          </div>
         )}
-        {nextRace && <span className="info-chip accent">{nextRace.title} in {daysBetween(date, nextRace.start)} days</span>}
-        {twoSetDay && <span className="info-chip">2-Set cycle: {twoSetDay}</span>}
       </div>
+      <div className="date-arrows">
+        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
+        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day"><ChevronRight /></button>
+        {date !== today && (
+          <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>
+        )}
+      </div>
+
+      {twoSetDay && (
+        <div className="chips-row">
+          <span className="info-chip">2-Set cycle: {twoSetDay}</span>
+        </div>
+      )}
 
       {sessions.length === 0 ? (
         <FreeDay date={date} />
       ) : (
-        sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} />)
+        sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} next={s.id === nextId} />)
       )}
 
       <AskClaude />
@@ -91,11 +95,16 @@ export default function Today() {
   );
 }
 
-function SessionCard({ item, date }: { item: PlanItem; date: string }) {
+function SessionCard({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
   const { state, actions } = useData();
   const done = doneOn(item, date, state.logs);
   const multiDay = item.start !== item.end;
   const [busy, setBusy] = useState(false);
+  // Done cards collapse to their header row; long session text is clamped to 3 lines.
+  const [show, setShow] = useState(false);
+  const [more, setMore] = useState(false);
+  const collapsed = done && !show;
+  const longDetail = (item.detail?.length ?? 0) > 160;
 
   async function markDone(extra?: Partial<PlanItem>) {
     setBusy(true);
@@ -124,9 +133,9 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
   const appendResult = (line: string) => (item.results ? `${item.results}\n${line}` : line);
 
   return (
-    <article className={done ? "card session done" : "card session"}>
+    <article className={done ? "card session done" : next ? "card session next" : "card session"}>
       <div className="card-head">
-        <span className={`area area-${item.area.toLowerCase()}`}>{AREA_LABEL[item.area] ?? item.area}</span>
+        <AreaTags area={item.area} title={item.title} extra={item.area === "Strength" && /test/i.test(item.title) ? ["Max test"] : undefined} />
         {done ? (
           <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
         ) : (
@@ -134,13 +143,28 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
         )}
       </div>
       <h2>{item.title}</h2>
-      {item.detail && <p className="muted">{item.detail}</p>}
+      {done && (
+        <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
+          {show ? "Hide" : "Show"}
+        </button>
+      )}
+      {!collapsed && item.detail && (
+        <>
+          <p className={longDetail && !more ? "muted clamp-3" : "muted"}>{item.detail}</p>
+          {longDetail && (
+            <button className="link-btn" onClick={() => setMore(!more)} aria-expanded={more}>
+              {more ? "Less" : "More"}
+            </button>
+          )}
+        </>
+      )}
 
-      {item.area === "Strength" && <StrengthBlock item={item} date={date} />}
+      {!collapsed && item.area === "Strength" && <StrengthBlock item={item} date={date} next={next && !done} />}
 
       {item.area === "Run" && !done && (
         <RunForm
           settings={state.settings}
+          primary={next}
           onSave={async (r) => {
             await actions.addLog({ date, kind: "run", itemId: item.id, title: item.title, ...r, note: r.note || undefined });
             const line = `${showDistance(r.distanceMi, state.settings)}${r.durationMin ? ` in ${minutesLabel(r.durationMin)} (${paceLabel(r.distanceMi, r.durationMin, state.settings)})` : ""}${r.note ? ` · ${r.note}` : ""}`;
@@ -153,6 +177,7 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
         <>
           <WeighInForm
             settings={state.settings}
+            primary={next}
             onSave={async (w) => {
               await actions.addLog({ date, kind: "weigh-in", itemId: item.id, title: "Weigh-in", ...w, note: w.note || undefined });
               const line = `Weigh-in ${showWeight(w.weightLb, state.settings)}${w.bodyFatPct ? `, ${w.bodyFatPct}% fat` : ""}`;
@@ -167,38 +192,55 @@ function SessionCard({ item, date }: { item: PlanItem; date: string }) {
         </>
       )}
 
-      {item.results && <pre className="results">{item.results}</pre>}
+      {!collapsed && item.results && <pre className="results">{item.results}</pre>}
     </article>
   );
 }
 
-function StrengthBlock({ item, date }: { item: PlanItem; date: string }) {
+function StrengthBlock({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
   const { state, actions } = useData();
   const exs = exercisesForSession(item.title, state.exercises, item.exercises);
   const test = isTestSession(item.title);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
   }
+  // The amber start goes on the first exercise not logged yet today.
+  const firstOpen = exs.find((ex) => !lastLoggedEntry(state.logs, ex, date))?.id;
   return (
     <div className="strength-list">
       {exs.map((ex) => (
         <StrengthCard
           key={ex.id}
+          emphasize={next && ex.id === firstOpen}
           exercise={ex}
           forceTest={test}
           sound={state.settings.restSound}
           unit={state.settings.weightUnit}
-          loggedToday={lastLogged(state.logs, ex, date)}
-          onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note, item })}
+          loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
+          nextDay={nextDayLabel(state.items, state.exercises, ex, date)}
+          todayLog={lastLoggedEntry(state.logs, ex, date)}
+          onSave={(kind, sets, note, replaceLogId) => actions.logStrength({ exercise: ex, kind, sets, date, note, item, replaceLogId })}
         />
       ))}
     </div>
   );
 }
 
-function lastLogged(logs: LogEntry[], ex: Exercise, date: string): string | null {
-  const l = logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-  return l?.outcome ?? null;
+function lastLoggedEntry(logs: LogEntry[], ex: Exercise, date: string): LogEntry | undefined {
+  return logs.filter((x) => x.exerciseId === ex.id && x.date === date).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+}
+
+function lastLogged(logs: LogEntry[], ex: Exercise, date: string, unit: "lb" | "kg"): string | null {
+  const l = lastLoggedEntry(logs, ex, date);
+  return l ? doneSummary(l.sessionKind, l.sets ?? [], l.outcome ?? "Logged", unit) : null;
+}
+
+const MOVEMENT_DAY: Record<Exercise["movement"], string> = { pull: "Pull", push: "Push", legs: "Legs" };
+
+/** "Next Legs day (Mon Dec 7)" from the plan, or undefined when no later session has this lift. */
+function nextDayLabel(items: PlanItem[], exercises: Exercise[], ex: Exercise, date: string): string | undefined {
+  const next = nextSessionFor(items, exercises, ex.id, date);
+  return next ? `Next ${MOVEMENT_DAY[ex.movement]} day (${formatDay(next.start)})` : undefined;
 }
 
 function FreeDay({ date }: { date: string }) {
@@ -206,8 +248,8 @@ function FreeDay({ date }: { date: string }) {
   const [mode, setMode] = useState<"none" | "run" | "weigh" | "strength">("none");
   return (
     <article className="card">
-      <h2>Nothing planned</h2>
-      <p className="muted">Rest, walk, mobility. Or log something anyway:</p>
+      <h2>Rest day</h2>
+      <p className="muted">Walk, stretch, sleep. Recovery is when you get stronger. Log something if you did it anyway.</p>
       <div className="chips-row">
         {(["run", "weigh", "strength"] as const).map((m) => (
           <button key={m} className={mode === m ? "chip on" : "chip"} onClick={() => setMode(mode === m ? "none" : m)}>
@@ -229,8 +271,9 @@ function FreeDay({ date }: { date: string }) {
             forceTest={false}
             sound={state.settings.restSound}
             unit={state.settings.weightUnit}
-            loggedToday={lastLogged(state.logs, ex, date)}
-            onSave={(kind, sets, note) => actions.logStrength({ exercise: ex, kind, sets, date, note })}
+            loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
+            todayLog={lastLoggedEntry(state.logs, ex, date)}
+            onSave={(kind, sets, note, replaceLogId) => actions.logStrength({ exercise: ex, kind, sets, date, note, replaceLogId })}
           />
         ))}
     </article>
@@ -252,13 +295,15 @@ function AskClaude() {
         setSent(true);
       }}
     >
+      <p className="eyebrow">Claude · optional</p>
       <h2>Ask Claude</h2>
-      <p className="muted">Leave a note. Next time you say "check the Garage Log" in chat, Claude picks it up.</p>
+      <p className="muted">Leave a note. Claude picks it up next time you say "check the Garage Log" in chat. Nothing here waits on it.</p>
       <div className="actions">
         <input value={text} onChange={(e) => { setText(e.target.value); setSent(false); }} placeholder="e.g. My shoulder is sore, adjust Thursday" />
-        <button type="submit" className="primary">Send</button>
+        <button type="submit">Send</button>
       </div>
-      {sent && <p className="saved">Sent. Ask Claude to check the Garage Log.</p>}
+      {sent && <p className="saved">Saved. Ask Claude to check the Garage Log.</p>}
     </form>
   );
 }
+

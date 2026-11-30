@@ -16,7 +16,7 @@ Garage Log is published as the **Garage Log dashboard** in Claude, so your phone
 
 ## Connections
 - **Google Drive**: creates a "Garage Log — training log" Google Sheet, then appends new rows on each sync.
-- **Garmin**: connect the *athletedata* connector in Claude and ask Claude to pull your runs in, or import Garmin Connect's Activities CSV export from Settings.
+- **Garmin**: the *Garage Log Garmin* connector (Garmin Personal API, see `garmin-connector/README.md`) pulls runs in when the app opens and every 3 minutes while it's open. Garmin Connect's Activities CSV export still works from Settings as a fallback.
 
 ## Run it locally
 

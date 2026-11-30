@@ -1,0 +1,43 @@
+# Garage Log Garmin connector
+
+A tiny personal MCP server on Vercel. It holds your Garmin Connect **Personal API** key and exposes one
+read-only tool, `garmin_recent_runs`. You add it to claude.ai as a custom connector; then:
+
+- the Garage Log app pulls your runs when it opens and every 3 minutes while it's open, and
+- Claude in chat can read your runs too.
+
+The app page can't call outside websites or keep secrets, which is why the key lives here and the app
+reaches it through your claude.ai connectors.
+
+## One-time setup (about 15 minutes)
+
+1. **Create the Garmin key.** Garmin Connect on the web → Personal API Key page → Create Key → accept the
+   terms → pick an expiry (1 year is least hassle) → Create. Copy it now; Garmin shows it only once.
+2. **Make a connector secret.** Any long random string, at least 24 characters. On a Mac:
+   `openssl rand -hex 24`.
+3. **Create the Vercel project.** vercel.com → Add New → Project → import `maciastevin/Garage-Log` →
+   set **Root Directory** to `garmin-connector` → Framework preset: Other. Under Environment Variables add:
+   - `GARMIN_API_KEY` = the key from step 1
+   - `CONNECTOR_SECRET` = the string from step 2
+
+   Deploy.
+4. **Add the connector in claude.ai.** Settings → Connectors → Add custom connector.
+   - Name: **Garage Log Garmin** (exactly, the app looks for this name)
+   - URL: `https://<your-project>.vercel.app/api/mcp/<CONNECTOR_SECRET>`
+5. **Open Garage Log** → person icon → Garmin → **Sync now**, and choose Allow when Claude asks.
+
+## Notes
+
+- Anyone with the full URL could read your runs, so keep it private. To rotate, change `CONNECTOR_SECRET`
+  in Vercel, redeploy, and update the URL in the connector.
+- When the Garmin key expires, create a new one and replace `GARMIN_API_KEY` in Vercel. The app shows
+  Garmin's refusal in Settings → Garmin when that happens.
+- Runs keep the same ids as the CSV import (`garmin-<yyyymmddhhmmss>`), so mixing the two never duplicates.
+- Endpoints used: `POST /personalapitoken-service/personal-api/personal-api-key/token` (key → ~24 h token,
+  cached) and `GET /activitylist-service/activities/search/activities` on `personal.connectapi.garmin.com`.
+  Field names (`startTimeLocal`, `activityType.typeKey`, `distance` in m, `duration` in s, `averageHR`) follow
+  Garmin's activity summaries; check the first live sync against your Garmin app.
+
+## Develop
+
+`npm test` at the repo root runs the connector tests with the app's. `npx tsc -p garmin-connector` type-checks it.

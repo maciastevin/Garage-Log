@@ -6,6 +6,7 @@ import { parseGarminCsv } from "../engine/garmin";
 import { convertToTwoSet, readyForTwoSet } from "../engine/progression";
 import type { Exercise, Movement } from "../engine/types";
 import { exportToDrive, mcpErrorText, DRIVE } from "../lib/mcp";
+import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 
@@ -269,6 +270,36 @@ function DriveSection() {
   );
 }
 
+function GarminAuto() {
+  const { runtime } = useData();
+  const st = useGarminStatus();
+  const when = st.lastSyncAt ? new Date(st.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  return (
+    <>
+      <p>
+        <b>Automatic:</b> runs come in from the <b>{GARMIN_SERVER}</b> connector when the app opens and every 3 minutes
+        while it's open. Set it up once in claude.ai → Settings → Connectors (see garmin-connector/README.md).
+      </p>
+      {!runtime?.mcp ? (
+        <p className="muted">Automatic sync only works when Garage Log is opened inside Claude.</p>
+      ) : (
+        <div className="actions">
+          <button onClick={() => void requestGarminSync()} disabled={st.state === "syncing"}>
+            {st.state === "syncing" ? "Syncing…" : "Sync now"}
+          </button>
+          {st.state === "ok" && (
+            <span className="muted">
+              Synced {when}
+              {st.lastAdded ? ` · ${st.lastAdded} new` : ""}
+            </span>
+          )}
+        </div>
+      )}
+      {(st.state === "not-connected" || st.state === "error") && st.message && <p className="error">{st.message}</p>}
+    </>
+  );
+}
+
 function GarminSection() {
   const { state, actions } = useData();
   const [unit, setUnit] = useState<"mi" | "km">(state.settings.distanceUnit);
@@ -279,10 +310,7 @@ function GarminSection() {
   return (
     <article className="card">
       <h2>Garmin</h2>
-      <p>
-        <b>Automatic:</b> connect the <b>athletedata</b> connector in claude.ai → Settings → Connectors, then tell Claude
-        "pull my Garmin runs into Garage Log". Claude adds them here.
-      </p>
+      <GarminAuto />
       <p>
         <b>Manual:</b> in Garmin Connect on the web, open Activities → All Activities → Export CSV, then import the file here.
       </p>

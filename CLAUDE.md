@@ -9,6 +9,8 @@
 - Any change to a rule: update `docs/barseagle-rules.md` and the tests in the same commit.
 - Before committing: `npm test` and `npm run build` must pass.
 - Units: strength in kg (rounded to 2.5 kg); stored runs in miles + minutes, bodyweight in lb; display converts.
-- Connectors from the page (declared in the artifact): Google Drive `create_file`, Google Sheets `append_values`.
+- Connectors from the page (declared in the artifact): Google Drive `create_file`, Google Sheets `append_values`,
+  Garage Log Garmin `garmin_recent_runs` (our own MCP server in `garmin-connector/`, deployed as a separate Vercel
+  project with Root Directory `garmin-connector`). Sync logic: `src/lib/garminSync.ts`.
 - Publishing: `npm run build`, then publish `dist/` files to the slug above with `mode: "replace"`.
   Declare capabilities before publishing code that needs new ones.

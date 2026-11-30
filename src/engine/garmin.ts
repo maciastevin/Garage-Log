@@ -88,3 +88,61 @@ export function parseGarminCsv(text: string, unit: "mi" | "km", now = new Date()
   }
   return out;
 }
+
+/** The run shape the Garage Log Garmin connector returns (garmin-connector/lib/garmin.ts). */
+interface ConnectorRun {
+  id?: unknown;
+  date?: unknown;
+  title?: unknown;
+  distanceMi?: unknown;
+  durationMin?: unknown;
+  avgHr?: unknown;
+}
+
+/** Find `{ runs: [...] }` in a connector payload: plain, under structuredContent, or as JSON text content. */
+function findRuns(payload: unknown, depth = 0): ConnectorRun[] | null {
+  if (depth > 3 || payload == null) return null;
+  if (typeof payload === "string") {
+    try {
+      return findRuns(JSON.parse(payload), depth + 1);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof payload !== "object") return null;
+  const o = payload as Record<string, unknown>;
+  if (Array.isArray(o.runs)) return o.runs as ConnectorRun[];
+  if (o.structuredContent) return findRuns(o.structuredContent, depth + 1);
+  if (Array.isArray(o.content)) {
+    for (const c of o.content as { text?: unknown }[]) {
+      const r = findRuns(c?.text, depth + 1);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+/** Connector payload → run logs (ids match the CSV import, so nothing lands twice). */
+export function connectorRunsToLogs(payload: unknown, now = new Date().toISOString()): LogEntry[] {
+  const runs = findRuns(payload);
+  if (!runs) throw new Error("The Garmin connector answered in a shape Garage Log doesn't recognise.");
+  const out: LogEntry[] = [];
+  for (const r of runs) {
+    const id = typeof r.id === "string" && /^garmin-\d{8,14}$/.test(r.id) ? r.id : null;
+    const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
+    const dist = typeof r.distanceMi === "number" && r.distanceMi > 0 ? r.distanceMi : null;
+    if (!id || !date || !dist) continue;
+    out.push({
+      id,
+      date,
+      kind: "run",
+      createdAt: now,
+      source: "garmin",
+      title: typeof r.title === "string" && r.title ? r.title : "Run",
+      distanceMi: Math.round(dist * 100) / 100,
+      durationMin: typeof r.durationMin === "number" ? r.durationMin : undefined,
+      avgHr: typeof r.avgHr === "number" ? r.avgHr : undefined,
+    });
+  }
+  return out;
+}

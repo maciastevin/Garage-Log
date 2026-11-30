@@ -1,11 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useData } from "../data/store";
-import { connectorRunsToLogs } from "../engine/garmin";
+import { connectorActivities, connectorRunsToLogs } from "../engine/garmin";
+import { planRunImport } from "../engine/garminMatch";
 import { mcpErrorText } from "./mcp";
 
 /** Display name of the custom connector in claude.ai (must match exactly) and its one tool. */
 export const GARMIN_SERVER = "Garage Log Garmin";
 export const GARMIN_TOOL = "garmin_recent_runs";
+/** All activity types (strength, yoga, walks…); used when the connector has it, else runs only. */
+export const GARMIN_ACTIVITIES_TOOL = "garmin_recent_activities";
 const EVERY_MS = 3 * 60 * 1000;
 const LOOKBACK_DAYS = 14;
 
@@ -46,9 +49,9 @@ const QUIET_CODES = new Set(["server_not_connected", "server_not_found", "not_gr
  * then every 3 minutes while it is visible. Runs keep the CSV-import ids, so nothing lands twice.
  */
 export function useGarminSync(): void {
-  const { runtime, loading, actions } = useData();
-  const actionsRef = useRef(actions);
-  actionsRef.current = actions;
+  const { runtime, loading, actions, state } = useData();
+  const actionsRef = useRef({ actions, state });
+  actionsRef.current = { actions, state };
   const busy = useRef(false);
   const stopped = useRef(false);
 
@@ -62,10 +65,27 @@ export function useGarminSync(): void {
       busy.current = true;
       setStatus({ ...status, state: "syncing" });
       try {
-        const res = await mcp.callTool(GARMIN_SERVER, GARMIN_TOOL, { days: LOOKBACK_DAYS });
-        const logs = connectorRunsToLogs(res.payload);
-        const added = await actionsRef.current.addLogs(logs);
-        setStatus({ state: "ok", lastSyncAt: new Date().toISOString(), lastAdded: added });
+        let runs;
+        let others: import("../data/model").GarminActivity[] = [];
+        try {
+          const res = await mcp.callTool(GARMIN_SERVER, GARMIN_ACTIVITIES_TOOL, { days: LOOKBACK_DAYS });
+          ({ runs, others } = connectorActivities(res.payload));
+        } catch (e) {
+          // Older connector (runs only) or tool not allowed yet: fall back to runs.
+          const code = (e as { code?: string })?.code ?? "";
+          if (QUIET_CODES.has(code)) throw e;
+          const res = await mcp.callTool(GARMIN_SERVER, GARMIN_TOOL, { days: LOOKBACK_DAYS });
+          runs = connectorRunsToLogs(res.payload);
+        }
+        const { state: st, actions: act } = actionsRef.current;
+        // Runs: link to the day's planned run, merge into a run you logged by hand, never add twice.
+        const plan = planRunImport(runs, st.logs, st.items);
+        const added = await act.addLogs(plan.create);
+        for (const m of plan.merge) await act.updateLog(m.logId, m.patch);
+        for (const id of plan.complete) await act.updateItem(id, { status: "done", doneAt: new Date().toISOString() });
+        // Everything else waits to be attached to a workout.
+        const kept = others.length ? await act.saveGarminActivities(others) : 0;
+        setStatus({ state: "ok", lastSyncAt: new Date().toISOString(), lastAdded: added + plan.merge.length + kept });
       } catch (e) {
         const code = (e as { code?: string })?.code ?? "";
         if (QUIET_CODES.has(code)) {

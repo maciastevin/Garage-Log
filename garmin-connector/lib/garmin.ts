@@ -103,3 +103,65 @@ export async function recentRuns(apiKey: string, days: number, f: Fetch = fetch,
     .filter((r): r is GarminRun => r !== null)
     .sort((a, b) => b.startTimeLocal.localeCompare(a.startTimeLocal));
 }
+
+/** Any Garmin activity (strength, yoga, walk, run…), for linking to a Garage Log workout. */
+export interface GarminActivity {
+  id: string;
+  activityId: string;
+  startTimeLocal: string;
+  date: string;
+  title: string;
+  typeKey: string;
+  /** Elapsed time (start to stop). */
+  durationMin?: number;
+  /** Moving time, when Garmin has it (runs, walks). */
+  movingMin?: number;
+  distanceMi?: number;
+  avgHr?: number;
+  maxHr?: number;
+  calories?: number;
+}
+
+const mins = (secs: number | undefined) => (secs != null ? Math.round((secs / 60) * 10) / 10 : undefined);
+
+export function toActivity(a: Record<string, unknown>): GarminActivity | null {
+  const type = (a.activityType as { typeKey?: string } | undefined)?.typeKey ?? "other";
+  const stamp = typeof a.startTimeLocal === "string" ? a.startTimeLocal : "";
+  const date = stamp.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const meters = num(a.distance);
+  const hr = num(a.averageHR);
+  const max = num(a.maxHR);
+  const cal = num(a.calories);
+  return {
+    id: `garmin-${stamp.replace(/[^0-9]/g, "").slice(0, 14)}`,
+    activityId: String(a.activityId ?? stamp),
+    startTimeLocal: stamp,
+    date,
+    title: (typeof a.activityName === "string" && a.activityName.trim()) || type,
+    typeKey: type,
+    durationMin: mins(num(a.elapsedDuration) ?? num(a.duration)),
+    movingMin: mins(num(a.movingDuration)),
+    distanceMi: meters ? Math.round((meters / METERS_PER_MI) * 100) / 100 : undefined,
+    avgHr: hr != null ? Math.round(hr) : undefined,
+    maxHr: max != null ? Math.round(max) : undefined,
+    calories: cal != null ? Math.round(cal) : undefined,
+  };
+}
+
+/** Every activity that started in the last `days` days, newest first. */
+export async function recentActivities(apiKey: string, days: number, f: Fetch = fetch, now = new Date()): Promise<GarminActivity[]> {
+  const token = await getToken(apiKey, f, now.getTime());
+  const from = new Date(now.getTime() - days * 86_400_000);
+  const to = new Date(now.getTime() + 86_400_000);
+  const q = new URLSearchParams({ start: "0", limit: "100", startDate: ymd(from), endDate: ymd(to) });
+  const res = await f(`${GARMIN_HOST}${SEARCH_PATH}?${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 401) resetTokenCache();
+  if (!res.ok) throw new Error(`Garmin activity search failed (${res.status}).`);
+  const body = (await res.json()) as unknown;
+  const list = Array.isArray(body) ? body : ((body as { activityList?: unknown[] })?.activityList ?? []);
+  return list
+    .map((a) => toActivity(a as Record<string, unknown>))
+    .filter((r): r is GarminActivity => r !== null)
+    .sort((a, b) => b.startTimeLocal.localeCompare(a.startTimeLocal));
+}

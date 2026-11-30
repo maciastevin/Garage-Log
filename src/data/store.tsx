@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine } from "../engine/session";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine, summarizeSets } from "../engine/session";
 import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
+import { allDoneSets, exerciseRecords, liftResult, newBests, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -13,6 +14,7 @@ import {
   type CollectionName,
   type Food,
   type Goal,
+  type GarminActivity,
   type LogEntry,
   type PlanItem,
   type Settings,
@@ -43,7 +45,18 @@ interface Actions {
     item?: PlanItem;
     /** Fixing today's log: overwrite this log (and its line in the item's results) instead of adding one. */
     replaceLogId?: string;
+    /** From a workout: every set done (records) and the workout id. */
+    allSets?: LogEntry["allSets"];
+    workoutId?: string;
   }): Promise<string>;
+  /** Start workout: save the in-progress workout (survives closing the app). */
+  saveWorkout(w: Workout): Promise<void>;
+  /** Finish: each lift's working sets go into progression, steps into a routine log, the session is marked done. */
+  finishWorkout(w: Workout): Promise<{ lift: string; outcome: string; bests: string[] }[]>;
+  discardWorkout(id: string): Promise<void>;
+  /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
+  saveGarminActivities(list: GarminActivity[]): Promise<number>;
+  linkGarmin(activity: GarminActivity, target: { workoutId?: string; logId?: string; ignore?: boolean } | null): Promise<void>;
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
@@ -83,6 +96,8 @@ const EMPTY: AppState = {
   foods: [],
   lessons: LESSON_PACK,
   goals: [],
+  workouts: [],
+  garmin: [],
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -147,6 +162,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       foods: (rows.foods ?? []) as unknown as Food[],
       lessons: rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK,
       goals: (rows.goals ?? []) as unknown as Goal[],
+      workouts: (rows.workouts ?? []) as unknown as Workout[],
+      garmin: (rows.garmin ?? []) as unknown as GarminActivity[],
     };
   }, [rows]);
 
@@ -159,6 +176,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const actionsRef = useRef<Actions | null>(null) as React.MutableRefObject<Actions>;
   const actions: Actions = useMemo(() => {
     const b = runtime?.backend;
     const need = () => {
@@ -205,7 +223,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
 
-      logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId }) => {
+      logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId, allSets, workoutId }) => {
         // A find with 0 reps or no weight changes nothing: don't write a log, an item result or activity.
         if (isEmptyFind(kind, sets)) return "Nothing saved: enter the weight and the reps you did.";
         const unit = state.settings.weightUnit;
@@ -230,6 +248,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             prevWeightKg,
             prevState: old?.prevState ?? exercise.state,
             resultState: r.exercise.state,
+            allSets,
+            workoutId,
             note: note?.trim() || undefined,
           })
         );
@@ -270,6 +290,79 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+
+      saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
+      discardWorkout: (id) => guard(need().remove("workouts", id)),
+
+      finishWorkout: async (w) => {
+        const out: { lift: string; outcome: string; bests: string[] }[] = [];
+        const original = state.items.find((i) => i.id === w.itemId);
+        // logStrength appends each lift's line to the session's results; carry them forward locally,
+        // since state won't refresh between lifts inside this loop.
+        let item = original;
+        let exercises = state.exercises;
+        let logs = state.logs;
+        for (const b of w.blocks) {
+          if (b.type !== "lift") continue;
+          const ex = exercises.find((e) => e.id === b.exerciseId);
+          const res = liftResult(b);
+          if (!ex || !res) continue;
+          const before = exerciseRecords(logs, ex.id);
+          const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
+          out.push({ lift: b.name, outcome, bests: newBests(before, b) });
+          if (item) {
+            const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
+            item = { ...item, results: item.results ? `${item.results}\n${line}` : line };
+          }
+          // later lifts in the same workout see this one's records
+          logs = [...logs, { id: "tmp", date: w.date, kind: "strength", createdAt: nowIso(), source: "app", exerciseId: ex.id, sets: res.sets, allSets: allDoneSets(b) }];
+          exercises = exercises.filter((e) => e.id !== ex.id);
+        }
+        const steps = w.blocks.filter((b) => b.type === "step");
+        const doneSteps = steps.filter((b) => b.type === "step" && b.done).map((b) => (b.type === "step" ? b.name : ""));
+        if (item) {
+          if (item.start !== item.end) {
+            // multi-day routine (Morning, Evening): done for this day via a log
+            if (!state.logs.some((l) => l.itemId === item.id && l.date === w.date))
+              await guard(need().set("logs", newId("l-"), { date: w.date, kind: "mobility", itemId: item.id, title: item.title, source: "app", createdAt: nowIso(), updatedAt: nowIso(), workoutId: w.id, note: steps.length ? `${doneSteps.length}/${steps.length} steps` : undefined }));
+          } else {
+            await guard(need().merge("items", item.id, { status: "done", doneAt: nowIso(), updatedAt: nowIso(), updatedBy: "me" }));
+          }
+        }
+        await guard(need().set("workouts", w.id, { ...w, status: "finished", finishedAt: nowIso() } as unknown as Record<string, unknown>));
+        await activity(`Finished ${w.title}${out.length ? `: ${out.map((o) => o.lift).join(", ")}` : ""}`);
+        return out;
+      },
+
+      saveGarminActivities: async (list) => {
+        const known = new Set(state.garmin.map((g) => g.id));
+        const fresh = list.filter((g) => !known.has(g.id));
+        for (const g of fresh) await guard(need().set("garmin", g.id, g as unknown as Record<string, unknown>));
+        return fresh.length;
+      },
+
+      linkGarmin: async (a, target) => {
+        const prev = a.linkedTo;
+        // undo an earlier link
+        if (prev && prev !== "ignored") {
+          const w = state.workouts.find((x) => x.id === prev);
+          if (w) await guard(need().merge("workouts", w.id, { garmin: null } as unknown as Record<string, unknown>));
+        }
+        if (!target) {
+          await guard(need().merge("garmin", a.id, { linkedTo: null } as unknown as Record<string, unknown>));
+          return;
+        }
+        if (target.ignore) {
+          await guard(need().merge("garmin", a.id, { linkedTo: "ignored" }));
+          return;
+        }
+        if (target.workoutId) {
+          const link = { activityId: a.activityId, typeKey: a.typeKey, title: a.title, durationMin: a.movingMin ?? a.durationMin, avgHr: a.avgHr, maxHr: a.maxHr, calories: a.calories };
+          const w = state.workouts.find((x) => x.id === target.workoutId);
+          if (w) await guard(need().merge("workouts", w.id, { garmin: link } as unknown as Record<string, unknown>));
+          await guard(need().merge("garmin", a.id, { linkedTo: target.workoutId }));
+        }
+      },
 
       saveGoal: (goal) => guard(need().set("goals", goal.id, goal as unknown as Record<string, unknown>)),
 
@@ -327,7 +420,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin]);
+  actionsRef.current = actions;
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;
 

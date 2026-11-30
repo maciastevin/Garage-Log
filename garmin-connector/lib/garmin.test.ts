@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readToken, recentRuns, resetTokenCache, toRun } from "./garmin.js";
-import { handleBody, TOOL } from "./mcp.js";
+import { readToken, recentActivities, recentRuns, resetTokenCache, toActivity, toRun } from "./garmin.js";
+import { ACTIVITIES_TOOL, handleBody, TOOL } from "./mcp.js";
 
 const run = {
   activityId: 123,
@@ -87,5 +87,33 @@ describe("MCP handler", () => {
   it("reports a missing key as a tool error, not a crash", async () => {
     const r = (await handleBody({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: TOOL } }, { apiKey: undefined })) as any;
     expect(r.result.isError).toBe(true);
+  });
+});
+
+describe("recent activities", () => {
+  const strength = {
+    activityId: 456,
+    activityName: "Strength",
+    startTimeLocal: "2026-12-01 17:05:00",
+    activityType: { typeKey: "strength_training" },
+    duration: 3120,
+    elapsedDuration: 3300,
+    averageHR: 112.4,
+    maxHR: 151,
+    calories: 388,
+  };
+  it("keeps every type, with elapsed and moving minutes", () => {
+    const a = toActivity({ ...run, movingDuration: 1140, elapsedDuration: 1300 });
+    expect(a).toMatchObject({ id: "garmin-20261201063104", typeKey: "running", durationMin: 21.7, movingMin: 19, distanceMi: 2, avgHr: 142 });
+    expect(toActivity(strength)).toMatchObject({ activityId: "456", typeKey: "strength_training", durationMin: 55, movingMin: undefined, distanceMi: undefined, maxHr: 151, calories: 388 });
+  });
+  it("is served by garmin_recent_activities", async () => {
+    const { f } = fakeFetch([run, strength]);
+    const deps = { apiKey: "KEY", fetchImpl: f, now: () => new Date("2026-12-02T12:00:00Z") };
+    const list = (await handleBody({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps)) as any;
+    expect(list.result.tools.map((t: any) => t.name)).toEqual([TOOL, ACTIVITIES_TOOL]);
+    const call = (await handleBody({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: ACTIVITIES_TOOL, arguments: { days: 7 } } }, deps)) as any;
+    expect(call.result.structuredContent.activities.map((a: any) => a.typeKey)).toEqual(["strength_training", "running"]);
+    expect((await recentActivities("KEY", 7, f, new Date("2026-12-02T12:00:00Z"))).length).toBe(2);
   });
 });

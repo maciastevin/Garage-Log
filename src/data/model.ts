@@ -2,7 +2,7 @@ import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
-export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons", "goals"] as const;
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons", "goals", "workouts", "garmin"] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
 export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
@@ -39,6 +39,19 @@ export interface PlanItem {
   targetMix?: Partial<Record<Quality, number>>;
   /** Race milestone: distance in miles (PR-2). */
   distanceMi?: number;
+  /** Start workout: the session's routine steps by section (Claude writes these from the plan). */
+  steps?: Step[];
+}
+
+/** One routine step: "20 squats", "dead hang 20–30 s", "Cat-cows × 10". */
+export interface Step {
+  id: string;
+  name: string;
+  section: "warmup" | "main" | "finish";
+  /** Shown target, e.g. "8/side", "3 rounds". */
+  target?: string;
+  /** For holds: a timer length. */
+  seconds?: number;
 }
 
 /** PR-4 / ST-2: a goal with its measure, target and date. */
@@ -92,6 +105,12 @@ export interface LogEntry {
   sessionKind?: SessionKind;
   sets?: SetResult[];
   outcome?: string;
+  /** Every set done in a workout (warm-ups, ramps, extras), for records; `sets` stays what progression used. */
+  allSets?: (SetResult & { tag: import("../engine/workout").SetTag })[];
+  /** The workout this log came from. */
+  workoutId?: string;
+  /** Garmin activity merged into this log (no separate entry). */
+  garminActivityId?: string;
   /** LG-3: exercise state before and after this log, so an edit can re-run the progression. */
   prevState?: import("../engine/types").ExerciseState;
   resultState?: import("../engine/types").ExerciseState;
@@ -190,6 +209,26 @@ export interface AppState {
   /** Lesson cards from the database; the app falls back to the bundled pack when empty. */
   lessons: import("./lessons").Lesson[];
   goals: Goal[];
+  workouts: import("../engine/workout").Workout[];
+  /** Garmin activities that aren't runs (strength, yoga, walks…), waiting to be attached or already attached. */
+  garmin: GarminActivity[];
+}
+
+export interface GarminActivity {
+  id: string;
+  activityId: string;
+  date: string;
+  startTimeLocal: string;
+  typeKey: string;
+  title: string;
+  durationMin?: number;
+  movingMin?: number;
+  distanceMi?: number;
+  avgHr?: number;
+  maxHr?: number;
+  calories?: number;
+  /** Where it went: a workout id, a log id, or "ignored". */
+  linkedTo?: string;
 }
 
 export const KM_PER_MI = 1.609344;

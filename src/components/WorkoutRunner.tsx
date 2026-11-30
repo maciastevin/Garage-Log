@@ -1,0 +1,281 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useData } from "../data/store";
+import { exerciseRecords, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
+import { beep, unlockAudio } from "../lib/sound";
+import { kgToLiftUnit, liftToKg } from "../lib/units";
+import { HowLink } from "./HowLink";
+import { CheckIcon, CloseIcon } from "./Icons";
+import { GarminAttach } from "./GarminAttach";
+
+const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
+const TAG_LABEL: Record<WorkoutSet["tag"], string> = { warmup: "W", ramp: "R", work: "", find: "LOG", test: "MAX", extra: "+" };
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
+
+/**
+ * Start workout (item 3): the whole session on one screen. Tick each set or step as you go; the rest
+ * timer starts by itself. Everything saves as you go, so closing the app keeps the workout.
+ */
+export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose: () => void }) {
+  const { state, actions } = useData();
+  const unit = state.settings.weightUnit;
+  const [w, setW] = useState<Workout>(initial);
+  const [rest, setRest] = useState<{ endAt: number; total: number; label: string } | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [summary, setSummary] = useState<{ lift: string; outcome: string; bests: string[] }[] | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const [confirmFinish, setConfirmFinish] = useState(false);
+  const fired = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Keep the screen on during a workout where supported.
+  useEffect(() => {
+    let lock: { release(): Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } };
+    nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => {});
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => {
+      clearInterval(t);
+      lock?.release().catch(() => {});
+    };
+  }, []);
+
+  // Save as you go (debounced).
+  const update = (next: Workout) => {
+    setW(next);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => actions.saveWorkout(next).catch(() => {}), 600);
+  };
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+  }, []);
+
+  const restLeft = rest ? Math.ceil((rest.endAt - now) / 1000) : 0;
+  useEffect(() => {
+    if (rest && restLeft <= 0 && !fired.current) {
+      fired.current = true;
+      if (state.settings.restSound) beep();
+      navigator.vibrate?.([200, 100, 200]);
+    }
+  }, [rest, restLeft, state.settings.restSound]);
+
+  const prog = progressOf(w);
+  const elapsed = Math.floor((now - Date.parse(w.startedAt)) / 1000);
+  const records = useMemo(() => Object.fromEntries(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, exerciseRecords(state.logs, b.exerciseId)])), [state.logs, w.blocks]);
+
+  const setBlock = (i: number, b: WorkoutBlock) => update({ ...w, blocks: w.blocks.map((x, j) => (j === i ? b : x)) });
+
+  function toggleSet(i: number, si: number) {
+    const b = w.blocks[i] as WorkoutLift;
+    const s = b.sets[si];
+    const done = !s.done;
+    const reps = done && s.reps == null ? s.targetReps : s.reps;
+    const sets = b.sets.map((x, j) => (j === si ? { ...x, done, reps } : x));
+    setBlock(i, { ...b, sets });
+    if (done && (reps ?? 0) > 0) {
+      if (state.settings.restSound) unlockAudio();
+      const secs = s.tag === "warmup" || s.tag === "ramp" ? 90 : b.restMinutes[0] * 60;
+      const nextSet = sets.find((x) => !x.done);
+      fired.current = false;
+      setRest({ endAt: Date.now() + secs * 1000, total: secs, label: nextSet ? `Next: ${b.name}${nextSet.targetReps ? ` × ${nextSet.targetReps}` : ""}` : `${b.name} done` });
+    }
+  }
+
+  function editSet(i: number, si: number, patch: Partial<WorkoutSet>) {
+    const b = w.blocks[i] as WorkoutLift;
+    setBlock(i, { ...b, sets: b.sets.map((x, j) => (j === si ? { ...x, ...patch } : x)) });
+  }
+
+  function addSet(i: number) {
+    const b = w.blocks[i] as WorkoutLift;
+    const last = [...b.sets].reverse().find((s) => s.tag !== "warmup" && s.tag !== "ramp") ?? b.sets[b.sets.length - 1];
+    setBlock(i, { ...b, sets: [...b.sets, { tag: "extra", targetReps: last?.reps ?? last?.targetReps, weightKg: last?.doneWeightKg ?? last?.weightKg, done: false }] });
+  }
+
+  async function finish() {
+    setFinishing(true);
+    try {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      setSummary(await actions.finishWorkout(w));
+      setRest(null);
+    } finally {
+      setFinishing(false);
+    }
+  }
+
+  async function discard() {
+    await actions.discardWorkout(w.id);
+    onClose();
+  }
+
+  if (summary) {
+    const mins = Math.round(elapsed / 60);
+    return (
+      <div className="overlay" role="dialog" aria-modal="true" aria-label="Workout summary">
+        <header className="overlay-head">
+          <div>
+            <p className="eyebrow">Workout done · {mins} min · {prog.done}/{prog.total}</p>
+            <h2>{w.title}</h2>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
+        </header>
+        <div className="overlay-body scroll">
+          {summary.length === 0 && <p className="muted">Routine logged. Session marked done.</p>}
+          {summary.map((s) => (
+            <article key={s.lift} className="card">
+              <div className="row-between">
+                <h3 className="lift-name">{s.lift}</h3>
+                {s.bests.length > 0 && <span className="tag pr">New best</span>}
+              </div>
+              <p>{s.outcome}</p>
+            </article>
+          ))}
+          <GarminAttach workout={{ ...w, status: "finished" }} />
+          <button className="primary big" onClick={onClose}>Done</button>
+        </div>
+      </div>
+    );
+  }
+
+  const sections = (["warmup", "main", "finish"] as const).filter((sec) => w.blocks.some((b) => sectionOf(b) === sec));
+
+  return (
+    <div className="overlay workout" role="dialog" aria-modal="true" aria-label={`${w.title} workout`}>
+      <header className="overlay-head">
+        <div>
+          <p className="eyebrow" style={{ color: "var(--accent)" }}>Workout · {clock(elapsed)} · {prog.done}/{prog.total}</p>
+          <h2>{w.title}</h2>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Close (keeps your progress)"><CloseIcon /></button>
+      </header>
+      <div className="overlay-body scroll workout-body">
+        <div className="wk-progress" aria-hidden="true"><span style={{ width: `${prog.total ? (prog.done / prog.total) * 100 : 0}%` }} /></div>
+        {sections.map((sec) => (
+          <section key={sec}>
+            <h3 className="sub">{SECTION_LABEL[sec]}</h3>
+            {w.blocks.map((b, i) => {
+              if (sectionOf(b) !== sec) return null;
+              if (b.type === "step")
+                return <StepRow key={b.id} step={b} onToggle={() => setBlock(i, { ...b, done: !b.done })} onTimer={(secs) => { fired.current = false; setRest({ endAt: Date.now() + secs * 1000, total: secs, label: b.name }); }} />;
+              const rec = records[b.exerciseId];
+              const prev = previousSets(state.logs, b.exerciseId, w.date);
+              const prevWork = prev.filter((p) => !("tag" in p) || (p as { tag?: string }).tag !== "warmup");
+              let workIdx = 0;
+              return (
+                <article key={b.exerciseId} className="card lift-card">
+                  <div className="row-between">
+                    <div>
+                      <p className="method">{b.method === "two-set" ? "2-Set Method" : "Bodyweight Method"} · {b.kind === "find" ? "find weight" : b.kind === "test" ? "max test" : `rest ${b.restMinutes[0]}–${b.restMinutes[1]} min`}</p>
+                      <h3 className="lift-name">{b.name}</h3>
+                    </div>
+                    <HowLink exerciseId={b.exerciseId} />
+                  </div>
+                  {(rec?.heaviest || rec?.mostReps) && (
+                    <p className="mono muted">
+                      Best: {rec.heaviest ? `${kgToLiftUnit(rec.heaviest.weightKg, unit)} ${unit} × ${rec.heaviest.reps}` : `${rec.mostReps!.reps} reps`}
+                    </p>
+                  )}
+                  {b.kind !== "work" && <p className="muted small-text">{b.instruction}</p>}
+                  <div className={b.method === "two-set" ? "set-table weighted" : "set-table"} role="table" aria-label={`${b.name} sets`}>
+                    <div className="set-row head" role="row">
+                      <span>Set</span>
+                      <span>Previous</span>
+                      {b.method === "two-set" && <span>{unit}</span>}
+                      <span>Reps</span>
+                      <span aria-hidden="true" />
+                    </div>
+                    {b.sets.map((s, si) => {
+                      const isWork = s.tag === "work" || s.tag === "find" || s.tag === "test" || s.tag === "extra";
+                      const label = s.tag === "work" || s.tag === "extra" ? String(++workIdx) : TAG_LABEL[s.tag];
+                      const pv = isWork ? prevWork[workIdx - 1] : undefined;
+                      const weight = s.doneWeightKg ?? s.weightKg;
+                      const lastWork = b.method === "bodyweight" && s.tag === "work" && si === b.sets.map((x) => x.tag).lastIndexOf("work");
+                      return (
+                        <div key={si} className={s.done ? "set-row done" : "set-row"} role="row">
+                          <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
+                          <span className="mono muted">{pv ? `${pv.weightKg ? `${kgToLiftUnit(pv.weightKg, unit)}×` : ""}${pv.reps}` : "–"}</span>
+                          {b.method === "two-set" && (
+                            <input
+                              aria-label={`Set ${label} weight (${unit})`}
+                              inputMode="decimal"
+                              value={weight != null ? String(kgToLiftUnit(weight, unit)) : ""}
+                              placeholder={s.tag === "ramp" ? "light" : ""}
+                              onChange={(e) => {
+                                const v = parseFloat(e.target.value);
+                                editSet(i, si, { doneWeightKg: Number.isFinite(v) && v > 0 ? Math.round(liftToKg(v, unit) * 100) / 100 : undefined });
+                              }}
+                            />
+                          )}
+                          <input
+                            aria-label={`Set ${label} reps`}
+                            inputMode="numeric"
+                            value={s.reps != null ? String(s.reps) : ""}
+                            placeholder={s.targetReps != null ? String(s.targetReps) : s.tag === "test" ? "max" : ""}
+                            onChange={(e) => editSet(i, si, { reps: parseInt(e.target.value.replace(/\D/g, ""), 10) || undefined })}
+                          />
+                          <button className={s.done ? "check on" : "check"} aria-pressed={s.done} aria-label={s.done ? `Undo set ${label}` : `Done: set ${label}`} onClick={() => toggleSet(i, si)}>
+                            <CheckIcon />
+                          </button>
+                          {lastWork && s.done && (
+                            <label className="rir-inline">
+                              Left in the tank
+                              <select value={s.rir ?? 0} onChange={(e) => editSet(i, si, { rir: parseInt(e.target.value, 10) })}>
+                                {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? "5+" : n}</option>)}
+                              </select>
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {b.kind !== "test" && <button className="link-btn" onClick={() => addSet(i)}>+ Add set</button>}
+                </article>
+              );
+            })}
+          </section>
+        ))}
+        <textarea className="note" rows={2} placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
+        {confirmFinish && prog.done < prog.total ? (
+          <div className="confirm-close">
+            <p className="muted">{prog.total - prog.done} sets or steps not ticked. Unticked working sets count as missed.</p>
+            <div className="actions">
+              <button className="primary" disabled={finishing} onClick={finish}>Finish anyway</button>
+              <button onClick={() => setConfirmFinish(false)}>Keep going</button>
+            </div>
+          </div>
+        ) : (
+          <button className="primary big" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>
+            {finishing ? "Saving…" : "Finish workout"}
+          </button>
+        )}
+        <button className="link-btn danger-link" onClick={discard}>Discard workout</button>
+      </div>
+
+      {rest && (
+        <div className={restLeft <= 0 ? "rest-bar ready" : "rest-bar"} role="status">
+          <div className="rest-bar-fill" style={{ width: `${Math.min(100, ((rest.total - Math.max(0, restLeft)) / rest.total) * 100)}%` }} />
+          <span className="rest-bar-clock">{restLeft > 0 ? clock(restLeft) : "Go"}</span>
+          <span className="rest-bar-label">{rest.label}</span>
+          <button onClick={() => setRest({ ...rest, endAt: rest.endAt - 30_000, total: Math.max(30, rest.total - 30) })} aria-label="30 seconds less">−30</button>
+          <button onClick={() => setRest({ ...rest, endAt: rest.endAt + 30_000, total: rest.total + 30 })} aria-label="30 seconds more">+30</button>
+          <button onClick={() => setRest(null)} aria-label="Hide rest timer"><CloseIcon /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StepRow({ step, onToggle, onTimer }: { step: Extract<WorkoutBlock, { type: "step" }>; onToggle: () => void; onTimer: (secs: number) => void }) {
+  return (
+    <div className={step.done ? "step-row done" : "step-row"}>
+      <button className={step.done ? "check on" : "check"} aria-pressed={step.done} aria-label={step.done ? `Undo ${step.name}` : `Done: ${step.name}`} onClick={onToggle}>
+        <CheckIcon />
+      </button>
+      <span className="step-name">
+        {step.name}
+        {step.target && <span className="mono muted"> · {step.target}</span>}
+      </span>
+      {step.seconds ? <button className="timer-btn" onClick={() => onTimer(step.seconds!)}>{clock(step.seconds)}</button> : null}
+    </div>
+  );
+}

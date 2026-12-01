@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CameraIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { ClaudeLabel } from "../components/Brand";
+import { CameraSheet } from "../components/Camera";
 import { MEAL_PROMPT, parseMealEstimate, type MealEstimate } from "../engine/photos";
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
@@ -57,19 +58,19 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
   const [estimating, setEstimating] = useState(false);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
-  const camera = useRef<HTMLInputElement>(null);
+  const [shooting, setShooting] = useState(false);
   const sample = runtime?.sample ?? null;
 
-  // Today's camera button opens Fuel straight into the photo picker.
+  // Today's camera button opens Fuel straight into the camera.
   useEffect(() => {
     if (startPhoto && sample) {
-      camera.current?.click();
+      setShooting(true);
       onPhotoStarted?.();
     }
   }, [startPhoto, sample, onPhotoStarted]);
 
   /** FU-4: Claude estimates the meal from a photo; you confirm or edit. */
-  async function estimateFrom(file: File | undefined) {
+  async function estimateFrom(file: Blob | undefined) {
     if (!file || !sample) return;
     setPhotoErr(null);
     setEstimate(null);
@@ -118,13 +119,23 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           <div className="actions">
             <button className="primary go" onClick={() => { setPrefill(null); setAdding(true); }}>Add meal</button>
             {sample && (
-              <button onClick={() => camera.current?.click()} disabled={estimating} aria-label="Estimate a meal from a photo">
+              <button onClick={() => setShooting(true)} disabled={estimating} aria-label="Estimate a meal from a photo">
                 <CameraIcon /> {estimating ? "Claude is looking…" : "Photo"}
               </button>
             )}
           </div>
         )}
-        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => estimateFrom(e.target.files?.[0] ?? undefined).then(() => (e.target.value = ""))} />
+        {shooting && (
+          <CameraSheet
+            eyebrow="Fuel"
+            title="Photo of your meal"
+            onClose={() => setShooting(false)}
+            onPhoto={(blob) => {
+              setShooting(false);
+              void estimateFrom(blob);
+            }}
+          />
+        )}
         {photoErr && <p className="error">{photoErr}</p>}
       </article>
 

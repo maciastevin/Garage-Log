@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { POSES, type LogEntry, type Pose } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay, localToday } from "../engine/dates";
@@ -8,6 +8,7 @@ import { driveViewUrl, ensurePhotosFolder, loadPhoto, shrinkImage, uploadPhoto }
 import { ClaudeLabel } from "./Brand";
 import { CloseIcon, LockIcon } from "./Icons";
 import { PoseOutline, POSE_TIPS } from "./PoseOutline";
+import { CameraSheet } from "./Camera";
 
 /** GL-7: the line every photo screen shows. */
 export function LockLine() {
@@ -64,14 +65,14 @@ export function PhotoCapture({ onClose }: { onClose: () => void }) {
   const [shots, setShots] = useState<Partial<Record<Pose, { blob: Blob; url: string }>>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const [shooting, setShooting] = useState(false);
   const pose = POSES[i];
   const shot = shots[pose];
   const allTaken = POSES.every((p) => shots[p]);
 
   useEffect(() => () => Object.values(shots).forEach((s) => s && URL.revokeObjectURL(s.url)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function pick(file: File | undefined) {
+  async function pick(file: Blob | undefined) {
     if (!file) return;
     const blob = await shrinkImage(file);
     setShots((s) => {
@@ -126,22 +127,33 @@ export function PhotoCapture({ onClose }: { onClose: () => void }) {
           <PoseOutline pose={pose} />
         </div>
         <p className="muted">{POSE_TIPS[pose]} Same spot and light each time; match the outline.</p>
-        <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0] ?? undefined).then(() => (e.target.value = ""))} />
+        {shooting && (
+          <CameraSheet
+            eyebrow={`Photo ${i + 1} of 3`}
+            title={pose}
+            overlay={<PoseOutline pose={pose} />}
+            onClose={() => setShooting(false)}
+            onPhoto={async (blob) => {
+              await pick(blob);
+              setShooting(false);
+            }}
+          />
+        )}
         {err && <p className="error">{err}</p>}
         {busy ? (
           <p className="mono muted">{busy}</p>
         ) : allTaken ? (
           <>
             <button className="primary big" onClick={save}>Save to Drive</button>
-            <button className="link-btn" onClick={() => input.current?.click()}>Retake {pose}</button>
+            <button className="link-btn" onClick={() => setShooting(true)}>Retake {pose}</button>
           </>
         ) : shot ? (
           <div className="actions">
             <button className="primary big" onClick={() => setI(Math.min(2, i + 1))}>Next: {POSES[Math.min(2, i + 1)]}</button>
-            <button className="link-btn" onClick={() => input.current?.click()}>Retake</button>
+            <button className="link-btn" onClick={() => setShooting(true)}>Retake</button>
           </div>
         ) : (
-          <button className="primary big" onClick={() => input.current?.click()}>Take {pose} photo</button>
+          <button className="primary big" onClick={() => setShooting(true)}>Take {pose} photo</button>
         )}
       </div>
     </div>

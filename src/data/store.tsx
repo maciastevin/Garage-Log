@@ -4,6 +4,7 @@ import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
+import { logError } from "../lib/errors";
 import { allDoneSets, exerciseRecords, liftResult, newBests, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
@@ -143,6 +144,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         (msg) => {
           clearTimeout(timer);
           setError(msg);
+          logError(`reading ${c}`, msg);
         }
       )
     );
@@ -176,6 +178,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return await p;
     } catch (e) {
       setError(dbMessage(e));
+      logError("saving data", e);
       throw e;
     }
   }, []);
@@ -188,7 +191,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return b;
     };
     const activity = (text: string) =>
-      need().set("activity", newId("a-"), { at: nowIso(), who: "me", text }).catch(() => {});
+      need().set("activity", newId("a-"), { at: nowIso(), who: "me", text }).catch((e) => logError("activity log", e));
 
     return {
       updateItem: (id, patch) =>

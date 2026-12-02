@@ -9,6 +9,8 @@ import { GarminAttach } from "./GarminAttach";
 import { EffortPicker } from "./Coach";
 import { deloadRest, setOneWentBadly } from "../engine/readiness";
 import { stallFor } from "../engine/stalls";
+import { platesPerSide, platesText } from "../engine/plates";
+import { logError } from "../lib/errors";
 import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
@@ -30,6 +32,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const [finishing, setFinishing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [effort, setEffort] = useState<number | undefined>(initial.effort);
+  // D4: a failed save shows on screen and retries, instead of failing silently.
+  const [unsaved, setUnsaved] = useState(false);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fired = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -49,10 +54,24 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const update = (next: Workout) => {
     setW(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => actions.saveWorkout(next).catch(() => {}), 600);
+    saveTimer.current = setTimeout(() => persist(next), 600);
   };
+  const latest = useRef(initial);
+  latest.current = w;
+  function persist(next: Workout) {
+    actions
+      .saveWorkout(next)
+      .then(() => setUnsaved(false))
+      .catch((e) => {
+        logError("workout save", e);
+        setUnsaved(true);
+        if (retryTimer.current) clearTimeout(retryTimer.current);
+        retryTimer.current = setTimeout(() => persist(latest.current), 10_000);
+      });
+  }
   useEffect(() => () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (retryTimer.current) clearTimeout(retryTimer.current);
   }, []);
 
   const restLeft = rest ? Math.ceil((rest.endAt - now) / 1000) : 0;
@@ -143,7 +162,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             </article>
           ))}
           <article className="card">
-            <EffortPicker value={effort} onPick={(v) => { setEffort(v); actions.rateWorkout(w.id, v).catch(() => {}); }} label="How hard was the whole session?" />
+            <EffortPicker value={effort} onPick={(v) => { setEffort(v); actions.rateWorkout(w.id, v).catch((e) => logError("effort rating", e)); }} label="How hard was the whole session?" />
           </article>
           <GarminAttach workout={{ ...w, status: "finished" }} />
           <button className="primary big" onClick={onClose}>Done</button>
@@ -160,6 +179,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
         <div className="wk-head-main">
           <span className="wk-clock" aria-label={`Elapsed ${clock(elapsed)}`}>{clock(elapsed)}</span>
           <span className="wk-title">{w.title} · {prog.done}/{prog.total}</span>
+          {unsaved && <span className="unsaved-chip" role="status">Not saved · retrying</span>}
         </div>
         <button className="wk-finish" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>Finish</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close (keeps your progress)"><CloseIcon /></button>
@@ -256,6 +276,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                                 onType={(v) => editSet(i, si, { reps: v != null ? Math.round(v) : undefined })}
                               />
                             </div>
+                            {b.method === "two-set" && weight != null && <PlateLine exerciseId={b.exerciseId} weight={kgToLiftUnit(weight, unit)} unit={unit} />}
                             <button className="primary big done-set" onClick={() => toggleSet(i, si)}>
                               <CheckIcon /> Done set
                             </button>
@@ -371,6 +392,37 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           <button onClick={() => setRest(null)} aria-label="Hide rest timer"><CloseIcon /></button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** P2: plates per side for the set's weight. Bar on/off is remembered per exercise on this phone. */
+function PlateLine({ exerciseId, weight, unit }: { exerciseId: string; weight: number; unit: "lb" | "kg" }) {
+  const key = `garage-log:bar:${exerciseId}`;
+  const [bar, setBar] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const barWeight = unit === "lb" ? 45 : 20;
+  const r = platesPerSide(weight, unit, bar ? barWeight : 0);
+  if (!r) return null;
+  const toggle = () => {
+    const next = !bar;
+    setBar(next);
+    try {
+      localStorage.setItem(key, next ? "1" : "0");
+    } catch {
+      /* private mode: just this session */
+    }
+  };
+  return (
+    <div className="plate-line">
+      <span className="mono muted">Per side</span>
+      <span className="plate-list">{r.plates.length ? platesText(r.plates) : "bar only"}{r.left ? ` · ${r.left} ${unit} can't be loaded` : ""}</span>
+      <button className="link-btn" onClick={toggle} aria-pressed={bar}>{bar ? `with ${barWeight} ${unit} bar` : "no bar"}</button>
     </div>
   );
 }

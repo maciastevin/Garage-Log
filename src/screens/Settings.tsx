@@ -13,6 +13,8 @@ import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garmin
 import { saveFile } from "../lib/download";
 import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
+import { DataCheckSection, ProblemsSection } from "../components/Health";
+import { AboutSection } from "../components/Version";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
@@ -89,6 +91,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <DriveSection />
         <GarminSection />
         <DataSection />
+        <DataCheckSection />
+        <ProblemsSection />
+        <AboutSection />
         <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
     </div>
@@ -609,6 +614,12 @@ function DataSection() {
         </label>
       </div>
       {msg && <p className="muted">{msg}</p>}
+      <p className="muted">
+        {state.settings.backup?.lastAt
+          ? `Automatic backup to Google Drive ("Garage Log Backups") weekly; last on ${new Date(state.settings.backup.lastAt).toLocaleDateString([], { month: "short", day: "numeric" })}.`
+          : "An automatic backup goes to Google Drive (\"Garage Log Backups\") once a week."}
+        {state.settings.backup?.error ? ` Last try failed: ${state.settings.backup.error}` : ""}
+      </p>
     </article>
   );
 }

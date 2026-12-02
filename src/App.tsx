@@ -12,6 +12,8 @@ import Fuel from "./screens/Fuel";
 import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
 import Today from "./screens/Today";
+import { UpdateBanner, WhatsNew } from "./components/Version";
+import { useAutoBackup } from "./lib/autoBackup";
 
 type Tab = "today" | "plan" | "fuel" | "progress" | "log";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -34,6 +36,7 @@ function Shell() {
   const { runtime, loading, stale, error, setError } = useData();
   useGarminSync();
   useSheetSync();
+  useAutoBackup();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bodyOpen, setBodyOpen] = useState(false);
@@ -68,6 +71,8 @@ function Shell() {
           <button className="link-btn" onClick={() => setError(null)}>Dismiss</button>
         </div>
       )}
+      <UpdateBanner />
+      <WhatsNew />
       {stale && !error && <div className="banner subtle">Can't reach your other devices right now. Keep logging; it syncs when you're back online.</div>}
 
       <main className="content">

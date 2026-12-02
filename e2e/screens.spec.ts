@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import { hack, legDay, seed, settings } from "./seed";
+
+test("Today shows the session and the readiness check", async ({ page }) => {
+  await seed(page, { settings, items: legDay, exercises: hack });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Legs (gym)" })).toBeVisible();
+  await expect(page.getByText("How are you today?")).toBeVisible();
+});
+
+test("Start workout: Done all, plates per side, finish saves the lift", async ({ page }) => {
+  await seed(page, { settings, items: legDay, exercises: hack });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Done all" }).first().click();
+  await expect(page.locator(".plate-line")).toContainText("Per side");
+  const act = page.locator(".active-set");
+  for (let k = 0; k < 6 && (await act.count()); k++) {
+    await act.getByRole("button", { name: /Done set/ }).click();
+    await page.locator(".rest-bar button[aria-label='Hide rest timer']").click().catch(() => undefined);
+  }
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  const anyway = page.getByRole("button", { name: "Finish anyway" });
+  if (await anyway.isVisible().catch(() => false)) await anyway.click();
+  // The summary stays up after the session turns done (it used to vanish with the session card).
+  await expect(page.getByText("Workout done", { exact: false })).toBeVisible();
+  await expect(page.getByRole("group", { name: /How hard was the whole session/ })).toBeVisible();
+});
+
+test("Fuel offers the same meal as yesterday", async ({ page }) => {
+  const logs = { m1: { id: "m1", date: "2026-12-06", kind: "meal", title: "Oats and whey", kcal: 520, proteinG: 45, time: "07:30", createdAt: "2026-12-06T13:30:00Z", source: "app" } };
+  await seed(page, { settings, logs });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fuel" }).click();
+  await page.getByRole("button", { name: /Same as yesterday/ }).click();
+  await expect(page.locator(".meals")).toContainText("Oats and whey");
+});
+
+test("Log, Progress and Learn open", async ({ page }) => {
+  await seed(page, { settings });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Log" }).click();
+  await expect(page.locator("main")).toBeVisible();
+  await page.getByRole("button", { name: "Progress" }).click();
+  await expect(page.getByRole("heading", { name: "Progress" })).toBeVisible();
+  await page.locator(".menu-btn").click();
+  await page.locator(".menu-item").first().click();
+  await expect(page.getByRole("heading", { name: "Learn" })).toBeVisible();
+  await expect(page.getByText("Suggest a topic")).toBeVisible();
+});
+
+test("Settings shows the version and a clean data check", async ({ page }) => {
+  await seed(page, { settings });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile and settings" }).click();
+  await expect(page.getByText(/^Version /)).toBeVisible();
+  await expect(page.getByText(/All clear/)).toBeVisible();
+});

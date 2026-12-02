@@ -1,4 +1,4 @@
-import type { LogEntry, PlanItem, Step } from "../data/model";
+import { KG_PER_LB, type LogEntry, type PlanItem, type Step } from "../data/model";
 import { prescribe } from "./progression";
 import type { Exercise, Prescription, SessionKind, SetResult } from "./types";
 
@@ -225,4 +225,40 @@ export function previousSets(logs: LogEntry[], exerciseId: string, beforeDate: s
     .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
   if (!last) return [];
   return last.allSets?.length ? last.allSets : last.sets ?? [];
+}
+
+// ---------- Runner helpers ----------
+
+export interface NextUp {
+  /** Index into w.blocks. */
+  block: number;
+  /** Set index for a lift. */
+  set?: number;
+}
+
+const SECTION_ORDER: Step["section"][] = ["warmup", "main", "finish"];
+
+/** The first thing not done yet, in the order the runner shows it (warm up, main, finish). */
+export function nextUp(w: Workout): NextUp | null {
+  for (const sec of SECTION_ORDER) {
+    for (let i = 0; i < w.blocks.length; i++) {
+      const b = w.blocks[i];
+      if (sectionOf(b) !== sec) continue;
+      if (b.type === "step") {
+        if (!b.done) return { block: i };
+      } else {
+        const si = b.sets.findIndex((s) => !s.done);
+        if (si >= 0) return { block: i, set: si };
+      }
+    }
+  }
+  return null;
+}
+
+/** One plate step up or down (5 lb or 2.5 kg in the lifter's unit), snapped to the step; returns kg. */
+export function nudgeWeightKg(kg: number | undefined, unit: "lb" | "kg", dir: 1 | -1): number {
+  const step = unit === "lb" ? 5 : 2.5;
+  const shown = kg == null ? 0 : unit === "lb" ? kg / KG_PER_LB : kg;
+  const next = Math.max(0, Math.round(shown / step) * step + dir * step);
+  return Math.round((unit === "lb" ? next * KG_PER_LB : next) * 100) / 100;
 }

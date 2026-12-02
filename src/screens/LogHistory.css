@@ -1,0 +1,27 @@
+/* Log v2: Strava-style week grid, entries grouped by day */
+.week-grid { padding: 12px 10px 10px; }
+.grid-row { display: grid; grid-template-columns: 54px repeat(7, 1fr) 52px; align-items: center; gap: 2px; }
+.grid-head span { text-align: center; font-size: 0.66rem; padding-bottom: 4px; }
+.grid-week { font-size: 0.66rem; white-space: nowrap; }
+.grid-total { font-size: 0.72rem; text-align: right; color: var(--text-2); }
+.grid-cell { display: grid; place-items: center; height: 40px; min-height: 40px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; }
+.grid-cell:disabled { opacity: 0.25; }
+.grid-cell.selected { border-color: var(--text-2); background: var(--surface-2); }
+.grid-cell.today .grid-dot.s0 { box-shadow: 0 0 0 1.5px var(--accent) inset; width: 10px; height: 10px; }
+.grid-dot { display: block; border-radius: 50%; background: var(--good); }
+.grid-dot.s0 { width: 4px; height: 4px; background: var(--line); }
+.grid-dot.s1 { width: 12px; height: 12px; }
+.grid-dot.s2 { width: 20px; height: 20px; }
+.grid-dot.s3 { width: 28px; height: 28px; }
+.grid-note { margin: 8px 0 0; font-size: 0.66rem; text-align: center; }
+
+.day-group { margin: 14px 0 0; }
+.day-head { font-family: var(--font-mono); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin: 0 0 6px; }
+.day-group .history { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.entry-card { padding: 12px 14px; margin: 0; }
+.entry-title { font-size: 1.25rem; margin: 8px 0 2px; }
+.entry-card p { margin: 4px 0; }
+.grid-row { grid-template-columns: 58px repeat(7, 1fr) 50px; }
+.week-grid .grid-week { font-size: 0.62rem; letter-spacing: 0.02em; }
+.week-grid .grid-note { font-size: 0.6rem; letter-spacing: 0.04em; }
+.week-grid .grid-total { font-size: 0.66rem; letter-spacing: 0.02em; }

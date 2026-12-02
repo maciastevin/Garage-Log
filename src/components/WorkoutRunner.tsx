@@ -6,6 +6,9 @@ import { kgToLiftUnit, liftToKg } from "../lib/units";
 import { HowLink } from "./HowLink";
 import { CheckIcon, CloseIcon } from "./Icons";
 import { GarminAttach } from "./GarminAttach";
+import { EffortPicker } from "./Coach";
+import { deloadRest, setOneWentBadly } from "../engine/readiness";
+import { stallFor } from "../engine/stalls";
 import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
@@ -26,6 +29,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const [summary, setSummary] = useState<{ lift: string; outcome: string; bests: string[] }[] | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [effort, setEffort] = useState<number | undefined>(initial.effort);
   const fired = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -138,6 +142,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
               <p>{s.outcome}</p>
             </article>
           ))}
+          <article className="card">
+            <EffortPicker value={effort} onPick={(v) => { setEffort(v); actions.rateWorkout(w.id, v).catch(() => {}); }} label="How hard was the whole session?" />
+          </article>
           <GarminAttach workout={{ ...w, status: "finished" }} />
           <button className="primary big" onClick={onClose}>Done</button>
         </div>
@@ -161,7 +168,17 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
         <div className="wk-progress" aria-hidden="true"><span style={{ width: `${prog.total ? (prog.done / prog.total) * 100 : 0}%` }} /></div>
         {sections.map((sec) => (
           <section key={sec}>
-            <h3 className="sub">{SECTION_LABEL[sec]}</h3>
+            <div className="section-head">
+              <h3 className="sub">{SECTION_LABEL[sec]}</h3>
+              {w.blocks.some((b) => sectionOf(b) === sec && b.type === "step" && !b.done) && (
+                <button
+                  className="link-btn"
+                  onClick={() => update({ ...w, blocks: w.blocks.map((b) => (sectionOf(b) === sec && b.type === "step" ? { ...b, done: true } : b)) })}
+                >
+                  Done all
+                </button>
+              )}
+            </div>
             {w.blocks.map((b, i) => {
               if (sectionOf(b) !== sec) return null;
               if (b.type === "step")
@@ -185,6 +202,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                     </p>
                   )}
                   {b.kind !== "work" && <p className="muted small-text">{b.instruction}</p>}
+                  {b.light && <p className="lift-why">{b.light.why}</p>}
+                  {!b.light && b.kind === "work" && (() => {
+                    const ex = state.exercises.find((e) => e.id === b.exerciseId);
+                    const st = ex ? stallFor(state.logs.filter((l) => l.date < w.date), ex) : null;
+                    return st ? <p className="lift-why stall">{st.line}</p> : null;
+                  })()}
                   <div className={b.method === "two-set" ? "set-table weighted" : "set-table"} role="table" aria-label={`${b.name} sets`}>
                     <div className="set-row head" role="row">
                       <span>Set</span>
@@ -266,13 +289,15 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                           <button className={s.done ? "check on" : "check"} aria-pressed={s.done} aria-label={s.done ? `Undo set ${label}` : `Done: set ${label}`} onClick={() => toggleSet(i, si)}>
                             <CheckIcon />
                           </button>
-                          {lastWork && s.done && (
-                            <label className="rir-inline">
-                              Left in the tank
-                              <select value={s.rir ?? 0} onChange={(e) => editSet(i, si, { rir: parseInt(e.target.value, 10) })}>
-                                {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n === 5 ? "5+" : n}</option>)}
-                              </select>
-                            </label>
+                          {s.done && (lastWork || (b.method === "two-set" && (s.tag === "work" || s.tag === "extra"))) && (
+                            <div className="rir-chips" role="group" aria-label={`Set ${label}: reps left in the tank`}>
+                              <span className="mono muted">Left in tank</span>
+                              {[0, 1, 2, 3].map((n) => (
+                                <button key={n} className={s.rir === n || (n === 3 && (s.rir ?? 0) > 3) ? "chip on" : "chip"} aria-pressed={s.rir === n} onClick={() => editSet(i, si, { rir: n })}>
+                                  {n === 3 ? "3+" : n}
+                                </button>
+                              ))}
+                            </div>
                           )}
                         </div>
                         {resting && (
@@ -285,6 +310,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       );
                     })}
                   </div>
+                  {setOneWentBadly(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup) && (
+                    <div className="deload-prompt" role="status">
+                      <p>Set 1 went badly. Barseagle: deload the rest of this lift (about {unit === "lb" ? "17 lb" : "7.5 kg"} lighter, stop about 5 reps short), then give it 3 days.</p>
+                      <button onClick={() => setBlock(i, deloadRest(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup))}>Deload the rest</button>
+                    </div>
+                  )}
                   {b.kind !== "test" && <button className="link-btn" onClick={() => addSet(i)}>+ Add set</button>}
                 </article>
               );

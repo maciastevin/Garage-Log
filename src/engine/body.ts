@@ -131,3 +131,53 @@ export function changeOver(readings: DayValue[], days = 14): { delta: number; da
   if (!base) return null;
   return { delta: Math.round((last.value - base.value) * 10) / 10, days: daysBetween(base.date, last.date) };
 }
+
+/**
+ * R8: US Navy body-fat estimate for men from a tape: 86.010·log10(waist − neck) − 70.041·log10(height) + 36.76
+ * (inches). Null when the numbers can't work.
+ */
+export function navyBodyFat(waistIn: number, neckIn: number, heightIn: number): number | null {
+  if (!(waistIn > neckIn) || !(heightIn > 0)) return null;
+  const v = 86.01 * Math.log10(waistIn - neckIn) - 70.041 * Math.log10(heightIn) + 36.76;
+  return v > 2 && v < 60 ? Math.round(v * 10) / 10 : null;
+}
+
+export interface FatCheck {
+  latest: number;
+  /** Average of the earlier readings it's compared with (same scale, last 14 days). */
+  usual: number | null;
+  jump: number | null;
+  navy: number | null;
+  warn: boolean;
+  line: string;
+}
+
+/**
+ * R8: a sanity check on the latest scale body-fat reading. Smart scales swing with water; a jump of more
+ * than 2 points from the same scale's recent average, or a gap of more than 3 points from the tape estimate,
+ * means "trust the trend, not this number".
+ */
+export function bodyFatCheck(logs: LogEntry[], heightIn?: number): FatCheck | null {
+  const readings = logs
+    .filter((l) => l.kind === "weigh-in" && (l.bodyFatPct ?? 0) > 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+  const last = readings[readings.length - 1];
+  if (!last) return null;
+  const scale = (l: LogEntry) => l.scale?.trim().toLowerCase() ?? "";
+  const from = addDays(last.date, -14);
+  const earlier = readings.filter((l) => l !== last && l.date >= from && l.date < last.date && scale(l) === scale(last));
+  const usual = earlier.length ? Math.round((earlier.reduce((t, l) => t + l.bodyFatPct!, 0) / earlier.length) * 10) / 10 : null;
+  const jump = usual != null ? Math.round((last.bodyFatPct! - usual) * 10) / 10 : null;
+  const tape = [...logs].filter((l) => l.kind === "weigh-in" && l.waistIn && l.neckIn).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const navy = tape && heightIn ? navyBodyFat(tape.waistIn!, tape.neckIn!, heightIn) : null;
+  const jumpy = jump != null && Math.abs(jump) > 2;
+  const off = navy != null && Math.abs(navy - last.bodyFatPct!) > 3;
+  const line = jumpy
+    ? `${last.bodyFatPct}% is ${Math.abs(jump!)} points ${jump! > 0 ? "above" : "below"} this scale's recent average. Scales swing with water: trust the trend.`
+    : off
+      ? `The scale says ${last.bodyFatPct}%; your tape estimate says ${navy}%. Use one method and watch its trend.`
+      : navy != null
+        ? `Scale ${last.bodyFatPct}%, tape estimate ${navy}%: close enough.`
+        : `Scale reads ${last.bodyFatPct}%. Add a waist and neck measurement to cross-check it.`;
+  return { latest: last.bodyFatPct!, usual, jump, navy, warn: jumpy || off, line };
+}

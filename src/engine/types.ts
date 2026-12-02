@@ -44,11 +44,12 @@ export interface Exercise {
 export interface SetResult {
   reps: number;
   weightKg?: number;
-  /** Reps in reserve on this set (used on the last Bodyweight Method set). */
+  /** Reps in reserve on this set (progression reads the last Bodyweight Method set; the rest are for stalls and review). */
   rir?: number;
 }
 
-export type SessionKind = "test" | "work" | "find";
+/** light: a lighter day (readiness, pain or an in-session deload); the working weight stays. */
+export type SessionKind = "test" | "work" | "find" | "light";
 
 export interface SessionLog {
   id: string;

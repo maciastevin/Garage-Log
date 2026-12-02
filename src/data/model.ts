@@ -87,7 +87,8 @@ export interface ActivityEntry {
   text: string;
 }
 
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set";
+/** readiness: the morning check (R4) · benchmark: a test result (R2) · checkin: the weekly check-in decision (R5). */
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set" | "readiness" | "benchmark" | "checkin";
 
 export interface LogEntry {
   id: string;
@@ -122,6 +123,8 @@ export interface LogEntry {
   distanceMi?: number;
   durationMin?: number;
   avgHr?: number;
+  /** R3: how hard it felt, 0–10 (runs and routines; workouts keep theirs on the workout). */
+  effort?: number;
   // weigh-in (canonical units: pounds)
   weightLb?: number;
   bodyFatPct?: number;
@@ -130,6 +133,9 @@ export interface LogEntry {
   muscleMassLb?: number;
   /** Which scale took this weigh-in (e.g. "Renpho bathroom", "Gym InBody"). Different scales read differently. */
   scale?: string;
+  /** R8: tape measurements in inches (waist at the navel; neck below the Adam's apple). */
+  waistIn?: number;
+  neckIn?: number;
   // meal (title = what you ate)
   kcal?: number;
   proteinG?: number;
@@ -145,6 +151,13 @@ export interface LogEntry {
   photos?: Partial<Record<Pose, string>>;
   /** BD-5: Claude's note comparing this set with earlier ones; pending until you confirm it. */
   claudeNote?: { text: string; status: "pending" | "confirmed"; comparedWith?: string };
+  /** readiness (R4). */
+  readiness?: import("../engine/readiness").Readiness;
+  /** benchmark (R2): which test and the result (seconds for holds and times, kg per hand for the carry). */
+  benchmarkId?: string;
+  value?: number;
+  /** checkin (R5): week checked, what was proposed and what Tevin chose. */
+  checkin?: { weekOf: string; proposedKcal: number | null; previousKcal?: number; decision: "accept" | "keep" | "claude"; summary: string };
   /** Set when Claude estimated it (FU-4); pending until confirmed. */
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
 }
@@ -180,6 +193,12 @@ export interface Settings {
   /** Drive folder "Garage Log Photos" (BD-4). */
   photosFolderId?: string;
   /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
+  /** R6: easy runs stay under this heart rate. */
+  easyHrCap?: number;
+  /** R8: height in inches, for the waist/neck body-fat estimate. */
+  heightIn?: number;
+  /** R10: "Not feeling 100%" mode, dates inclusive. */
+  easyMode?: { from: string; until: string; reason: "sick" | "run-down" | "injury" | "busy" };
   sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
 }
 

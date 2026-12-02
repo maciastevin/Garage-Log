@@ -11,6 +11,7 @@ import { formatDay } from "../engine/dates";
 import { goalProgress, qualityHeadlines, raceReadiness, GOAL_MEASURES } from "../engine/plan";
 import { QualityTag } from "../components/Brand";
 import { progressInsights } from "../engine/insights";
+import { BenchmarksCard, LoadCard } from "../components/Coach";
 import "./Progress.css";
 
 export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
@@ -101,12 +102,16 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         </article>
       )}
 
+      <LoadCard today={localToday()} />
+
       <div className="tiles">
         <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
         <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">weight · 7-day avg</span></div>
       </div>
+
+      <BenchmarksCard today={localToday()} />
 
       <article className="card">
         <h2>Road to the 2-Set Method</h2>

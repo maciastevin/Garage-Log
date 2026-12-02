@@ -1,0 +1,90 @@
+import type { LogEntry, Settings } from "../data/model";
+import { dailyReadings, rollingAverage } from "./body";
+import { addDays, weekStart } from "./dates";
+import { PACES, measuredTdee } from "./targets";
+
+/**
+ * Weekly check-in (audit R5): last week's trend, intake and a calorie proposal, shown on Sundays.
+ * Proposal rules (adaptive, like MacroFactor's): with measured maintenance, target = maintenance minus the
+ * pace's deficit; without it, nudge by 100 kcal when the loss is under half or over 1.5× the pace.
+ * A change is never more than 200 kcal a week, and nothing changes while intake is far off the target
+ * (hit the target first). Rounded to 25 kcal.
+ */
+
+export const MAX_STEP = 200;
+const r25 = (n: number) => Math.round(n / 25) * 25;
+
+export interface CheckIn {
+  weekOf: string;
+  weightNow: number | null;
+  weightChange: number | null;
+  goalChange: number | null;
+  intakeAvg: number | null;
+  intakeDays: number;
+  currentKcal: number | null;
+  proposedKcal: number | null;
+  reason: string;
+}
+
+/** The week a check-in on `today` covers: the Monday of today's week. */
+export const checkinWeek = (today: string) => weekStart(today);
+
+export function weeklyCheckIn(logs: LogEntry[], settings: Settings, today: string, weekOf = checkinWeek(today)): CheckIn {
+  const avg = rollingAverage(dailyReadings(logs, "weightLb"));
+  const at = (d: string) => [...avg].reverse().find((a) => a.date <= d && a.date > addDays(d, -4));
+  const now = at(today);
+  const before = at(addDays(today, -7));
+  const weightChange = now && before ? Math.round((now.value - before.value) * 10) / 10 : null;
+  const calc = settings.targets?.calc;
+  const goalChange = now && calc ? -Math.round(now.value * PACES[calc.pace] * 10) / 10 : null;
+
+  const from = addDays(today, -6);
+  const days = new Map<string, number>();
+  for (const l of logs) if (l.kind === "meal" && l.kcal && l.date >= from && l.date <= today) days.set(l.date, (days.get(l.date) ?? 0) + l.kcal);
+  const intakeDays = days.size;
+  const intakeAvg = intakeDays ? Math.round([...days.values()].reduce((a, b) => a + b, 0) / intakeDays) : null;
+  const currentKcal = settings.targets?.kcal ?? null;
+
+  const base = { weekOf, weightNow: now ? Math.round(now.value * 10) / 10 : null, weightChange, goalChange, intakeAvg, intakeDays, currentKcal };
+  const keep = (reason: string) => ({ ...base, proposedKcal: null, reason });
+
+  if (currentKcal == null) return keep("No calorie target yet. Set one with the calculator in Settings → Targets.");
+  if (intakeDays < 4) return keep(`Only ${intakeDays} day${intakeDays === 1 ? "" : "s"} of meals logged this week. Log 4+ days to adjust.`);
+  if (weightChange == null) return keep("Not enough weigh-ins to see a trend. Weigh in most mornings.");
+  if (intakeAvg != null && Math.abs(intakeAvg - currentKcal) > currentKcal * 0.1) {
+    return keep(`You averaged ${intakeAvg.toLocaleString()} kcal against ${currentKcal.toLocaleString()}. Hit the target for a week before changing it.`);
+  }
+  const clamp = (k: number) => r25(Math.max(currentKcal - MAX_STEP, Math.min(currentKcal + MAX_STEP, k)));
+  const tdee = measuredTdee(logs, today);
+  if (tdee && goalChange != null) {
+    const target = clamp(tdee.tdee + (goalChange * 3500) / 7);
+    if (Math.abs(target - currentKcal) < 50) return keep(`On pace (${fmt(weightChange)} lb vs ${fmt(goalChange)} goal). Measured maintenance ≈ ${tdee.tdee.toLocaleString()} kcal.`);
+    return { ...base, proposedKcal: target, reason: `Measured maintenance ≈ ${tdee.tdee.toLocaleString()} kcal over ${tdee.intakeDays} logged days; ${target.toLocaleString()} keeps your ${fmt(goalChange)} lb/week pace.` };
+  }
+  if (goalChange == null || goalChange >= 0) return keep(`Weight ${fmt(weightChange)} lb this week. No pace set, so the target stays.`);
+  if (weightChange > goalChange * 0.5) {
+    return { ...base, proposedKcal: clamp(currentKcal - 100), reason: weightChange >= 0 ? `Weight ${fmt(weightChange)} lb vs a ${Math.abs(goalChange)} lb/week loss goal: 100 kcal less.` : `Lost ${Math.abs(weightChange)} lb vs a ${Math.abs(goalChange)} lb goal: 100 kcal less.` };
+  }
+  if (weightChange < goalChange * 1.5) {
+    return { ...base, proposedKcal: clamp(currentKcal + 100), reason: `Lost ${Math.abs(weightChange)} lb, faster than the ${Math.abs(goalChange)} lb goal: 100 kcal more to protect muscle.` };
+  }
+  return keep(`On pace: ${fmt(weightChange)} lb vs ${fmt(goalChange)} goal. Same target.`);
+}
+
+const fmt = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** The check-in decision for a week, if made. */
+export function checkinDone(logs: LogEntry[], weekOf: string): LogEntry | undefined {
+  return logs.find((l) => l.kind === "checkin" && l.checkin?.weekOf === weekOf);
+}
+
+/** Show the check-in on Sunday, and on Monday if last week's wasn't done. */
+export function checkinDue(logs: LogEntry[], today: string): string | null {
+  const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+  if (dow === 0) return checkinDone(logs, checkinWeek(today)) ? null : checkinWeek(today);
+  if (dow === 1) {
+    const last = checkinWeek(addDays(today, -1));
+    return checkinDone(logs, last) ? null : last;
+  }
+  return null;
+}

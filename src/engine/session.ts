@@ -54,6 +54,11 @@ export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]
     const next = applyBodyweightTest(ex.state, max);
     state = next;
     outcome = `New max ${max}. Working sets: 4 × ${next.repsPerSet}.`;
+  } else if (kind === "light") {
+    outcome =
+      ex.state.method === "two-set" && ex.state.weightKg != null
+        ? `Lighter day logged. Working weight stays ${weightText(ex.state.weightKg, unit)}.`
+        : "Lighter day logged. Same prescription next time.";
   } else if (ex.state.method === "bodyweight") {
     const r = progressBodyweight(ex.state, sets);
     state = r.state;
@@ -119,6 +124,7 @@ export function replaceResultLine(results: string, prefix: string, line: string 
 
 export function summarizeSets(name: string, kind: SessionKind, sets: SetResult[], unit: "lb" | "kg" = "kg"): string {
   if (kind === "test") return `${name}: max ${sets[0]?.reps ?? 0}`;
+  if (kind === "light") return `${name} (lighter): ${sets.map((s) => (s.weightKg ? `${s.reps} @ ${weightText(s.weightKg, unit)}` : `${s.reps}`)).join(", ")}`;
   if (kind === "find") return `${name}: found ${sets.map((s) => `${s.reps} @ ${weightText(s.weightKg ?? 0, unit)}`).join(", ")}`;
   const body = sets.map((s) => (s.weightKg ? `${s.reps} @ ${weightText(s.weightKg, unit)}` : `${s.reps}`)).join(", ");
   const last = sets[sets.length - 1];

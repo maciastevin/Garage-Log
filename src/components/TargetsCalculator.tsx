@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
 import { KG_PER_LB } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, latestAverage } from "../engine/body";
+import { bodyFatCheck, dailyReadings, latestAverage } from "../engine/body";
 import { addDays, formatDay, localToday, weekStart } from "../engine/dates";
 import { JOBS, PACES, measuredTdee, planTargets, type DayJob, type Pace } from "../engine/targets";
 import "./TargetsCalculator.css";
@@ -34,6 +34,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
 
   const show = (lb: number) => (kg ? Math.round(lb * KG_PER_LB * 10) / 10 : Math.round(lb * 10) / 10);
   const [weight, setWeight] = useState(weightAvg ? String(show(weightAvg.value)) : "");
+  const fatCheck = bodyFatCheck(state.logs, s.heightIn);
   const [fat, setFat] = useState(fatAvg ? String(Math.round(fatAvg.value * 10) / 10) : "");
   const [goal, setGoal] = useState(String(saved?.goalBodyFatPct ?? s.targets?.bodyFatPct ?? 10));
   const [pace, setPace] = useState<Pace>(saved?.pace ?? "steady");
@@ -84,6 +85,14 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
           <label className="set">
             <span>Body fat (%){fatAvg ? " · 7-day avg" : ""}</span>
             <input inputMode="decimal" value={fat} onChange={(e) => setFat(e.target.value)} />
+            {fatCheck?.warn && (
+              <span className="calc-warn">
+                {fatCheck.line}
+                {fatCheck.navy != null && (
+                  <button type="button" className="link-btn" onClick={() => setFat(String(fatCheck.navy))}>Use tape {fatCheck.navy}%</button>
+                )}
+              </span>
+            )}
           </label>
           <label className="set">
             <span>Goal body fat (%)</span>

@@ -11,6 +11,7 @@ import { dailyReadings, latestAverage } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
 import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
+import { burnLine } from "../engine/recovery";
 import "./Fuel.css";
 
 const nowTime = () => {
@@ -167,6 +168,11 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           ) : <span />}
           <span className="mono">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
         </div>
+        {(() => {
+          const g = state.recovery.find((r) => r.date === date);
+          const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today);
+          return line ? <p className="mono muted macro-extra">{line}</p> : null;
+        })()}
         {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {totals.kcal.toLocaleString()} kcal</p>}
         {!targets.kcal && (
           <>

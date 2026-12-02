@@ -145,11 +145,41 @@ describe("recovery", () => {
       return new Response(JSON.stringify(summaries), { status: 200 });
     }) as unknown as typeof fetch;
     const r = await recentRecovery("KEY", 7, f, new Date("2026-12-02T14:00:00Z"));
-    expect(r.sources).toEqual({ sleep: "ok", hrv: "HTTP 403", summaries: "ok" });
+    expect(r.sources).toMatchObject({ sleep: "ok", hrv: "HTTP 403", summaries: "ok" });
     expect(r.days[0]).toMatchObject({ date: "2026-12-02", sleepH: 6.5 });
     expect(calls.some((u) => u.includes("startDate=2026-11-26&endDate=2026-12-02"))).toBe(true);
     expect(calls.some((u) => u.includes("/hrv-service/hrv/daily/2026-11-26/2026-12-02"))).toBe(true);
     expect(r.shapes.sleep).toContain("calendarDate");
+  });
+  it("adds steps and calories from the summary, and steps from the steps service", () => {
+    const sum = [{ calendarDate: "2026-12-02", totalSteps: 8412, dailyStepGoal: 7500, activeKilocalories: 642, totalKilocalories: 2810, restingHeartRate: 54 }];
+    const steps = [
+      { calendarDate: "2026-12-02", totalSteps: 9000, stepGoal: 8000 },
+      { calendarDate: "2026-12-01", totalSteps: 11230, stepGoal: 7500 },
+    ];
+    const days = toRecovery(null, null, sum, steps);
+    expect(days[0]).toEqual({ date: "2026-12-02", restingHr: 54, steps: 8412, stepGoal: 7500, activeKcal: 642, totalKcal: 2810 });
+    expect(days[1]).toEqual({ date: "2026-12-01", steps: 11230, stepGoal: 7500 });
+  });
+  it("falls back to one summary per day for calories", async () => {
+    const calls: string[] = [];
+    const f = (async (url: string) => {
+      calls.push(url);
+      if (url.includes("/token")) return new Response("tok", { status: 200 });
+      if (url.includes("/v2/dailysummaries")) return new Response("", { status: 404 });
+      if (url.includes("/stats/steps/daily/")) return new Response(JSON.stringify([{ calendarDate: "2026-12-02", totalSteps: 5000 }]), { status: 200 });
+      if (url.includes("/socialProfile")) return new Response(JSON.stringify({ displayName: "tevin-1" }), { status: 200 });
+      if (url.includes("/usersummary/daily/tevin-1")) {
+        const d = new URL(url).searchParams.get("calendarDate");
+        return new Response(JSON.stringify({ calendarDate: d, totalKilocalories: 2500, activeKilocalories: 400, totalSteps: 6000, restingHeartRate: 56 }), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await recentRecovery("KEY", 2, f, new Date("2026-12-02T20:00:00Z"));
+    expect(r.sources).toMatchObject({ summaries: "HTTP 404", steps: "ok", profile: "ok", daily: "ok (2/2)" });
+    expect(r.days[0]).toMatchObject({ date: "2026-12-02", steps: 6000, activeKcal: 400, totalKcal: 2500, restingHr: 56 });
+    expect(r.days).toHaveLength(2);
+    expect(calls.filter((u) => u.includes("/usersummary/daily/")).length).toBe(2);
   });
   it("is served as garmin_recovery", async () => {
     const f = (async (url: string) => new Response(url.includes("/token") ? "tok" : JSON.stringify(sleep), { status: 200 })) as unknown as typeof fetch;

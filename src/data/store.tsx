@@ -62,8 +62,8 @@ interface Actions {
   rateWorkout(id: string, effort: number): Promise<void>;
   /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
   saveGarminActivities(list: GarminActivity[]): Promise<number>;
-  /** Garmin sleep/HRV/resting HR: write days that are new or changed. */
-  saveRecovery(days: RecoveryDay[]): Promise<number>;
+  /** Garmin sleep/HRV/resting HR/steps/calories: write days that are new or changed. `check` = the tool's per-endpoint notes. */
+  saveRecovery(days: RecoveryDay[], check?: Record<string, unknown>): Promise<number>;
   linkGarmin(activity: GarminActivity, target: { workoutId?: string; logId?: string; ignore?: boolean } | null): Promise<void>;
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
@@ -366,12 +366,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return fresh.length;
       },
 
-      saveRecovery: async (days) => {
+      saveRecovery: async (days, check) => {
         const known = new Map(state.recovery.map((r) => [r.id, r]));
         let n = 0;
+        // Endpoint notes go to their own collection (not loaded by the app), for tracing a missing number.
+        if (check) await guard(need().set("garminCheck" as (typeof COLLECTIONS)[number], "recovery", { ...check, at: new Date().toISOString() }));
         for (const d of days) {
           const old = known.get(d.id);
-          const same = old && (["sleepH", "sleepScore", "hrvAvg", "hrvWeeklyAvg", "hrvStatus", "restingHr"] as const).every((k) => old[k] === d[k]);
+          const same = old && (["sleepH", "sleepScore", "hrvAvg", "hrvWeeklyAvg", "hrvStatus", "restingHr", "steps", "stepGoal", "activeKcal", "totalKcal"] as const).every((k) => old[k] === d[k]);
           if (same) continue;
           await guard(need().set("recovery", d.id, d as unknown as Record<string, unknown>));
           n++;

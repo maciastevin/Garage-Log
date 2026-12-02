@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-02-steps-calories",
+    date: "2026-12-02",
+    title: "Steps and calories burned from Garmin",
+    items: [
+      "Today has a Steps tile: steps so far, your Garmin step goal, and active calories burned. It turns green when you hit the goal.",
+      "Fuel shows what Garmin says you burned next to what you ate. Your calorie target already allows for training, so the burn isn't added back.",
+      "Comes through the same Garmin sync as sleep and HRV: nothing to reconnect.",
+    ],
+  },
+  {
     id: "2026-12-02-six-lens",
     date: "2026-12-02",
     title: "Fixes from a six-angle review",

@@ -72,3 +72,23 @@ test("First-time user: Get started creates a 4-week plan", async ({ page }) => {
   await page.getByRole("button", { name: "Plan", exact: true }).last().click();
   await expect(page.getByText("Pull · test day")).toBeVisible();
 });
+
+test("Garmin steps and calories show on Today and Fuel", async ({ page }) => {
+  const day = (date: string, x: object) => ({ id: date, date, ...x });
+  await seed(page, {
+    settings,
+    items: legDay,
+    exercises: hack,
+    recovery: {
+      "2026-12-07": day("2026-12-07", { sleepH: 7, steps: 8412, stepGoal: 7500, activeKcal: 642, totalKcal: 2810 }),
+      "2026-12-06": day("2026-12-06", { steps: 10000, activeKcal: 700, totalKcal: 2900 }),
+    },
+  });
+  await page.goto("/");
+  const tile = page.getByLabel(/^Garmin: 8,412 steps so far/);
+  await expect(tile).toBeVisible();
+  await expect(tile).toContainText("✓ goal 7,500");
+  await expect(tile).toContainText("642 active kcal");
+  await page.getByRole("button", { name: /^Fuel/ }).first().click();
+  await expect(page.getByText("Garmin: burned 2,810 kcal so far (642 active)")).toBeVisible();
+});

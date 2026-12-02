@@ -47,5 +47,7 @@ After the code merges, Vercel redeploys the connector by itself (check the deplo
 learns about new tools when the connector is refreshed: Settings → Connectors → Garage Log Garmin → disconnect and
 connect again (same URL), then open Garage Log → Settings → Garmin → Sync now and Allow.
 Recovery endpoints used: `GET /sleep-service/sleep/dailySleepSummariesByDate`, `GET /hrv-service/hrv/daily/{start}/{end}`,
-`GET /usersummary-service/v2/dailysummaries`. The tool also returns `sources` (ok or the HTTP error per endpoint) and
+`GET /usersummary-service/v2/dailysummaries`, `GET /usersummary-service/stats/steps/daily/{start}/{end}` (steps), and, when the
+range summary has no calories, `GET /userprofile-service/socialProfile` → `GET /usersummary-service/usersummary/daily/{displayName}?calendarDate=`
+(one per day, up to 10). Steps and calories ride on `garmin_recovery`, so no reconnect is needed for them. The tool also returns `sources` (ok or the HTTP error per endpoint) and
 `shapes` (top-level keys of each answer) so field names can be checked against the first live call.

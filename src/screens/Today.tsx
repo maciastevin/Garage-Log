@@ -22,6 +22,7 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, ReadinessCard } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
+import { MovementTile } from "../components/Movement";
 import { adviceForDay, applyAdvice } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
 
@@ -257,6 +258,7 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
           <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "—"}</span>
           <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${weigh.bodyFatPct}% fat` : "✓ logged") : "Tap to log · 15 sec"}</span>
         </button>
+        <MovementTile date={date} isToday={isToday} />
         {isToday && lesson && (
           <button className={`tile${lessonDone ? " done" : ""}${panel === "lesson" ? " open" : ""}`} onClick={() => toggle("lesson")} aria-expanded={panel === "lesson"}>
             <span className="eyebrow">Learn · {lesson.minutes ?? 2} min</span>

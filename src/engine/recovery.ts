@@ -49,3 +49,41 @@ function shift(iso: string, n: number): string {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }
+
+// ---------- daily movement: steps and calories burned ----------
+
+export interface Movement {
+  date: string;
+  steps?: number;
+  stepGoal?: number;
+  /** Steps as a share of the goal, 0–100+. */
+  stepPct?: number;
+  activeKcal?: number;
+  totalKcal?: number;
+  /** Average steps over the 7 days before `date` that have a count (needs 3+). */
+  avgSteps?: number;
+}
+
+/** The day's Garmin steps and calories, plus the week-before step average. Null when Garmin sent neither. */
+export function movementOn(days: RecoveryDay[], date: string): Movement | null {
+  const day = days.find((d) => d.date === date);
+  if (!day || (day.steps == null && day.activeKcal == null && day.totalKcal == null)) return null;
+  const before = days.filter((d) => d.date < date && d.date >= shift(date, -7) && d.steps != null);
+  const m: Movement = { date, steps: day.steps, stepGoal: day.stepGoal, activeKcal: day.activeKcal, totalKcal: day.totalKcal };
+  if (day.steps != null && day.stepGoal) m.stepPct = Math.round((day.steps / day.stepGoal) * 100);
+  if (before.length >= 3) m.avgSteps = Math.round(before.reduce((t, d) => t + d.steps!, 0) / before.length / 10) * 10;
+  return m;
+}
+
+/**
+ * Eaten vs burned for the Fuel screen. Advice only: the calorie target already allows for training, so the
+ * burn is never added back to the budget. Today's burn is "so far" (it grows through the day).
+ */
+export function burnLine(eatenKcal: number, totalKcal: number | undefined, activeKcal: number | undefined, isToday: boolean): string | null {
+  if (totalKcal == null || totalKcal <= 0) return null;
+  const so = isToday ? " so far" : "";
+  const active = activeKcal != null ? ` (${activeKcal.toLocaleString("en-US")} active)` : "";
+  const gap = totalKcal - eatenKcal;
+  const net = isToday ? "" : gap >= 0 ? ` · ${gap.toLocaleString("en-US")} under what you burned` : ` · ${Math.abs(gap).toLocaleString("en-US")} over what you burned`;
+  return `Garmin: burned ${totalKcal.toLocaleString("en-US")} kcal${so}${active}${net}`;
+}

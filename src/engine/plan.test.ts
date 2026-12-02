@@ -67,8 +67,8 @@ describe("progress", () => {
     const logs = [log({ date: "2026-11-30", distanceMi: 3, durationMin: 30 }), log({ kind: "mobility", date: "2026-12-01" })];
     const h = qualityHeadlines(logs, tested, "2026-12-01");
     expect(h.map((x) => x.quality)).toEqual(["strength", "gymnastics", "mobility", "power", "speed", "cardio", "endurance"]);
-    expect(h.find((x) => x.quality === "strength")?.value).toBe("6 / –");
-    expect(h.find((x) => x.quality === "gymnastics")?.value).toBe("band");
+    expect(h.find((x) => x.quality === "strength")?.value).toBe("6 pull-ups");
+    expect(h.find((x) => x.quality === "gymnastics")?.value).toBe("Band-assisted");
     expect(h.find((x) => x.quality === "speed")?.value).toBe("10:00");
     expect(h.find((x) => x.quality === "endurance")?.value).toBe("3");
     expect(h.find((x) => x.quality === "mobility")?.value).toBe("1/7");
@@ -105,6 +105,6 @@ describe("pull-up step headline", () => {
     const { qualityHeadlines } = await import("./plan");
     const pull = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", variation: "Your ladder step: band-assisted, negatives (5 s down) or full", testedMax: null, repsPerSet: null, needsRetest: false } } as never;
     const g = qualityHeadlines([], [pull], "2026-12-02").find((h) => h.quality === "gymnastics")!;
-    expect(g.value).toBe("test");
+    expect(g.value).toBe("Test first");
   });
 });

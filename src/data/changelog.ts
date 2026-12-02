@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
       "Fixed: eating the same breakfast every day no longer shows \"Logged twice?\".",
       "New users get a Get started checklist on Today that builds a 4-week starter plan in one tap.",
       "Pain: red flags to watch for, a note when the same spot keeps hurting, and \"Pain? Go lighter\" mid-lift.",
-      "Progress counts only training sessions in \"sessions done this week\" and opens the strength chart on a lift you've logged.",
+      "Progress counts only training sessions in \"sessions done this week\", opens the strength chart on a lift you've logged, and labels the strength and pull-up step chips clearly.",
     ],
   },
   {

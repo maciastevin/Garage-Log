@@ -66,6 +66,8 @@ export interface Headline {
 }
 
 const LADDER = /(band|negative|knee|elevated|full|archer|weighted)/i;
+/** The ladder step as a short name for the Progress chip. */
+const STEP_NAME: Record<string, string> = { band: "Band-assisted", negative: "Negatives", knee: "Knee", elevated: "Elevated", full: "Full", archer: "Archer", weighted: "Weighted", test: "Test first" };
 
 /** PR-1: the one number per quality worth watching. Empty strings mean "no data yet". */
 export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today: string): Headline[] {
@@ -94,10 +96,20 @@ export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today:
   return [
     {
       quality: "strength",
-      value: pull?.state.method === "two-set" ? "2-Set" : bwMax(pull) != null || bwMax(dips) != null ? `${bwMax(pull) ?? "–"} / ${bwMax(dips) ?? "–"}` : "",
+      // "6 pull-ups" until dips are tested too, then "6 / 12" (the label says which is which).
+      value:
+        pull?.state.method === "two-set"
+          ? "2-Set"
+          : bwMax(pull) != null && bwMax(dips) != null
+            ? `${bwMax(pull)} / ${bwMax(dips)}`
+            : bwMax(pull) != null
+              ? `${bwMax(pull)} pull-ups`
+              : bwMax(dips) != null
+                ? `${bwMax(dips)} dips`
+                : "",
       label: pull?.state.method === "two-set" ? "method unlocked" : "pull-up / dip max · goal 15 / 20",
     },
-    { quality: "gymnastics", value: step ? step.toLowerCase() : "", label: step === "test" ? "pull-up step: set at your test" : "pull-up step" },
+    { quality: "gymnastics", value: step ? STEP_NAME[step.toLowerCase()] ?? step : "", label: step === "test" ? "pull-up step: set at your test" : "pull-up step" },
     { quality: "mobility", value: `${mobilityDays}/7`, label: "mobility days this week" },
     { quality: "power", value: "", label: "not in this block" },
     { quality: "speed", value: bestPace ? pace(bestPace) : "", label: "best pace /mi · 4 wk" },

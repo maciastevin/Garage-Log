@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
-import { buildWorkout, exerciseRecords, liftResult, newBests, previousSets, progressOf, type WorkoutLift } from "./workout";
+import { buildWorkout, exerciseRecords, liftResult, newBests, nextUp, nudgeWeightKg, previousSets, progressOf, type Workout, type WorkoutLift } from "./workout";
 
 const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
 const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
@@ -94,3 +94,34 @@ describe("records", () => {
     expect(previousSets(logs, "hackSquat", "2026-11-30")).toEqual([]);
   });
 });
+
+describe("runner helpers", () => {
+  const w = {
+    id: "x", itemId: "i", date: "2026-12-01", title: "t", area: "Strength", status: "active", startedAt: "",
+    blocks: [
+      { type: "step", id: "f", name: "Cool down", section: "finish", done: false },
+      { type: "lift", exerciseId: "hack", name: "Hack squat", method: "two-set", kind: "work", restMinutes: [2, 3], instruction: "",
+        sets: [{ tag: "warmup", done: true }, { tag: "work", targetReps: 10, done: false }, { tag: "work", targetReps: 15, done: false }] },
+      { type: "step", id: "a", name: "Bike 5 min", section: "warmup", done: true },
+    ],
+  } as unknown as Workout;
+
+  it("finds the next thing in warm up, main, finish order", () => {
+    expect(nextUp(w)).toEqual({ block: 1, set: 1 });
+    const allLifted = { ...w, blocks: w.blocks.map((b) => (b.type === "lift" ? { ...b, sets: b.sets.map((s) => ({ ...s, done: true })) } : b)) } as Workout;
+    expect(nextUp(allLifted)).toEqual({ block: 0 });
+    const all = { ...allLifted, blocks: allLifted.blocks.map((b) => (b.type === "step" ? { ...b, done: true } : b)) } as Workout;
+    expect(nextUp(all)).toBeNull();
+  });
+
+  it("steps weight by one plate in the lifter's unit", () => {
+    const lb = (kg: number) => Math.round(kg / 0.45359237);
+    expect(lb(nudgeWeightKg(liftKg(230), "lb", 1))).toBe(235);
+    expect(lb(nudgeWeightKg(liftKg(232), "lb", -1))).toBe(225);
+    expect(nudgeWeightKg(undefined, "lb", -1)).toBe(0);
+    expect(nudgeWeightKg(40, "kg", 1)).toBe(42.5);
+    expect(nudgeWeightKg(41, "kg", -1)).toBe(37.5);
+  });
+});
+
+const liftKg = (lb: number) => lb * 0.45359237;

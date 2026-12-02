@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/store";
-import { exerciseRecords, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
+import { exerciseRecords, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
 import { beep, unlockAudio } from "../lib/sound";
 import { kgToLiftUnit, liftToKg } from "../lib/units";
 import { HowLink } from "./HowLink";
@@ -20,7 +20,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const { state, actions } = useData();
   const unit = state.settings.weightUnit;
   const [w, setW] = useState<Workout>(initial);
-  const [rest, setRest] = useState<{ endAt: number; total: number; label: string } | null>(null);
+  const [rest, setRest] = useState<{ endAt: number; total: number; label: string; at?: { block: number; set: number } } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [summary, setSummary] = useState<{ lift: string; outcome: string; bests: string[] }[] | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -60,6 +60,13 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   }, [rest, restLeft, state.settings.restSound]);
 
   const prog = progressOf(w);
+  const up = nextUp(w);
+  const upKey = up ? `${up.block}:${up.set ?? "s"}` : "";
+  const activeRef = useRef<HTMLDivElement | null>(null);
+  // After each set or step, bring the next one into view.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [upKey]);
   const elapsed = Math.floor((now - Date.parse(w.startedAt)) / 1000);
   const records = useMemo(() => Object.fromEntries(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, exerciseRecords(state.logs, b.exerciseId)])), [state.logs, w.blocks]);
 
@@ -77,7 +84,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
       const secs = s.tag === "warmup" || s.tag === "ramp" ? 90 : b.restMinutes[0] * 60;
       const nextSet = sets.find((x) => !x.done);
       fired.current = false;
-      setRest({ endAt: Date.now() + secs * 1000, total: secs, label: nextSet ? `Next: ${b.name}${nextSet.targetReps ? ` × ${nextSet.targetReps}` : ""}` : `${b.name} done` });
+      setRest({ endAt: Date.now() + secs * 1000, total: secs, at: { block: i, set: si }, label: nextSet ? `Next: ${b.name}${nextSet.targetReps ? ` × ${nextSet.targetReps}` : ""}` : `${b.name} done` });
     }
   }
 
@@ -141,11 +148,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
 
   return (
     <div className="overlay workout" role="dialog" aria-modal="true" aria-label={`${w.title} workout`}>
-      <header className="overlay-head">
-        <div>
-          <p className="eyebrow" style={{ color: "var(--accent)" }}>Workout · {clock(elapsed)} · {prog.done}/{prog.total}</p>
-          <h2>{w.title}</h2>
+      <header className="overlay-head wk-head">
+        <div className="wk-head-main">
+          <span className="wk-clock" aria-label={`Elapsed ${clock(elapsed)}`}>{clock(elapsed)}</span>
+          <span className="wk-title">{w.title} · {prog.done}/{prog.total}</span>
         </div>
+        <button className="wk-finish" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>Finish</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close (keeps your progress)"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll workout-body">
@@ -156,7 +164,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             {w.blocks.map((b, i) => {
               if (sectionOf(b) !== sec) return null;
               if (b.type === "step")
-                return <StepRow key={b.id} step={b} onToggle={() => setBlock(i, { ...b, done: !b.done })} onTimer={(secs) => { fired.current = false; setRest({ endAt: Date.now() + secs * 1000, total: secs, label: b.name }); }} />;
+                return <StepRow key={b.id} step={b} active={up?.block === i} innerRef={up?.block === i ? activeRef : undefined} onToggle={() => setBlock(i, { ...b, done: !b.done })} onTimer={(secs) => { fired.current = false; setRest({ endAt: Date.now() + secs * 1000, total: secs, label: b.name }); }} />;
               const rec = records[b.exerciseId];
               const prev = previousSets(state.logs, b.exerciseId, w.date);
               const prevWork = prev.filter((p) => !("tag" in p) || (p as { tag?: string }).tag !== "warmup");
@@ -190,8 +198,49 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       const pv = isWork ? prevWork[workIdx - 1] : undefined;
                       const weight = s.doneWeightKg ?? s.weightKg;
                       const lastWork = b.method === "bodyweight" && s.tag === "work" && si === b.sets.map((x) => x.tag).lastIndexOf("work");
+                      const isActive = up?.block === i && up.set === si;
+                      const resting = rest && restLeft > 0 && rest.at?.block === i && rest.at.set === si;
+                      if (isActive) {
+                        return (
+                          <div key={si} ref={activeRef} className="active-set" role="row" aria-label={`Set ${label}, current`}>
+                            <div className="active-head">
+                              <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
+                              <span className="mono muted">
+                                {s.tag === "warmup" ? "Warm-up" : s.tag === "ramp" ? "Ramp up" : s.tag === "test" ? "Max set" : s.tag === "find" ? "Find your weight" : "Working set"}
+                                {s.targetReps != null ? ` · target ${s.targetReps}` : ""}
+                                {pv ? ` · last ${pv.weightKg ? `${kgToLiftUnit(pv.weightKg, unit)}×` : ""}${pv.reps}` : ""}
+                              </span>
+                            </div>
+                            <div className="steppers">
+                              {b.method === "two-set" && (
+                                <Stepper
+                                  label={unit}
+                                  value={weight != null ? kgToLiftUnit(weight, unit) : undefined}
+                                  placeholder={s.tag === "ramp" ? "light" : "–"}
+                                  onMinus={() => editSet(i, si, { doneWeightKg: nudgeWeightKg(weight, unit, -1) || undefined })}
+                                  onPlus={() => editSet(i, si, { doneWeightKg: nudgeWeightKg(weight, unit, 1) })}
+                                  onType={(v) => editSet(i, si, { doneWeightKg: v != null && v > 0 ? Math.round(liftToKg(v, unit) * 100) / 100 : undefined })}
+                                  decimal
+                                />
+                              )}
+                              <Stepper
+                                label="reps"
+                                value={s.reps ?? s.targetReps}
+                                placeholder={s.tag === "test" ? "max" : "–"}
+                                onMinus={() => editSet(i, si, { reps: Math.max(0, (s.reps ?? s.targetReps ?? 0) - 1) })}
+                                onPlus={() => editSet(i, si, { reps: (s.reps ?? s.targetReps ?? 0) + 1 })}
+                                onType={(v) => editSet(i, si, { reps: v != null ? Math.round(v) : undefined })}
+                              />
+                            </div>
+                            <button className="primary big done-set" onClick={() => toggleSet(i, si)}>
+                              <CheckIcon /> Done set
+                            </button>
+                          </div>
+                        );
+                      }
                       return (
-                        <div key={si} className={s.done ? "set-row done" : "set-row"} role="row">
+                        <div key={si} className="set-row-wrap">
+                        <div className={s.done ? "set-row done" : "set-row"} role="row">
                           <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
                           <span className="mono muted">{pv ? `${pv.weightKg ? `${kgToLiftUnit(pv.weightKg, unit)}×` : ""}${pv.reps}` : "–"}</span>
                           {b.method === "two-set" && (
@@ -225,6 +274,13 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                             </label>
                           )}
                         </div>
+                        {resting && (
+                          <div className="rest-inline" role="status">
+                            <span>Rest</span>
+                            <span className="mono">{clock(restLeft)}</span>
+                          </div>
+                        )}
+                        </div>
                       );
                     })}
                   </div>
@@ -235,22 +291,44 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           </section>
         ))}
         <textarea className="note" rows={2} placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
-        {confirmFinish && prog.done < prog.total ? (
-          <div className="confirm-close">
-            <p className="muted">{prog.total - prog.done} sets or steps not ticked. Unticked working sets count as missed.</p>
-            <div className="actions">
-              <button className="primary" disabled={finishing} onClick={finish}>Finish anyway</button>
-              <button onClick={() => setConfirmFinish(false)}>Keep going</button>
-            </div>
-          </div>
-        ) : (
-          <button className="primary big" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>
-            {finishing ? "Saving…" : "Finish workout"}
-          </button>
-        )}
+        <button className={prog.done === prog.total ? "primary big" : "big"} disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>
+          {finishing ? "Saving…" : "Finish workout"}
+        </button>
         <button className="link-btn danger-link" onClick={discard}>Discard workout</button>
       </div>
 
+      {confirmFinish && prog.done < prog.total && (
+        <div className="confirm-sheet" role="alertdialog" aria-label="Finish workout?">
+          <p>{prog.total - prog.done} sets or steps not ticked. Unticked working sets count as missed.</p>
+          <div className="actions">
+            <button className="primary" disabled={finishing} onClick={finish}>{finishing ? "Saving…" : "Finish anyway"}</button>
+            <button onClick={() => setConfirmFinish(false)}>Keep going</button>
+          </div>
+        </div>
+      )}
+      {!confirmFinish && !rest && up && (() => {
+        const b = w.blocks[up.block];
+        const s = b.type === "lift" && up.set != null ? b.sets[up.set] : undefined;
+        const wt = s ? s.doneWeightKg ?? s.weightKg : undefined;
+        const what = b.type === "step"
+          ? `${b.name}${b.target ? ` · ${b.target}` : ""}`
+          : `${b.name}${wt != null ? ` · ${kgToLiftUnit(wt, unit)} ${unit}` : ""}${s?.reps ?? s?.targetReps ? ` × ${s?.reps ?? s?.targetReps}` : ""}`;
+        return (
+          <div className="up-next-bar" role="status">
+            <div className="up-next-text">
+              <span className="eyebrow">Up next</span>
+              <span className="up-next-what">{what}</span>
+            </div>
+            <button
+              className="check"
+              aria-label={`Done: ${what}`}
+              onClick={() => (b.type === "step" ? setBlock(up.block, { ...b, done: true }) : toggleSet(up.block, up.set!))}
+            >
+              <CheckIcon />
+            </button>
+          </div>
+        );
+      })()}
       {rest && (
         <div className={restLeft <= 0 ? "rest-bar ready" : "rest-bar"} role="status">
           <div className="rest-bar-fill" style={{ width: `${Math.min(100, ((rest.total - Math.max(0, restLeft)) / rest.total) * 100)}%` }} />
@@ -265,9 +343,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   );
 }
 
-function StepRow({ step, onToggle, onTimer }: { step: Extract<WorkoutBlock, { type: "step" }>; onToggle: () => void; onTimer: (secs: number) => void }) {
+function StepRow({ step, active, innerRef, onToggle, onTimer }: { step: Extract<WorkoutBlock, { type: "step" }>; active?: boolean; innerRef?: React.Ref<HTMLDivElement>; onToggle: () => void; onTimer: (secs: number) => void }) {
   return (
-    <div className={step.done ? "step-row done" : "step-row"}>
+    <div ref={innerRef} className={`step-row${step.done ? " done" : ""}${active ? " active" : ""}`}>
       <button className={step.done ? "check on" : "check"} aria-pressed={step.done} aria-label={step.done ? `Undo ${step.name}` : `Done: ${step.name}`} onClick={onToggle}>
         <CheckIcon />
       </button>
@@ -276,6 +354,43 @@ function StepRow({ step, onToggle, onTimer }: { step: Extract<WorkoutBlock, { ty
         {step.target && <span className="mono muted"> · {step.target}</span>}
       </span>
       {step.seconds ? <button className="timer-btn" onClick={() => onTimer(step.seconds!)}>{clock(step.seconds)}</button> : null}
+    </div>
+  );
+}
+
+/** Big −/+ control with a typeable middle value (Bevel-style weight and reps pills). */
+function Stepper({ label, value, placeholder, onMinus, onPlus, onType, decimal }: {
+  label: string;
+  value: number | undefined;
+  placeholder: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  onType: (v: number | undefined) => void;
+  decimal?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <div className="stepper">
+      <button className="step-btn" onClick={onMinus} aria-label={`Less ${label}`}>−</button>
+      <label className="step-value">
+        <input
+          inputMode={decimal ? "decimal" : "numeric"}
+          value={draft ?? (value != null ? String(value) : "")}
+          placeholder={placeholder}
+          aria-label={label}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            if (draft != null) {
+              const v = parseFloat(draft);
+              onType(Number.isFinite(v) ? v : undefined);
+            }
+            setDraft(null);
+          }}
+        />
+        <span className="mono muted">{label}</span>
+      </label>
+      <button className="step-btn" onClick={onPlus} aria-label={`More ${label}`}>+</button>
     </div>
   );
 }

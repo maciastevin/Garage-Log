@@ -178,11 +178,22 @@ export interface RecoveryDay {
   /** Garmin's HRV status, e.g. BALANCED, UNBALANCED, LOW, POOR. */
   hrvStatus?: string;
   restingHr?: number;
+  /** Steps walked that day (Garmin's all-day count, partial for today). */
+  steps?: number;
+  stepGoal?: number;
+  /** Calories burned through movement that day (active), and in total (active + resting/BMR). */
+  activeKcal?: number;
+  totalKcal?: number;
 }
 
 export const SLEEP_PATH = "/sleep-service/sleep/dailySleepSummariesByDate";
 export const HRV_PATH = "/hrv-service/hrv/daily";
 export const SUMMARY_PATH = "/usersummary-service/v2/dailysummaries";
+/** Daily step totals: [{ calendarDate, totalSteps, stepGoal }]. */
+export const STEPS_PATH = "/usersummary-service/stats/steps/daily";
+/** Fallback for calories when the range summary isn't available: profile → one summary per day. */
+export const PROFILE_PATH = "/userprofile-service/socialProfile";
+export const DAILY_PATH = "/usersummary-service/usersummary/daily";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -223,7 +234,7 @@ const dateOf = (r: Obj): string | undefined => {
 const numAt = (r: Obj, keys: string[]) => num(findKey(r, keys));
 
 /** Merge the three services into one row per day. Pure, so it's tested without Garmin. */
-export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown): RecoveryDay[] {
+export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown, steps: unknown = null): RecoveryDay[] {
   const days = new Map<string, RecoveryDay>();
   const day = (d: string) => days.get(d) ?? (days.set(d, { date: d }), days.get(d)!);
   for (const r of dayRecords(sleep)) {
@@ -254,8 +265,27 @@ export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown): Re
   for (const r of dayRecords(summaries)) {
     const d = dateOf(r);
     if (!d) continue;
+    const row = day(d);
     const rhr = numAt(r, ["restingHeartRate", "restingHeartRateValue", "currentDayRestingHeartRate"]);
-    if (rhr != null && rhr > 0) day(d).restingHr = Math.round(rhr);
+    if (rhr != null && rhr > 0) row.restingHr = Math.round(rhr);
+    const st = numAt(r, ["totalSteps", "steps"]);
+    if (st != null && st >= 0) row.steps = Math.round(st);
+    const goal = numAt(r, ["dailyStepGoal", "stepGoal"]);
+    if (goal != null && goal > 0) row.stepGoal = Math.round(goal);
+    const active = numAt(r, ["activeKilocalories", "activeCalories"]);
+    if (active != null && active >= 0) row.activeKcal = Math.round(active);
+    const total = numAt(r, ["totalKilocalories", "totalCalories"]);
+    if (total != null && total > 0) row.totalKcal = Math.round(total);
+  }
+  // The steps service answers for days the summary missed; it doesn't overwrite a summary's count.
+  for (const r of dayRecords(steps)) {
+    const d = dateOf(r);
+    if (!d) continue;
+    const row = day(d);
+    const st = numAt(r, ["totalSteps", "steps"]);
+    if (st != null && st >= 0 && row.steps == null) row.steps = Math.round(st);
+    const goal = numAt(r, ["stepGoal", "dailyStepGoal"]);
+    if (goal != null && goal > 0 && row.stepGoal == null) row.stepGoal = Math.round(goal);
   }
   return [...days.values()].filter((r) => Object.keys(r).length > 1).sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -263,12 +293,12 @@ export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown): Re
 export interface RecoveryResult {
   days: RecoveryDay[];
   /** Per source: "ok" or why it failed, so a missing field is easy to trace. */
-  sources: Record<"sleep" | "hrv" | "summaries", string>;
+  sources: Record<string, string>;
   /** Top-level keys of each answer (no values), to adjust field names after the first live call. */
   shapes: Record<string, string[]>;
 }
 
-/** Sleep, HRV and resting heart rate for the last `days` days. Each source can fail on its own. */
+/** Sleep, HRV, resting heart rate, steps and calories for the last `days` days. Each source can fail on its own. */
 export async function recentRecovery(apiKey: string, days: number, f: Fetch = fetch, now = new Date()): Promise<RecoveryResult> {
   const token = await getToken(apiKey, f, now.getTime());
   const start = ymd(new Date(now.getTime() - (days - 1) * 86_400_000));
@@ -284,15 +314,30 @@ export async function recentRecovery(apiKey: string, days: number, f: Fetch = fe
       return { body: null, note: e instanceof Error ? e.message : "failed" };
     }
   };
-  const [sleep, hrv, sum] = await Promise.all([
+  const [sleep, hrv, sum, steps] = await Promise.all([
     get(`${SLEEP_PATH}?startDate=${start}&endDate=${end}`),
     get(`${HRV_PATH}/${start}/${end}`),
     get(`${SUMMARY_PATH}?startDate=${start}&endDate=${end}`),
+    get(`${STEPS_PATH}/${start}/${end}`),
   ]);
   const keys = (b: unknown) => (Array.isArray(b) ? (isObj(b[0]) ? Object.keys(b[0]) : []) : isObj(b) ? Object.keys(b) : []);
-  return {
-    days: toRecovery(sleep.body, hrv.body, sum.body),
-    sources: { sleep: sleep.note, hrv: hrv.note, summaries: sum.note },
-    shapes: { sleep: keys(sleep.body), hrv: keys(hrv.body), summaries: keys(sum.body) },
-  };
+  const sources: Record<string, string> = { sleep: sleep.note, hrv: hrv.note, summaries: sum.note, steps: steps.note };
+  const shapes: Record<string, string[]> = { sleep: keys(sleep.body), hrv: keys(hrv.body), summaries: keys(sum.body), steps: keys(steps.body) };
+  let summaries: unknown = sum.body;
+  // No calories from the range summary: ask for one summary per day (the endpoint Garmin Connect itself uses).
+  const hasKcal = dayRecords(sum.body).some((r) => numAt(r, ["totalKilocalories", "activeKilocalories"]) != null);
+  if (!hasKcal) {
+    const profile = await get(PROFILE_PATH);
+    sources.profile = profile.note;
+    const name = findKey(profile.body, ["displayName", "userName"]);
+    if (typeof name === "string" && name) {
+      const dates = Array.from({ length: Math.min(days, 10) }, (_, i) => ymd(new Date(now.getTime() - i * 86_400_000)));
+      const each = await Promise.all(dates.map((d) => get(`${DAILY_PATH}/${encodeURIComponent(name)}?calendarDate=${d}`)));
+      const okDays = each.filter((x) => x.note === "ok" && isObj(x.body)).map((x) => x.body as Obj);
+      sources.daily = okDays.length ? `ok (${okDays.length}/${dates.length})` : each[0]?.note ?? "failed";
+      shapes.daily = keys(okDays[0]);
+      summaries = [...dayRecords(sum.body), ...okDays];
+    }
+  }
+  return { days: toRecovery(sleep.body, hrv.body, summaries, steps.body), sources, shapes };
 }

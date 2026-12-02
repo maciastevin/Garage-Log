@@ -13,9 +13,39 @@ export function recoveryDays(payload: unknown): RecoveryDay[] {
     .filter((d): d is Record<string, unknown> => typeof d === "object" && d !== null && typeof (d as { date?: unknown }).date === "string")
     .map((d) => {
       const n = (k: string) => (typeof d[k] === "number" ? (d[k] as number) : undefined);
-      return { id: d.date as string, date: d.date as string, sleepH: n("sleepH"), sleepScore: n("sleepScore"), hrvAvg: n("hrvAvg"), hrvWeeklyAvg: n("hrvWeeklyAvg"), hrvStatus: typeof d.hrvStatus === "string" ? d.hrvStatus : undefined, restingHr: n("restingHr"), fetchedAt: at };
+      return { id: d.date as string, date: d.date as string, sleepH: n("sleepH"), sleepScore: n("sleepScore"), hrvAvg: n("hrvAvg"), hrvWeeklyAvg: n("hrvWeeklyAvg"), hrvStatus: typeof d.hrvStatus === "string" ? d.hrvStatus : undefined, restingHr: n("restingHr"), steps: n("steps"), stepGoal: n("stepGoal"), activeKcal: n("activeKcal"), totalKcal: n("totalKcal"), fetchedAt: at };
     })
     .map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as unknown as RecoveryDay);
+}
+/** The tool's per-endpoint notes ("ok" or the HTTP error), kept so a missing number can be traced. */
+export function recoverySources(payload: unknown): Record<string, unknown> | undefined {
+  const o = findObj(payload);
+  if (!o) return undefined;
+  const out: Record<string, unknown> = {};
+  if (o.sources && typeof o.sources === "object") out.sources = o.sources;
+  if (o.shapes && typeof o.shapes === "object") out.shapes = o.shapes;
+  return Object.keys(out).length ? out : undefined;
+}
+function findObj(payload: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 3 || payload == null) return null;
+  if (typeof payload === "string") {
+    try {
+      return findObj(JSON.parse(payload), depth + 1);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof payload !== "object") return null;
+  const o = payload as Record<string, unknown>;
+  if (Array.isArray(o.days)) return o;
+  if (o.structuredContent) return findObj(o.structuredContent, depth + 1);
+  if (Array.isArray(o.content)) {
+    for (const c of o.content as { text?: unknown }[]) {
+      const r = findObj(c?.text, depth + 1);
+      if (r) return r;
+    }
+  }
+  return null;
 }
 /** `{ days: [...] }` plain, under structuredContent, or as JSON text content (same shapes as runs). */
 function findDays(payload: unknown, depth = 0): unknown[] | null {
@@ -45,7 +75,7 @@ export const GARMIN_SERVER = "Garage Log Garmin";
 export const GARMIN_TOOL = "garmin_recent_runs";
 /** All activity types (strength, yoga, walks…); used when the connector has it, else runs only. */
 export const GARMIN_ACTIVITIES_TOOL = "garmin_recent_activities";
-/** Sleep, HRV and resting heart rate (connector 0.2+). Missing on older connectors: skipped quietly. */
+/** Sleep, HRV, resting heart rate, steps and calories (connector 0.2+; steps/calories 0.3). Missing on older connectors: skipped quietly. */
 export const GARMIN_RECOVERY_TOOL = "garmin_recovery";
 const EVERY_MS = 3 * 60 * 1000;
 const LOOKBACK_DAYS = 14;
@@ -58,6 +88,8 @@ export interface GarminSyncStatus {
 }
 
 let status: GarminSyncStatus = { state: "idle" };
+/** Last endpoint notes saved, so they're written once per change, not every 3 minutes. */
+let lastCheck = "";
 const listeners = new Set<() => void>();
 function setStatus(next: GarminSyncStatus) {
   status = next;
@@ -128,7 +160,10 @@ export function useGarminSync(): void {
         try {
           const res = await mcp.callTool(GARMIN_SERVER, GARMIN_RECOVERY_TOOL, { days: 7 });
           const days = recoveryDays(res.payload);
-          await act.saveRecovery(days);
+          const check = recoverySources(res.payload);
+          const key = JSON.stringify(check ?? null);
+          await act.saveRecovery(days, key !== lastCheck ? check : undefined);
+          lastCheck = key;
           recovery = days.length ? "" : " No sleep data yet.";
         } catch {
           recovery = " Sleep and HRV: reconnect the connector to allow garmin_recovery.";

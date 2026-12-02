@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recoveryNote, sleepChip } from "./recovery";
+import { burnLine, movementOn, recoveryNote, sleepChip } from "./recovery";
+import type { RecoveryDay } from "../data/model";
 
 const d = (date: string, p: object = {}) => ({ id: date, date, ...p });
 
@@ -31,5 +32,32 @@ describe("connector payload", () => {
     expect(recoveryDays({ structuredContent: { days: [day] } })[0]).toMatchObject({ id: "2026-12-02", sleepH: 6.5, hrvStatus: "BALANCED" });
     expect(recoveryDays({ content: [{ type: "text", text: JSON.stringify({ days: [day] }) }] })).toHaveLength(1);
     expect(recoveryDays(null)).toEqual([]);
+  });
+});
+
+describe("movement (steps and calories)", () => {
+  const day = (date: string, x: Partial<RecoveryDay>) => ({ id: date, date, ...x });
+  const days = [
+    day("2026-12-02", { steps: 8412, stepGoal: 7500, activeKcal: 642, totalKcal: 2810 }),
+    day("2026-12-01", { steps: 10000 }),
+    day("2026-11-30", { steps: 9000 }),
+    day("2026-11-29", { steps: 11000 }),
+    day("2026-11-20", { steps: 50000 }),
+  ];
+  it("gives the day's steps, goal share, calories and the week-before average", () => {
+    expect(movementOn(days, "2026-12-02")).toEqual({ date: "2026-12-02", steps: 8412, stepGoal: 7500, stepPct: 112, activeKcal: 642, totalKcal: 2810, avgSteps: 10000 });
+  });
+  it("is null when Garmin sent no steps or calories for the day", () => {
+    expect(movementOn([day("2026-12-02", { sleepH: 7 })], "2026-12-02")).toBeNull();
+    expect(movementOn(days, "2026-12-03")).toBeNull();
+  });
+  it("needs 3 earlier days for an average", () => {
+    expect(movementOn(days.slice(0, 3), "2026-12-02")?.avgSteps).toBeUndefined();
+  });
+  it("says eaten vs burned, 'so far' today, and never without a burn", () => {
+    expect(burnLine(1900, 2810, 642, true)).toBe("Garmin: burned 2,810 kcal so far (642 active)");
+    expect(burnLine(2300, 2810, undefined, false)).toBe("Garmin: burned 2,810 kcal · 510 under what you burned");
+    expect(burnLine(3000, 2810, 600, false)).toBe("Garmin: burned 2,810 kcal (600 active) · 190 over what you burned");
+    expect(burnLine(1900, undefined, 600, true)).toBeNull();
   });
 });

@@ -241,7 +241,7 @@ export interface AppState {
   workouts: import("../engine/workout").Workout[];
   /** Garmin activities that aren't runs (strength, yoga, walks…), waiting to be attached or already attached. */
   garmin: GarminActivity[];
-  /** Garmin sleep, HRV and resting heart rate per morning (id = date). */
+  /** Garmin sleep, HRV, resting heart rate, steps and calories burned per day (id = date). */
   recovery: RecoveryDay[];
 }
 
@@ -255,6 +255,12 @@ export interface RecoveryDay {
   hrvWeeklyAvg?: number;
   hrvStatus?: string;
   restingHr?: number;
+  /** Garmin all-day steps and step goal (today's is so far). */
+  steps?: number;
+  stepGoal?: number;
+  /** Calories burned: active (movement) and total (active + resting). */
+  activeKcal?: number;
+  totalKcal?: number;
   fetchedAt?: string;
 }
 

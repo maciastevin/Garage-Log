@@ -10,6 +10,8 @@ import { CloseIcon } from "../components/Icons";
 import { ClaudeLabel, Tags } from "../components/Brand";
 import { itemQualities } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
+import { SessionEditor } from "../components/SessionEditor";
+import { CopyWeek, ProgramSheet } from "../components/ProgramSheet";
 
 export default function Plan() {
   const { state } = useData();
@@ -17,6 +19,9 @@ export default function Plan() {
   const [view, setView] = useState<"week" | "road">("week");
   const [week, setWeek] = useState(weekStart(today));
   const [acting, setActing] = useState<{ item: PlanItem; day: string } | null>(null);
+  const [editing, setEditing] = useState<{ item?: PlanItem; date?: string } | null>(null);
+  const [program, setProgram] = useState(false);
+  const [copying, setCopying] = useState(false);
 
   const phases = useMemo(() => state.items.filter((i) => i.kind === "phase").sort((a, b) => a.start.localeCompare(b.start)), [state.items]);
   const milestones = useMemo(
@@ -59,12 +64,18 @@ export default function Plan() {
           <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><ChevronRight /></button>
         </div>
         <BalanceBar minutes={balance.minutes} total={balance.total} target={weekPhase?.targetMix} />
+        <div className="plan-tools">
+          <button onClick={() => setProgram(true)}>Change program</button>
+          <button onClick={() => setCopying(!copying)} aria-expanded={copying}>Copy to next week</button>
+        </div>
+        {copying && <CopyWeek week={week} onDone={() => setCopying(false)} />}
         <ul className="week">
           {days.map((d) => {
             const sessions = state.items.filter((i) => i.kind === "session" && inRange(d, i.start, i.end));
             return (
               <li key={d} className={d === today ? "day today" : "day"}>
                 <span className="day-name">{formatDay(d)}</span>
+                <div className="day-body">
                 {sessions.length === 0 ? (
                   <span className="muted">Rest</span>
                 ) : (
@@ -81,13 +92,15 @@ export default function Plan() {
                           {done ? (
                             <span className="tick" aria-label="done">✓</span>
                           ) : (
-                            <button className="icon-btn more-btn" aria-label={`Move, swap or skip ${s.title}`} onClick={() => setActing({ item: s, day: d })}>⋯</button>
+                            <button className="icon-btn more-btn" aria-label={`Edit, move, swap or skip ${s.title}`} onClick={() => setActing({ item: s, day: d })}>⋯</button>
                           )}
                         </li>
                       );
                     })}
                   </ul>
                 )}
+                <button className="link-btn add-day" onClick={() => setEditing({ date: d })} aria-label={`Add a session on ${formatDay(d)}`}>+ Add</button>
+                </div>
               </li>
             );
           })}
@@ -98,7 +111,20 @@ export default function Plan() {
 
       {view === "road" && <RoadToBeast phases={phases} milestones={milestones} today={today} />}
 
-      {acting && <SessionActions item={acting.item} day={acting.day} week={days} onClose={() => setActing(null)} />}
+      {acting && (
+        <SessionActions
+          item={acting.item}
+          day={acting.day}
+          week={days}
+          onClose={() => setActing(null)}
+          onEdit={() => {
+            setEditing({ item: acting.item });
+            setActing(null);
+          }}
+        />
+      )}
+      {editing && <SessionEditor item={editing.item} date={editing.date} onClose={() => setEditing(null)} />}
+      {program && <ProgramSheet week={week} onClose={() => setProgram(false)} />}
 
       <ClaudePanel />
     </section>
@@ -278,7 +304,7 @@ function BalanceBar({ minutes, total, target }: { minutes: Record<Quality, numbe
 }
 
 /** PL-3: move to another day, swap with another session this week, or skip. */
-function SessionActions({ item, day, week, onClose }: { item: PlanItem; day: string; week: string[]; onClose: () => void }) {
+function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; day: string; week: string[]; onClose: () => void; onEdit: () => void }) {
   const { state, actions } = useData();
   const [to, setTo] = useState(addDays(day, 1));
   const [swapWith, setSwapWith] = useState("");
@@ -301,6 +327,7 @@ function SessionActions({ item, day, week, onClose }: { item: PlanItem; day: str
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </div>
+        <button className="primary big" style={{ width: "100%", margin: "8px 0 4px" }} onClick={onEdit}>Edit session</button>
         {skipped ? (
           <div className="actions">
             <button className="primary" onClick={() => done(actions.updateItem(item.id, { status: "todo" }))}>Restore</button>
@@ -310,7 +337,7 @@ function SessionActions({ item, day, week, onClose }: { item: PlanItem; day: str
             <h3 className="sub">Move</h3>
             <div className="actions" style={{ marginTop: 0 }}>
               <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Move to date" />
-              <button className="primary" onClick={() => to && done(actions.updateItem(item.id, moveSession(item, to)))}>Move</button>
+              <button onClick={() => to && done(actions.updateItem(item.id, moveSession(item, to)))}>Move</button>
             </div>
             {!multi && <p className="muted">Missed it? Move it to the next day; the week just runs one day longer.</p>}
             {!multi && others.length > 0 && (

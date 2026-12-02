@@ -41,6 +41,8 @@ export interface PlanItem {
   distanceMi?: number;
   /** Start workout: the session's routine steps by section (Claude writes these from the plan). */
   steps?: Step[];
+  /** Set when "Change program" skipped this session, so switching back restores it. */
+  skippedBy?: "program" | null;
 }
 
 /** One routine step: "20 squats", "dead hang 20–30 s", "Cat-cows × 10". */

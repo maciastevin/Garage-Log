@@ -31,6 +31,8 @@ const nowIso = () => new Date().toISOString();
 
 interface Actions {
   updateItem(id: string, patch: Partial<PlanItem>): Promise<void>;
+  /** Several plan edits at once, with one activity line (and an optional note to Claude to sync the plan doc). */
+  changePlan(c: { updates?: { id: string; patch: Partial<PlanItem> }[]; creates?: PlanItem[]; removes?: string[] }, note: string, tellClaude?: boolean): Promise<void>;
   addLog(log: Omit<LogEntry, "id" | "createdAt" | "source"> & Partial<Pick<LogEntry, "id" | "source">>): Promise<void>;
   addLogs(logs: LogEntry[]): Promise<number>;
   removeLog(id: string): Promise<void>;
@@ -189,6 +191,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return {
       updateItem: (id, patch) =>
         guard(need().merge("items", id, { ...patch, updatedAt: nowIso(), updatedBy: "me" })),
+
+      changePlan: async (c, note, tellClaude) => {
+        const bk = need();
+        const at = nowIso();
+        for (const id of c.removes ?? []) await guard(bk.remove("items", id));
+        for (const it of c.creates ?? []) await guard(bk.set("items", it.id, { ...it, updatedAt: at, updatedBy: "me" } as unknown as Record<string, unknown>));
+        for (const u of c.updates ?? []) await guard(bk.merge("items", u.id, { ...u.patch, updatedAt: at, updatedBy: "me" }));
+        await activity(note);
+        if (tellClaude) {
+          await guard(bk.set("requests", newId("r-"), { text: `Plan changed in the app: ${note}. Update the plan doc to match.`, status: "open", createdAt: at }));
+        }
+      },
 
       addLog: async (log) => {
         const id = log.id ?? newId("l-");

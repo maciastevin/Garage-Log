@@ -89,3 +89,19 @@ export function mealFields(m: Pick<LogEntry, "title" | "kcal" | "proteinG" | "ca
   const name = "name" in m ? m.name : m.title;
   return { title: name ?? "Meal", kcal: m.kcal ?? 0, proteinG: m.proteinG ?? 0, carbsG: m.carbsG, fatG: m.fatG };
 }
+
+/** Day order of the meal groups on Fuel, with the time a new meal in that group gets. */
+export const SLOTS: { slot: MealSlot; time: string }[] = [
+  { slot: "Breakfast", time: "07:30" },
+  { slot: "Lunch", time: "12:30" },
+  { slot: "Snack", time: "15:30" },
+  { slot: "Dinner", time: "18:30" },
+];
+
+/** A day's meals grouped Breakfast / Lunch / Snack / Dinner, with subtotals. Every slot is listed, empty or not. */
+export function mealsBySlot(meals: LogEntry[]): { slot: MealSlot; time: string; meals: LogEntry[]; kcal: number; proteinG: number }[] {
+  return SLOTS.map(({ slot, time }) => {
+    const ms = meals.filter((m) => mealSlot(m.time) === slot).sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+    return { slot, time, meals: ms, kcal: ms.reduce((s, m) => s + (m.kcal ?? 0), 0), proteinG: ms.reduce((s, m) => s + (m.proteinG ?? 0), 0) };
+  });
+}

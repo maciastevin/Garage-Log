@@ -485,8 +485,3 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .lift-summary li span:first-child { font-weight: 600; }
 .lift-summary li.done span:last-child { color: var(--good); }
 .note-row { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 16px; margin: 4px 0 18px; background: transparent; border: 1px dashed var(--claude); border-radius: var(--radius); color: var(--text-2); }
-
-.camera-off { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
-.camera-off p { margin: 0; font-size: 1.05rem; }
-.camera-off ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
-.camera-off .primary { width: 100%; }

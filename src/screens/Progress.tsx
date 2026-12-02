@@ -10,6 +10,8 @@ import { dailyReadings, latestAverage, projectTarget } from "../engine/body";
 import { formatDay } from "../engine/dates";
 import { goalProgress, qualityHeadlines, raceReadiness, GOAL_MEASURES } from "../engine/plan";
 import { QualityTag } from "../components/Brand";
+import { progressInsights } from "../engine/insights";
+import "./Progress.css";
 
 export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const { state } = useData();
@@ -40,25 +42,54 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const km = settings.distanceUnit === "km";
   const heads = useMemo(() => qualityHeadlines(logs, exercises, today), [logs, exercises, today]);
   const ready = useMemo(() => raceReadiness(logs, items, today), [logs, items, today]);
+  const insights = useMemo(
+    () => progressInsights({ logs, items, exercises, today, weightUnit: settings.weightUnit, distanceUnit: settings.distanceUnit }),
+    [logs, items, exercises, today, settings.weightUnit, settings.distanceUnit]
+  );
+  const [qualitiesOpen, setQualitiesOpen] = useState(false);
 
   return (
     <section>
       <h1>Progress</h1>
 
+      <article className="card insights">
+        <p className="eyebrow">How it's going</p>
+        {insights.length ? (
+          <ul>
+            {insights.map((s) => <li key={s}>{s}</li>)}
+          </ul>
+        ) : (
+          <p className="muted">Log a few sessions and weigh-ins and this fills in with how you're trending.</p>
+        )}
+      </article>
+
       <GoalsStrip />
 
-      <article className="card">
-        <h2 style={{ fontSize: "1.4rem" }}>Seven qualities</h2>
-        <div className="quality-grid">
-          {heads.map((h) => (
-            <div key={h.quality} className="quality-cell">
-              <QualityTag quality={h.quality} />
-              <span className="quality-num">{h.value || "–"}</span>
-              <span className="tile-label">{h.label}</span>
-            </div>
-          ))}
-        </div>
-      </article>
+      <div className="quality-strip" role="list" aria-label="Seven qualities">
+        {heads.map((h) => (
+          <button key={h.quality} role="listitem" className="quality-chip" onClick={() => setQualitiesOpen(!qualitiesOpen)} aria-expanded={qualitiesOpen}>
+            <QualityTag quality={h.quality} />
+            <span className="quality-chip-num">{h.value || "–"}</span>
+          </button>
+        ))}
+      </div>
+      {qualitiesOpen && (
+        <article className="card">
+          <div className="row-between">
+            <h2 style={{ fontSize: "1.4rem" }}>Seven qualities</h2>
+            <button className="link-btn" onClick={() => setQualitiesOpen(false)}>Close</button>
+          </div>
+          <div className="quality-grid">
+            {heads.map((h) => (
+              <div key={h.quality} className="quality-cell">
+                <QualityTag quality={h.quality} />
+                <span className="quality-num">{h.value || "–"}</span>
+                <span className="tile-label">{h.label}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+      )}
 
       {ready.length > 0 && (
         <article className="card">

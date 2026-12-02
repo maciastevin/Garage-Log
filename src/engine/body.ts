@@ -1,5 +1,5 @@
 import type { LogEntry } from "../data/model";
-import { addDays, toDays } from "./dates";
+import { addDays, daysBetween, toDays } from "./dates";
 
 /** The four scale values (GL-6, BD-1). Weight and muscle are stored in lb. */
 export type ScaleField = "weightLb" | "bodyFatPct" | "waterPct" | "muscleMassLb";
@@ -115,4 +115,19 @@ export function scaleChanges(logs: LogEntry[]): ScaleChange[] {
     prev = name;
   }
   return out;
+}
+
+/**
+ * How the 7-day average moved over about `days` days: latest average vs the average on or before
+ * `days` earlier (or the first average, if there's at least a week of history). Null when too little data.
+ */
+export function changeOver(readings: DayValue[], days = 14): { delta: number; days: number } | null {
+  const avg = rollingAverage(readings);
+  if (avg.length < 2) return null;
+  const last = avg[avg.length - 1];
+  const cutoff = addDays(last.date, -days);
+  const before = [...avg].reverse().find((a) => a.date <= cutoff);
+  const base = before ?? (daysBetween(avg[0].date, last.date) >= 7 ? avg[0] : null);
+  if (!base) return null;
+  return { delta: Math.round((last.value - base.value) * 10) / 10, days: daysBetween(base.date, last.date) };
 }

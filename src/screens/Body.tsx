@@ -3,7 +3,9 @@ import { PhotosSection } from "../components/Photos";
 import { CloseIcon } from "../components/Icons";
 import { KG_PER_LB, type Settings } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
+import { changeOver, dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
+import { span } from "../engine/insights";
+import "./Progress.css";
 import { formatDay } from "../engine/dates";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
@@ -38,9 +40,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
       </header>
       <div className="overlay-body scroll">
         <PhotosSection />
-        <p className="muted">
-          One reading moves with water and food. The bold line is your 7-day average; that's the number to watch. Dots are daily readings.
-        </p>
+        <p className="muted">The bold line is your 7-day average, the number to watch. Dots are single days, which swing with water and food.</p>
         {current ? (
           <div className="card scale-note">
             <p className="eyebrow">Scale</p>
@@ -63,6 +63,14 @@ export default function Body({ onClose }: { onClose: () => void }) {
           const latest = latestAverage(readings);
           const targetLb = field === "bodyFatPct" ? targets.bodyFatPct : field === "weightLb" ? targets.weightLb : undefined;
           const proj = targetLb != null ? projectTarget(readings, targetLb) : null;
+          const ch = changeOver(readings);
+          const chText = ch
+            ? ch.delta === 0
+              ? `Flat ${span(ch.days)}.`
+              : `${ch.delta < 0 ? "Down" : "Up"} ${kind === "mass" ? `${massOut(Math.abs(ch.delta), s)} ${unit}` : `${Math.abs(ch.delta)}%`} ${span(ch.days)}.`
+            : readings.length
+              ? "A trend shows after a week of weigh-ins."
+              : null;
           return (
             <article className="card" key={field}>
               <p className="eyebrow">{title}</p>
@@ -70,6 +78,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
                 <span className="headline-num">{latest ? conv(latest.value) : "–"}</span>
                 <span className="headline-unit">{unit} · 7-day avg</span>
               </div>
+              {chText && <p className="trend-sentence">{chText}</p>}
               {targetLb != null && (
                 <p className="projection">
                   Target {conv(targetLb)} {unit}

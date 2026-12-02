@@ -1,0 +1,16 @@
+.calc { display: flex; flex-direction: column; gap: 14px; }
+.calc-choice { display: flex; flex-direction: column; gap: 6px; }
+.calc-choice .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.calc-choice .seg button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px; }
+.calc-choice .seg button small { font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted); }
+.calc-choice .seg button.on { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.calc-logs { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.calc-logs input { width: 22px; height: 22px; min-height: 22px; margin-top: 2px; flex: 0 0 auto; }
+.calc-result { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.calc-big { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calc-big > div { display: flex; flex-direction: column; gap: 2px; }
+.calc-big .eyebrow { margin: 0; }
+.calc-num { font-family: var(--font-display); font-weight: 800; font-size: 2.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.calc-facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.calc-result .small { font-size: 0.88rem; margin: 0; }
+.calc-open { margin-top: 8px; }

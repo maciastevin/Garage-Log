@@ -1,0 +1,116 @@
+import type { LogEntry } from "../data/model";
+import { KG_PER_LB } from "../data/model";
+import { dailyReadings, rollingAverage } from "./body";
+import { addDays, daysBetween } from "./dates";
+
+/** Fat-loss pace as a share of bodyweight per week. */
+export const PACES = { gentle: 0.005, steady: 0.0075, fast: 0.01 } as const;
+export type Pace = keyof typeof PACES;
+
+/** Daily movement outside training. */
+export const JOBS = { desk: 1.2, mixed: 1.3, "on-feet": 1.4 } as const;
+export type DayJob = keyof typeof JOBS;
+
+/** Each weekly training day adds this much to the activity multiplier. */
+const PER_TRAINING_DAY = 0.06;
+const KCAL_PER_LB = 3500;
+
+export interface TargetInput {
+  weightLb: number;
+  bodyFatPct: number;
+  goalBodyFatPct: number;
+  pace: Pace;
+  trainingDays: number;
+  job: DayJob;
+  today: string;
+  /** Maintenance measured from logs; used instead of the formula when given. */
+  measuredTdee?: number | null;
+}
+
+export interface TargetPlan {
+  leanLb: number;
+  goalWeightLb: number;
+  toLoseLb: number;
+  bmr: number;
+  tdee: number;
+  source: "formula" | "logs";
+  kcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+  lbPerWeek: number;
+  weeks: number;
+  date: string | null;
+  /** The pace's deficit was trimmed (kept at or above BMR and within 25% of maintenance). */
+  trimmed: boolean;
+}
+
+const r5 = (n: number) => Math.round(n / 5) * 5;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * Calories and macros to reach a body fat goal while keeping lean mass.
+ * BMR: Katch-McArdle (370 + 21.6 × lean kg). Maintenance: BMR × (job + 0.06 per training day), or measured from logs.
+ * Deficit: pace × bodyweight per week (3,500 kcal per lb), never below BMR or more than 25% under maintenance.
+ * Protein: the higher of 1 g per lb of goal weight and 2.3 g per kg of lean mass. Fat: 0.3 g per lb. Carbs: the rest.
+ */
+export function planTargets(i: TargetInput): TargetPlan {
+  const leanLb = i.weightLb * (1 - i.bodyFatPct / 100);
+  const goalWeightLb = i.goalBodyFatPct < i.bodyFatPct ? leanLb / (1 - i.goalBodyFatPct / 100) : i.weightLb;
+  const toLoseLb = Math.max(0, i.weightLb - goalWeightLb);
+  const leanKg = leanLb * KG_PER_LB;
+  const bmr = 370 + 21.6 * leanKg;
+  const formula = bmr * (JOBS[i.job] + PER_TRAINING_DAY * Math.min(7, Math.max(0, i.trainingDays)));
+  const tdee = i.measuredTdee ?? formula;
+
+  const wantedLbPerWeek = toLoseLb > 0 ? i.weightLb * PACES[i.pace] : 0;
+  const wantedDeficit = (wantedLbPerWeek * KCAL_PER_LB) / 7;
+  const maxDeficit = Math.max(0, Math.min(tdee * 0.25, tdee - bmr));
+  const deficit = Math.min(wantedDeficit, maxDeficit);
+  const kcal = r5(tdee - deficit);
+  const lbPerWeek = (deficit * 7) / KCAL_PER_LB;
+
+  const proteinG = r5(Math.max(goalWeightLb * 1.0, leanKg * 2.3));
+  const fatG = r5(i.weightLb * 0.3);
+  const carbsG = Math.max(0, r5((kcal - proteinG * 4 - fatG * 9) / 4));
+  const weeks = lbPerWeek > 0 ? Math.ceil(toLoseLb / lbPerWeek) : 0;
+  return {
+    leanLb: r1(leanLb),
+    goalWeightLb: r1(goalWeightLb),
+    toLoseLb: r1(toLoseLb),
+    bmr: Math.round(bmr),
+    tdee: Math.round(tdee),
+    source: i.measuredTdee != null ? "logs" : "formula",
+    kcal,
+    proteinG,
+    fatG,
+    carbsG,
+    lbPerWeek: r1(lbPerWeek),
+    weeks,
+    date: weeks > 0 ? addDays(i.today, weeks * 7) : null,
+    trimmed: deficit < wantedDeficit - 1,
+  };
+}
+
+/**
+ * Maintenance measured from the last `days` days: average logged intake minus the energy in the
+ * 7-day-average weight change. Needs at least 14 days with meals logged and a week of weigh-in span.
+ */
+export function measuredTdee(logs: LogEntry[], today: string, days = 21): { tdee: number; intakeDays: number; spanDays: number } | null {
+  const from = addDays(today, -(days - 1));
+  const byDay = new Map<string, number>();
+  for (const l of logs) {
+    if (l.kind !== "meal" || l.date < from || l.date > today || !l.kcal) continue;
+    byDay.set(l.date, (byDay.get(l.date) ?? 0) + l.kcal);
+  }
+  if (byDay.size < 14) return null;
+  const intake = [...byDay.values()].reduce((s, v) => s + v, 0) / byDay.size;
+  const avg = rollingAverage(dailyReadings(logs, "weightLb")).filter((a) => a.date >= from && a.date <= today);
+  if (avg.length < 2) return null;
+  const first = avg[0];
+  const last = avg[avg.length - 1];
+  const spanDays = daysBetween(first.date, last.date);
+  if (spanDays < 7) return null;
+  const lbPerDay = (last.value - first.value) / spanDays;
+  return { tdee: Math.round(intake - lbPerDay * KCAL_PER_LB), intakeDays: byDay.size, spanDays };
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CloseIcon, PersonIcon } from "../components/Icons";
+import { TargetsCalculator } from "../components/TargetsCalculator";
 import { KG_PER_LB, type AppState, type Goal, type Settings as SettingsT, type Targets } from "../data/model";
 import { GOAL_MEASURES, goalProgress } from "../engine/plan";
 import { newId, useData } from "../data/store";
@@ -215,10 +216,13 @@ function TargetsSection() {
     </label>
   );
 
+  const [calc, setCalc] = useState(false);
   return (
     <article className="card">
       <h2>Targets</h2>
-      <p className="muted">Claude sets these at your weekly review. Change them any time.</p>
+      <p className="muted">Claude sets these at your weekly review. Change them any time, or work them out from your body fat goal.</p>
+      <button className="calc-open" onClick={() => setCalc(true)}>Work out my targets</button>
+      {calc && <TargetsCalculator onClose={() => setCalc(false)} />}
       <div className="grid-form">
         {field("Calories / day", "kcal", t.kcal)}
         {field("Protein (g) / day", "proteinG", t.proteinG)}

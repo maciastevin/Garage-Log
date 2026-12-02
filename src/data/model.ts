@@ -190,6 +190,8 @@ export interface Targets {
   bodyFatPct?: number;
   /** Bodyweight goal in lb. */
   weightLb?: number;
+  /** Last calculator choices, so reopening it starts where Tevin left off. */
+  calc?: { goalBodyFatPct: number; pace: "gentle" | "steady" | "fast"; job: "desk" | "mixed" | "on-feet"; trainingDays: number; setOn: string };
 }
 
 export const DEFAULT_SETTINGS: Settings = {

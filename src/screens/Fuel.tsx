@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CameraIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { ClaudeLabel } from "../components/Brand";
 import { CameraSheet } from "../components/Camera";
+import { TargetsCalculator } from "../components/TargetsCalculator";
 import { MEAL_PROMPT, mealTextPrompt, parseMealEstimate, type MealEstimate } from "../engine/photos";
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
@@ -62,6 +63,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const [shooting, setShooting] = useState(false);
   const [typed, setTyped] = useState("");
   const [recentOpen, setRecentOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const [formTime, setFormTime] = useState<string | undefined>(undefined);
   const slots = useMemo(() => mealsBySlot(meals), [meals]);
   const sample = runtime?.sample ?? null;
@@ -166,7 +168,13 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           <span className="mono">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
         </div>
         {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {totals.kcal.toLocaleString()} kcal</p>}
-        {!targets.kcal && <p className="muted">No targets yet. Claude sets them at your weekly review, or set your own in Settings → Targets.</p>}
+        {!targets.kcal && (
+          <>
+            <p className="muted">No targets yet. Work them out from your body fat goal, or Claude sets them at your weekly review.</p>
+            <button onClick={() => setCalcOpen(true)}>Work out my targets</button>
+          </>
+        )}
+        {calcOpen && <TargetsCalculator onClose={() => setCalcOpen(false)} />}
       </article>
 
       {sample && (

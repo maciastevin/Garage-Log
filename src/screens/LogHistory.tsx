@@ -1,7 +1,9 @@
 import { Tags } from "../components/Brand";
 import { UnlinkedGarmin } from "../components/GarminAttach";
 import { logQualities } from "../engine/qualities";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { dotSize, groupByDay, weekGrid } from "../engine/history";
+import "./LogHistory.css";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { StrengthCard } from "../components/StrengthCard";
 import { canRerun } from "../engine/plan";
@@ -28,56 +30,97 @@ export default function LogHistory() {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const logs = state.logs
-    .filter((l) => filter === "all" || l.kind === filter)
-    .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const [day, setDay] = useState<string | null>(null);
+  const today = localToday();
+  const grid = useMemo(() => weekGrid(state.logs, state.workouts, today, 8), [state.logs, state.workouts, today]);
+  const groups = useMemo(
+    () => groupByDay(state.logs.filter((l) => (filter === "all" || l.kind === filter) && (!day || l.date === day))),
+    [state.logs, filter, day]
+  );
 
   return (
-    <section>
+    <section className="log">
       <div className="row-between">
         <h1>Log</h1>
         <button className="add-btn" onClick={() => setAdding(!adding)} aria-expanded={adding} aria-label="Add an entry">+</button>
       </div>
       {adding && <AddEntry onDone={() => setAdding(false)} />}
       <UnlinkedGarmin />
+
+      <article className="card week-grid" aria-label="Training by week">
+        <div className="grid-row grid-head" aria-hidden="true">
+          <span />
+          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i} className="mono muted">{d}</span>)}
+          <span />
+        </div>
+        {grid.map((w) => (
+          <div key={w.start} className="grid-row">
+            <span className="mono muted grid-week">{w.start === grid[0].start ? "This wk" : formatDay(w.start, false)}</span>
+            {w.days.map((d) => (
+              <button
+                key={d.date}
+                className={`grid-cell${day === d.date ? " selected" : ""}${d.date === today ? " today" : ""}`}
+                disabled={d.future}
+                onClick={() => setDay(day === d.date ? null : d.date)}
+                aria-label={`${formatDay(d.date)}${d.minutes ? ` · ${d.minutes} min training` : " · rest"}`}
+                aria-pressed={day === d.date}
+              >
+                <span className={`grid-dot s${dotSize(d.minutes)}`} />
+              </button>
+            ))}
+            <span className="mono grid-total">{w.minutes ? hm(w.minutes) : "–"}</span>
+          </div>
+        ))}
+        <p className="mono muted grid-note">Dot size = training minutes. Tap a day to see it.</p>
+      </article>
+
       <div className="chips-row">
         {FILTERS.map((f) => (
           <button key={f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
         ))}
+        {day && (
+          <button className="chip on" onClick={() => setDay(null)} aria-label="Show all days">{formatDay(day)} ✕</button>
+        )}
       </div>
-      {logs.length === 0 && <p className="muted">Nothing logged yet. Your baseline tests show up here.</p>}
-      <ul className="history">
-        {logs.map((l) => (
-          <li key={l.id} className="card">
-            <div className="card-head">
-              <span className="eyebrow">{formatDay(l.date)}</span>
-              <span className="tags">
-                <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
-                <span className="tag plain">{l.source === "garmin" ? "Garmin" : l.source === "claude" ? "Claude" : "App"}</span>
-              </span>
-            </div>
-            <h2 style={{ marginTop: 10 }}>{l.exerciseName ?? l.title ?? l.kind}</h2>
-            <p>{describe(l, state.settings)}</p>
-            {l.outcome && <p className="muted">{l.outcome}</p>}
-            {l.note && <p className="note-text">{l.note}</p>}
-            {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
-            <div className="card-foot">
-              {editing !== l.id && l.kind !== "photo-set" ? <button className="link-btn" onClick={() => setEditing(l.id)}>Edit</button> : <span />}
-              {confirm === l.id ? (
-                <span className="actions">
-                  <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
-                  <button onClick={() => setConfirm(null)}>Keep</button>
-                </span>
-              ) : (
-                <button className="link-btn" onClick={() => setConfirm(l.id)}>Delete</button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {groups.length === 0 && <p className="muted">{day ? "Nothing logged that day." : "Nothing logged yet. Your baseline tests show up here."}</p>}
+      {groups.map((g) => (
+        <div key={g.date} className="day-group">
+          <h3 className="day-head">{g.date === today ? "Today" : formatDay(g.date)}</h3>
+          <ul className="history">
+            {g.logs.map((l) => (
+              <li key={l.id} className="card entry-card">
+                <div className="card-head">
+                  <span className="tags">
+                    <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
+                    {l.source && l.source !== "app" && <span className="tag plain">{l.source === "garmin" ? "Garmin" : "Claude"}</span>}
+                  </span>
+                </div>
+                <h2 className="entry-title">{l.exerciseName ?? l.title ?? l.kind}</h2>
+                <p>{describe(l, state.settings)}</p>
+                {l.outcome && <p className="muted">{l.outcome}</p>}
+                {l.note && <p className="note-text">{l.note}</p>}
+                {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
+                <div className="card-foot">
+                  {editing !== l.id && l.kind !== "photo-set" ? <button className="link-btn" onClick={() => setEditing(l.id)}>Edit</button> : <span />}
+                  {confirm === l.id ? (
+                    <span className="actions">
+                      <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
+                      <button onClick={() => setConfirm(null)}>Keep</button>
+                    </span>
+                  ) : (
+                    <button className="link-btn" onClick={() => setConfirm(l.id)}>Delete</button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }
+
+const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
 
 function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
   switch (l.kind) {

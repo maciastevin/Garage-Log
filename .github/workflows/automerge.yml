@@ -1,0 +1,36 @@
+# Merges Claude's pull requests into main once CI passes, so Tevin doesn't have to (asked for on Dec 2, 2026).
+# Only PRs from this repo, into main, whose description carries the "Generated with Claude Code" line,
+# and only when every check on the PR's latest commit passed. Anything else waits for a human.
+# Publishing the app to Claude stays a separate, manual step.
+name: Auto-merge
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+jobs:
+  merge:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: "open", base: "main" });
+            const pr = prs.find((p) => p.head.sha === run.head_sha && p.head.repo && p.head.repo.full_name === `${owner}/${repo}`);
+            if (!pr) return core.info("No open PR into main for this commit.");
+            if (!(pr.body || "").includes("Generated with [Claude Code]")) return core.info(`#${pr.number} isn't Claude's; leaving it.`);
+            if (pr.draft) return core.info(`#${pr.number} is a draft.`);
+            const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: run.head_sha });
+            const bad = checks.filter((c) => c.name !== "merge" && (c.status !== "completed" || !["success", "skipped", "neutral"].includes(c.conclusion)));
+            if (bad.length) return core.info(`Waiting on: ${bad.map((c) => `${c.name} (${c.conclusion || c.status})`).join(", ")}`);
+            const fresh = await github.rest.pulls.get({ owner, repo, pull_number: pr.number });
+            if (fresh.data.head.sha !== run.head_sha) return core.info("PR moved on since this run.");
+            if (fresh.data.mergeable === false) return core.setFailed(`#${pr.number} has conflicts with main.`);
+            await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, sha: run.head_sha, merge_method: "merge" });
+            core.info(`Merged #${pr.number}.`);

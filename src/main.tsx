@@ -8,6 +8,9 @@ import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./styles.css";
+import { installGlobalErrorLog } from "./lib/errors";
+
+installGlobalErrorLog();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

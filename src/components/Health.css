@@ -1,0 +1,6 @@
+/* D3/D4: Data check and Problems in Settings */
+.issue-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.issue-list li { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 6px; }
+.issue-list li:first-child { border-top: 0; }
+.issue-list p { margin: 0; }
+.issue-list .actions { margin: 0; }

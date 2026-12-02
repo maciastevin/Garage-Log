@@ -329,6 +329,23 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
               </div>
               <button className="icon-btn slot-add" onClick={() => openForm(g.time)} aria-label={`Add to ${g.slot}`}>+</button>
             </div>
+            {g.meals.length === 0 && (() => {
+              // P1: one tap to eat what you had in this slot yesterday.
+              const y = yesterday.find((x) => x.slot === g.slot);
+              if (!y) return null;
+              return (
+                <button
+                  className="same-as"
+                  disabled={busy === `same-${g.slot}`}
+                  onClick={() => quick(`same-${g.slot}`, async () => {
+                    for (const m of y.meals) await actions.logMeal({ date, ...mealFields(m), time: m.time });
+                  })}
+                >
+                  <span>Same as yesterday</span>
+                  <span className="muted">{y.meals.map((m) => m.title).join(", ")} · {y.kcal} kcal</span>
+                </button>
+              );
+            })()}
             {g.meals.length > 0 && (
               <ul className="meals">
                 {g.meals.map((m) => (

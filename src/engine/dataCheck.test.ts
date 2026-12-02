@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import type { LogEntry, PlanItem } from "../data/model";
+import { dataCheck } from "./dataCheck";
+import type { Workout } from "./workout";
+
+const item = (id: string, p: Partial<PlanItem> = {}) => ({ id, kind: "session", title: id, area: "Strength", start: "2026-12-14", end: "2026-12-14", status: "todo", owner: "me", detail: "", results: "", ...p }) as PlanItem;
+const log = (id: string, p: Partial<LogEntry>) => ({ id, createdAt: "2026-12-01T12:00:00Z", source: "app", date: "2026-12-01", kind: "run", ...p }) as LogEntry;
+
+describe("data check", () => {
+  it("is quiet on clean data", () => {
+    expect(dataCheck([item("a")], [log("l", { itemId: "a" })], [], "2026-12-02")).toEqual([]);
+  });
+  it("finds spreadsheet errors and bad dates in the plan", () => {
+    const issues = dataCheck([item("legs", { detail: "#ERROR!" }), item("x", { start: "Dec 1" }), item("y", { start: "2026-12-05", end: "2026-12-04" })], [], [], "2026-12-02");
+    expect(issues.map((i) => i.key)).toEqual(["err-legs-detail", "date-x", "range-y"]);
+    expect(issues[2].fixes[0]).toMatchObject({ type: "item-patch", patch: { end: "2026-12-05" } });
+    expect(issues[0].fixes[0].type).toBe("ask");
+  });
+  it("flags typos, orphans and duplicate meals", () => {
+    const logs = [
+      log("s", { kind: "strength", exerciseName: "Hack squat", sets: [{ reps: 10, weightKg: 1043 }] }),
+      log("m", { kind: "meal", title: "Soup", kcal: 40000 }),
+      log("w", { kind: "weigh-in", weightLb: 20.7 }),
+      log("o", { itemId: "gone" }),
+      log("d1", { kind: "meal", title: "Soup", kcal: 400, time: "17:34", date: "2026-11-30" }),
+      log("d2", { kind: "meal", title: "Soup", kcal: 400, time: "17:34", date: "2026-12-01", createdAt: "2026-12-01T23:00:00Z" }),
+    ];
+    const keys = dataCheck([], logs, [], "2026-12-02").map((i) => i.key);
+    expect(keys).toEqual(["set-s", "meal-m", "weigh-w", "orphan-o", "dup-d2"]);
+  });
+  it("finds workouts left open", () => {
+    const w = { id: "w1", title: "Legs", date: "2026-11-30", status: "active" } as Workout;
+    expect(dataCheck([], [], [w], "2026-12-02")[0].fixes[0].type).toBe("workout-finish");
+    expect(dataCheck([], [], [{ ...w, date: "2026-12-01" }], "2026-12-02")).toEqual([]);
+  });
+});

@@ -7,3 +7,5 @@ coverage/
 .env.*
 !.env.example
 .vite/
+test-results/
+playwright-report/

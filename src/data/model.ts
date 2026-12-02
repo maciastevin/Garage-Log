@@ -195,6 +195,8 @@ export interface Settings {
   /** Drive folder "Garage Log Photos" (BD-4). */
   photosFolderId?: string;
   /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
+  /** D2: weekly automatic backup to Google Drive (folder "Garage Log Backups"). */
+  backup?: { folderId?: string; lastAt?: string; lastFileId?: string; error?: string };
   /** R6: easy runs stay under this heart rate. */
   easyHrCap?: number;
   /** R8: height in inches, for the waist/neck body-fat estimate. */

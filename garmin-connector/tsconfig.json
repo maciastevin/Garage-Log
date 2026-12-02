@@ -5,8 +5,16 @@
     "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "skipLibCheck": true
   },
-  "include": ["api", "lib"]
+  "include": [
+    "api",
+    "lib"
+  ],
+  "exclude": [
+    "**/*.test.ts"
+  ]
 }

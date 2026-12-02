@@ -35,7 +35,7 @@ export function mcpErrorText(e: unknown, server: string): string {
   }
 }
 
-function findId(p: unknown): string | null {
+export function findId(p: unknown): string | null {
   if (!p || typeof p !== "object") return null;
   const o = p as Record<string, unknown>;
   if (typeof o.id === "string") return o.id;

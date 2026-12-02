@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
@@ -36,7 +36,23 @@ function dayOrder(i: PlanItem): number {
   return i.start === i.end ? 1 : 2;
 }
 
+/**
+ * The open workout lives here, not in the session card: finishing marks the session done, which swaps the
+ * card for "Day done", and the summary (with the effort rating) must stay on screen through that.
+ */
+const OpenWorkout = createContext<(w: Workout) => void>(() => {});
+
 export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
+  const [running, setRunning] = useState<Workout | null>(null);
+  return (
+    <OpenWorkout.Provider value={setRunning}>
+      <TodayBody onOpenBody={onOpenBody} onOpenFuel={onOpenFuel} />
+      {running && <WorkoutRunner key={running.id} initial={running} onClose={() => setRunning(null)} />}
+    </OpenWorkout.Provider>
+  );
+}
+
+function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
   const { state } = useData();
   const today = localToday();
   const [date, setDate] = useState(today);
@@ -659,7 +675,7 @@ function sessionExercises(item: PlanItem, all: Exercise[]): Exercise[] {
 /** Item 3: Start workout / Resume on every session; a finished workout shows its summary line and Garmin link. */
 function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string; next: boolean; done: boolean }) {
   const { state, actions } = useData();
-  const [open, setOpen] = useState<Workout | null>(null);
+  const setOpen = useContext(OpenWorkout);
   const existing = state.workouts.find((w) => w.id === workoutId(item.id, date));
   const hasContent = item.area === "Strength" || (item.steps?.length ?? 0) > 0;
   if (!hasContent && !existing) return null;
@@ -690,7 +706,6 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
           </div>
         )
       )}
-      {open && <WorkoutRunner initial={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

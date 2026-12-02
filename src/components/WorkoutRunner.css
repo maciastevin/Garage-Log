@@ -30,3 +30,10 @@
 .up-next-what { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .confirm-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); background: var(--surface); border-top: 1px solid var(--accent); }
 .confirm-sheet p { margin: 0 0 10px; }
+/* P2: plate calculator */
+.plate-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.92rem; }
+.plate-line .mono { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.plate-list { font-weight: 600; font-variant-numeric: tabular-nums; }
+.plate-line .link-btn { min-height: 36px; margin-left: auto; }
+/* D4: save failed */
+.unsaved-chip { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bg); background: var(--danger); }

@@ -7,6 +7,7 @@ import { localToday } from "../engine/dates";
 import { lessonsForDay, searchLessons } from "../engine/learn";
 import { QUALITIES } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
+import "./Learn.css";
 
 /** Opens Learn from anywhere (menu, How links, Today's lesson). */
 export const LearnNav = createContext<(lessonId?: string) => void>(() => {});
@@ -110,8 +111,64 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
           ))}
         </div>
         {list.length === 0 ? <p className="muted">No cards match.</p> : list.map(card)}
+        <SuggestTopic initial={list.length === 0 ? text : ""} />
       </div>
     </div>
+  );
+}
+
+export const TOPIC_PREFIX = "Learn topic: ";
+
+/** Ask Claude for a new card. Sends a request; topics already asked for show as "Asked". */
+function SuggestTopic({ initial }: { initial: string }) {
+  const { state, actions } = useData();
+  const [open, setOpen] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const pending = state.requests
+    .filter((r) => r.status !== "done" && r.text.startsWith(TOPIC_PREFIX))
+    .map((r) => r.text.slice(TOPIC_PREFIX.length).split(". Write")[0]);
+
+  async function send() {
+    const t = topic.trim();
+    if (!t) return;
+    setBusy(true);
+    try {
+      await actions.addRequest(`${TOPIC_PREFIX}${t}. Write a Learn card for the app from my knowledge base and plan.`);
+      setSent(t);
+      setTopic("");
+      setOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="card suggest-topic">
+      <div className="row-between">
+        <div>
+          <p className="eyebrow">Missing something?</p>
+          <h3 className="suggest-title">Suggest a topic</h3>
+        </div>
+        {!open && <button onClick={() => { setOpen(true); setTopic(initial); }}>Suggest</button>}
+      </div>
+      {open && (
+        <form className="suggest-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <input autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. rope climb technique, eating before a race" aria-label="Topic" />
+          <div className="actions">
+            <button type="submit" disabled={busy || !topic.trim()}>{busy ? "Sending…" : "Send to Claude"}</button>
+            <button type="button" className="link-btn" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {sent && <p className="saved">Sent. Claude adds the card next time it checks the Garage Log.</p>}
+      {pending.length > 0 && (
+        <ul className="suggest-pending">
+          {pending.map((p, i) => <li key={i}><span className="mono muted">Asked</span> {p}</li>)}
+        </ul>
+      )}
+    </article>
   );
 }
 

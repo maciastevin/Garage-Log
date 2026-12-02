@@ -1,0 +1,12 @@
+/* First-time user checklist on Today */
+.get-started { display: grid; gap: 10px; border-color: var(--text-2); }
+.get-started .eyebrow { margin: 0; }
+.gs-head { margin: 0; font-size: 1.6rem; }
+.gs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.gs-step { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+.gs-step > div { display: grid; gap: 8px; }
+.gs-tick { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; }
+.gs-step.done .gs-tick { background: var(--good); border-color: var(--good); color: var(--bg); }
+.gs-step.done .gs-title { color: var(--muted); text-decoration: line-through; }
+.gs-title { margin: 2px 0 0; font-weight: 600; }
+.small-text { font-size: 0.88rem; margin: 0; }

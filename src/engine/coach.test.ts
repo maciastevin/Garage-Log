@@ -260,3 +260,25 @@ describe("lighter-day warm-ups", () => {
     expect(x.sets.filter((s) => s.tag === "warmup").map((s) => s.weightKg)).toEqual([5, 7.5]);
   });
 });
+
+describe("physical therapy checks", () => {
+  it("adds red flags to bad pain", () => {
+    expect(adviceFor({ feel: "good", pain: "bad" }).reasons.join(" ")).toMatch(/numbness|swelling/);
+  });
+  it("spots the same sore area 3 times in 2 weeks", async () => {
+    const { painPattern } = await import("./readiness");
+    const r = (date: string, where?: string, pain: "niggle" | "none" = "niggle") => log({ date, kind: "readiness", readiness: { feel: "good", pain, painWhere: where } });
+    expect(painPattern([r("2026-12-01", "Left elbow"), r("2026-12-05", "left elbow "), r("2026-12-10", "left elbow")], "2026-12-12")).toMatch(/left elbow 3 times/);
+    expect(painPattern([r("2026-11-20", "left elbow"), r("2026-12-05", "left elbow"), r("2026-12-10", "left elbow")], "2026-12-12")).toBeNull();
+    expect(painPattern([r("2026-12-08"), r("2026-12-09"), r("2026-12-10"), r("2026-12-11"), r("2026-12-12", undefined, "none")], "2026-12-12")).toMatch(/most days/);
+  });
+  it("makes the rest of a lift lighter on pain mid-session", async () => {
+    const { painDuringLift } = await import("./readiness");
+    const w = buildWorkout(legDay, [dips], "2026-12-07", "2026-12-07T17:00:00Z");
+    const b = w.blocks.find((x) => x.type === "lift") as WorkoutLift;
+    const first = b.sets.findIndex((s) => s.tag === "work");
+    const x = painDuringLift({ ...b, sets: b.sets.map((s, i) => (i === first ? { ...s, done: true, reps: 9 } : s)) });
+    expect(x.sets.filter((s) => s.tag === "work").map((s) => s.weightKg)).toEqual([20, 5]);
+    expect(x.light?.why).toMatch(/Pain during this lift/);
+  });
+});

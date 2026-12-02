@@ -23,7 +23,7 @@ describe("data check", () => {
       log("w", { kind: "weigh-in", weightLb: 20.7 }),
       log("o", { itemId: "gone" }),
       log("d1", { kind: "meal", title: "Soup", kcal: 400, time: "17:34", date: "2026-11-30" }),
-      log("d2", { kind: "meal", title: "Soup", kcal: 400, time: "17:34", date: "2026-12-01", createdAt: "2026-12-01T23:00:00Z" }),
+      log("d2", { kind: "meal", title: "Soup", kcal: 400, time: "17:34", date: "2026-12-01", createdAt: "2026-12-01T12:05:00Z" }),
     ];
     const keys = dataCheck([], logs, [], "2026-12-02").map((i) => i.key);
     expect(keys).toEqual(["set-s", "meal-m", "weigh-w", "orphan-o", "dup-d2"]);

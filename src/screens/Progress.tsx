@@ -19,7 +19,8 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const { logs, items, exercises, settings } = state;
   const today = localToday();
   const [exId, setExId] = useState<string | null>(null);
-  const ex = exercises.find((e) => e.id === exId) ?? exercises[0];
+  // Open on a lift that has logs, not an empty chart.
+  const ex = exercises.find((e) => e.id === exId) ?? exercises.find((e) => logs.some((l) => l.kind === "strength" && l.exerciseId === e.id)) ?? exercises[0];
 
   // Training days in the last 4 weeks. No streaks: missing a day isn't a failure.
   const recent = useMemo(() => {

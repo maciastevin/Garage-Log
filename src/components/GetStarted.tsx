@@ -1,0 +1,93 @@
+import { useState } from "react";
+import { useData } from "../data/store";
+import { PROGRAMS, starterPlan } from "../engine/planEdit";
+import { TargetsCalculator } from "./TargetsCalculator";
+import { CheckIcon } from "./Icons";
+import "./GetStarted.css";
+
+const KEY = "garage-log:get-started-hidden";
+
+/**
+ * First-time user: a short checklist on Today until the basics are set. Each step ticks itself off from the
+ * data (a plan exists, targets are set, a weigh-in is logged). Hidden for good once done or dismissed.
+ */
+export function GetStarted({ date }: { date: string }) {
+  const { state, actions } = useData();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [program, setProgram] = useState("four");
+  const [busy, setBusy] = useState(false);
+  const [calc, setCalc] = useState(false);
+
+  const hasPlan = state.items.some((i) => i.kind === "session");
+  const hasTargets = state.settings.targets?.kcal != null;
+  const hasWeighIn = state.logs.some((l) => l.kind === "weigh-in");
+  const hasTraining = state.logs.some((l) => l.kind === "strength" || l.kind === "run");
+  const done = [hasPlan, hasTargets, hasWeighIn, hasTraining];
+  if (hidden || done.every(Boolean)) return null;
+
+  const hide = () => {
+    try {
+      localStorage.setItem(KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    setHidden(true);
+  };
+
+  async function createPlan() {
+    setBusy(true);
+    try {
+      const p = PROGRAMS.find((x) => x.id === program)!;
+      await actions.changePlan({ creates: starterPlan(program, date) }, `Starter plan created: ${p.name}, 4 weeks`, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const Step = ({ ok, title, children }: { ok: boolean; title: string; children?: React.ReactNode }) => (
+    <li className={ok ? "gs-step done" : "gs-step"}>
+      <span className="gs-tick" aria-hidden="true">{ok ? <CheckIcon /> : null}</span>
+      <div>
+        <p className="gs-title">{title}</p>
+        {!ok && children}
+      </div>
+    </li>
+  );
+
+  return (
+    <article className="card get-started">
+      <div className="row-between">
+        <p className="eyebrow">Get started · {done.filter(Boolean).length} of 4</p>
+        <button className="link-btn" onClick={hide}>Hide</button>
+      </div>
+      <h2 className="gs-head">Set up Garage Log</h2>
+      <ol className="gs-steps">
+        <Step ok={hasPlan} title="Pick how many days you train">
+          <div className="coach-chips">
+            {PROGRAMS.map((p) => (
+              <button key={p.id} className={program === p.id ? "chip on" : "chip"} aria-pressed={program === p.id} onClick={() => setProgram(p.id)}>{p.name}</button>
+            ))}
+          </div>
+          <p className="muted small-text">{PROGRAMS.find((p) => p.id === program)?.detail} You get a 4-week starter block; change any session later in Plan.</p>
+          <button disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
+        </Step>
+        <Step ok={hasTargets} title="Set your calories and protein">
+          <button onClick={() => setCalc(true)}>Open the calculator</button>
+        </Step>
+        <Step ok={hasWeighIn} title="Log a first weigh-in">
+          <p className="muted small-text">Use the Weigh-in tile below. Same scale, morning, before food.</p>
+        </Step>
+        <Step ok={hasTraining} title="Do your first session">
+          <p className="muted small-text">Week 1 tests your numbers: the app sets your working sets from them.</p>
+        </Step>
+      </ol>
+      {calc && <TargetsCalculator onClose={() => setCalc(false)} />}
+    </article>
+  );
+}

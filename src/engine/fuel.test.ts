@@ -85,8 +85,8 @@ describe("meals by slot", () => {
 
 describe("likely duplicate meals", () => {
   it("flags the same meal at the same minute on a nearby day", () => {
-    const a = meal("2026-11-30", "Penicillin soup", 380, 24, "17:34");
-    const b = meal("2026-12-01", "Penicillin soup", 380, 24, "17:34");
+    const a = { ...meal("2026-11-30", "Penicillin soup", 380, 24, "17:34"), via: "sheet" as const };
+    const b = { ...meal("2026-12-01", "Penicillin soup", 380, 24, "17:34"), via: "sheet" as const };
     const c = meal("2026-12-01", "Protein shake", 130, 20, "18:17");
     const d = meal("2026-11-30", "Protein shake", 130, 20, "14:30");
     const dups = likelyDuplicates([a, b, c, d]);
@@ -94,5 +94,12 @@ describe("likely duplicate meals", () => {
     expect(dups[0].meal).toBe(b);
     expect(likelyDuplicates([a, { ...b, dupOk: true }])).toEqual([]);
     expect(likelyDuplicates([a, { ...b, date: "2026-12-05" }])).toEqual([]);
+  });
+  it("leaves a habit meal alone: same breakfast logged each morning, or Same as yesterday", () => {
+    const mon = { ...meal("2026-11-30", "Oats and whey", 520, 45, "07:30"), createdAt: "2026-11-30T13:31:00Z" };
+    const tue = { ...meal("2026-12-01", "Oats and whey", 520, 45, "07:30"), createdAt: "2026-12-01T13:40:00Z" };
+    expect(likelyDuplicates([mon, tue])).toEqual([]);
+    // Two days entered within minutes of each other (a paste or import) still count.
+    expect(likelyDuplicates([mon, { ...tue, createdAt: "2026-11-30T13:35:00Z" }])).toHaveLength(1);
   });
 });

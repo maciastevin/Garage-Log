@@ -271,3 +271,13 @@ export function nudgeWeightKg(kg: number | undefined, unit: "lb" | "kg", dir: 1 
   const next = Math.max(0, Math.round(shown / step) * step + dir * step);
   return Math.round((unit === "lb" ? next * KG_PER_LB : next) * 100) / 100;
 }
+
+/**
+ * Planned weights rounded to what the gym loads in the user's unit: 5 lb steps, or 0.5 kg. Done weights and
+ * the exercise's own working weight are untouched; this only changes what each set suggests.
+ */
+export function roundPlanToUnit(w: Workout, unit: "lb" | "kg"): Workout {
+  const r = (kg: number | undefined) =>
+    kg == null ? kg : unit === "lb" ? Math.round(Math.round(kg / KG_PER_LB / 5) * 5 * KG_PER_LB * 100) / 100 : Math.round(kg * 2) / 2;
+  return { ...w, blocks: w.blocks.map((b) => (b.type === "lift" ? { ...b, sets: b.sets.map((s) => ({ ...s, weightKg: r(s.weightKg) })) } : b)) };
+}

@@ -7,7 +7,7 @@ import { HowLink } from "./HowLink";
 import { CheckIcon, CloseIcon } from "./Icons";
 import { GarminAttach } from "./GarminAttach";
 import { EffortPicker } from "./Coach";
-import { deloadRest, setOneWentBadly } from "../engine/readiness";
+import { deloadRest, painDuringLift, setOneWentBadly } from "../engine/readiness";
 import { stallFor } from "../engine/stalls";
 import { platesPerSide, platesText } from "../engine/plates";
 import { logError } from "../lib/errors";
@@ -337,7 +337,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       <button onClick={() => setBlock(i, deloadRest(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup))}>Deload the rest</button>
                     </div>
                   )}
-                  {b.kind !== "test" && <button className="link-btn" onClick={() => addSet(i)}>+ Add set</button>}
+                  <div className="lift-foot">
+                    {b.kind !== "test" && <button className="link-btn" onClick={() => addSet(i)}>+ Add set</button>}
+                    {b.method === "two-set" && b.kind === "work" && !b.light && b.sets.some((x) => x.done) && b.sets.some((x) => !x.done && (x.tag === "work" || x.tag === "extra")) && (
+                      <button className="link-btn pain-btn" onClick={() => setBlock(i, painDuringLift(b))}>Pain? Go lighter</button>
+                    )}
+                  </div>
                 </article>
               );
             })}

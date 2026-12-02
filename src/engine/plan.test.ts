@@ -99,3 +99,12 @@ describe("edit and re-run", () => {
     expect(canRerun({ ...l, prevState: undefined }, r.exercise, [l])).toBe(false);
   });
 });
+
+describe("pull-up step headline", () => {
+  it("waits for the test when the variation is still a ladder choice", async () => {
+    const { qualityHeadlines } = await import("./plan");
+    const pull = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", variation: "Your ladder step: band-assisted, negatives (5 s down) or full", testedMax: null, repsPerSet: null, needsRetest: false } } as never;
+    const g = qualityHeadlines([], [pull], "2026-12-02").find((h) => h.quality === "gymnastics")!;
+    expect(g.value).toBe("test");
+  });
+});

@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-02-six-lens",
+    date: "2026-12-02",
+    title: "Fixes from a six-angle review",
+    items: [
+      "Fixed: meals deleted in the app came back from the Google Sheet (why the soup kept returning).",
+      "Fixed: eating the same breakfast every day no longer shows \"Logged twice?\".",
+      "New users get a Get started checklist on Today that builds a 4-week starter plan in one tap.",
+      "Pain: red flags to watch for, a note when the same spot keeps hurting, and \"Pain? Go lighter\" mid-lift.",
+      "Progress counts only training sessions in \"sessions done this week\" and opens the strength chart on a lift you've logged.",
+    ],
+  },
+  {
     id: "2026-12-02-foundations",
     date: "2026-12-02",
     title: "Safer data, faster logging",

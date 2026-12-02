@@ -69,6 +69,9 @@ export default function Plan() {
           <button onClick={() => setCopying(!copying)} aria-expanded={copying}>Copy to next week</button>
         </div>
         {copying && <CopyWeek week={week} onDone={() => setCopying(false)} />}
+        {!state.items.some((i) => i.kind === "session") && (
+          <p className="muted">No plan yet. The Get started card on Today makes a 4-week starter plan in one tap; or add sessions day by day below.</p>
+        )}
         <ul className="week">
           {days.map((d) => {
             const sessions = state.items.filter((i) => i.kind === "session" && inRange(d, i.start, i.end));

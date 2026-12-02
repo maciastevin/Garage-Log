@@ -133,3 +133,64 @@ export function newExercise(name: string, movement: Exercise["movement"], method
     state: method === "two-set" ? { method: "two-set", weightKg: null, incrementKg: 2.27 } : { method: "bodyweight", variation: name.trim(), testedMax: null, repsPerSet: null, needsRetest: true },
   };
 }
+
+/**
+ * First-time user: a 4-week starter block from a program, starting the Monday of `from`'s week (or the next
+ * Monday when `from` is Thu–Sun, so week 1 isn't half gone). Week 1 tests and finds weights; weeks 2–3 build;
+ * week 4 eases. Uses the default exercises (pull-ups, dips/push-ups, squats); swap them later in Settings.
+ */
+export function starterPlan(programId: string, from: string): PlanItem[] {
+  const program = PROGRAMS.find((p) => p.id === programId) ?? PROGRAMS[0];
+  const thisMon = weekStart(from);
+  const dow = Math.round((Date.parse(from) - Date.parse(thisMon)) / 86_400_000);
+  const mon = dow >= 3 ? addDays(thisMon, 7) : thisMon;
+  const end = addDays(mon, 27);
+  const at = new Date().toISOString();
+  const base = { owner: "me" as const, status: "todo" as const, results: "", updatedAt: at, updatedBy: "app" };
+  const week = (w: number) => (w === 1 ? "Week 1 · test and find weights" : w === 4 ? "Week 4 · easier week" : `Week ${w} · build`);
+  const out: PlanItem[] = [
+    { ...base, id: "s0", kind: "phase", area: "Plan", title: "Starter block · 4 weeks", start: mon, end, detail: "Week 1 tests your numbers, weeks 2–3 build, week 4 eases off. Ask Claude to build the next block from your logs." },
+  ];
+  const strength: Record<"legs" | "pull" | "push", { title: string; exercises: string[]; detail: string }> = {
+    legs: { title: "Legs", exercises: ["squats"], detail: "Squats: test or work sets as the app shows. Warm up 5 min first; rest 3–4 min between sets." },
+    pull: { title: "Pull", exercises: ["pullups"], detail: "Pull-ups (band-assisted or negatives if needed): test or work sets as the app shows. Rest 3–4 min." },
+    push: { title: "Push", exercises: ["pushups", "dips"], detail: "Push-ups, then dips once you can do 4 × 15 push-ups. Rest 3–4 min." },
+  };
+  const runMin = [20, 25, 30, 20];
+  const longMi = [2, 2.5, 3, 2.5];
+  for (let w = 1; w <= 4; w++) {
+    const wMon = addDays(mon, (w - 1) * 7);
+    for (const key of LAYOUT_KEYS) {
+      const day = program.layout[key];
+      if (day == null) continue;
+      const date = addDays(wMon, day);
+      const id = `s0w${w}${key}`;
+      if (key === "run") {
+        out.push({ ...base, id, kind: "session", area: "Run", title: `Easy run ${runMin[w - 1]} min`, start: date, end: date, detail: `${week(w)}. Conversational pace; walk breaks are fine.` });
+      } else if (key === "long") {
+        out.push({ ...base, id, kind: "session", area: "Run", title: `Long run ${longMi[w - 1]} mi easy`, start: date, end: date, detail: `${week(w)}. Time on your feet, not speed.` });
+      } else {
+        const s = strength[key];
+        out.push({
+          ...base,
+          id,
+          kind: "session",
+          area: "Strength",
+          title: w === 1 ? `${s.title} · test day` : s.title,
+          start: date,
+          end: date,
+          exercises: s.exercises,
+          detail: `${week(w)}. ${s.detail}`,
+          steps: [
+            { id: "w1", name: "Easy jog, bike or row", section: "warmup", seconds: 300, target: "5 min" },
+            { id: "w2", name: "Dynamic stretches for the muscles you'll train", section: "warmup", target: "3 rounds" },
+            { id: "f1", name: "Easy walk + held stretches", section: "finish", seconds: 300, target: "5 min" },
+          ],
+        });
+      }
+    }
+    const sun = addDays(wMon, 6);
+    out.push({ ...base, id: `s0w${w}sun`, kind: "session", area: "Review", title: "Weekly check-in", start: sun, end: sun, detail: "Look at the week on Today and answer the check-in." });
+  }
+  return out;
+}

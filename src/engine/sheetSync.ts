@@ -11,6 +11,9 @@ import type { LogEntry, LogKind, PlanItem } from "../data/model";
  * - A row whose content differs from the app's copy is a sheet edit. It wins unless the app
  *   changed that entry after the last sync; then the later updatedAt wins (app on a tie).
  * - A row deleted in the sheet does NOT delete anything in the app (it comes back next write).
+ * - A row whose id the app no longer has was deleted in the app: it is dropped from the sheet, never
+ *   re-added (before Dec 2026 such rows came back as new entries, which resurrected deleted meals).
+ *   Only on the very first sync (no lastSyncAt) is an unknown id imported.
  * - Strength sets are read-only in the sheet: they feed progression, so edit them in the app.
  */
 
@@ -219,7 +222,12 @@ export function reconcile(
       const existing = id ? (tab === "Plan" ? itemById.get(id) : logById.get(id)) : undefined;
 
       if (!existing) {
-        // New in the sheet (no id, or an id the app doesn't know).
+        // An id the app doesn't have after a previous sync = deleted in the app: let the row go.
+        if (id && lastSyncAt) {
+          skipped++;
+          continue;
+        }
+        // New in the sheet (no id, or the first sync of a sheet made elsewhere).
         if (!fields) {
           skipped++;
           continue;

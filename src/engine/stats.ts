@@ -77,7 +77,8 @@ export function bodyweightSeries(logs: LogEntry[]): Point[] {
 export function weekCompletion(items: PlanItem[], logs: LogEntry[], today: string): { done: number; planned: number } {
   const start = weekStart(today);
   const end = addDays(start, 6);
-  const sessions = items.filter((i) => i.kind === "session" && i.start >= start && i.start <= end);
+  // Training sessions only: not the daily routines (multi-day), not the weekly review, not skipped ones.
+  const sessions = items.filter((i) => i.kind === "session" && i.start === i.end && i.start >= start && i.start <= end && i.area !== "Review" && i.status !== "skipped");
   const loggedIds = new Set(logs.map((l) => l.itemId).filter(Boolean));
   const done = sessions.filter((s) => s.status === "done" || loggedIds.has(s.id)).length;
   return { done, planned: sessions.length };

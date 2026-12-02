@@ -479,7 +479,7 @@ function DriveSection() {
 }
 
 function GarminAuto() {
-  const { runtime } = useData();
+  const { runtime, state } = useData();
   const st = useGarminStatus();
   const when = st.lastSyncAt ? new Date(st.lastSyncAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
   return (
@@ -504,6 +504,10 @@ function GarminAuto() {
         </div>
       )}
       {(st.state === "not-connected" || st.state === "error") && st.message && <p className="error">{st.message}</p>}
+      {st.state === "ok" && st.message && <p className="muted">{st.message}</p>}
+      {state.recovery.length > 0 && (
+        <p className="mono muted">Sleep and HRV: last reading {[...state.recovery].sort((a, b) => b.date.localeCompare(a.date))[0].date}</p>
+      )}
     </>
   );
 }

@@ -3,12 +3,50 @@ import { useData } from "../data/store";
 import { connectorActivities, connectorRunsToLogs } from "../engine/garmin";
 import { planRunImport } from "../engine/garminMatch";
 import { mcpErrorText } from "./mcp";
+import type { RecoveryDay } from "../data/model";
+
+/** The connector's garmin_recovery answer → recovery rows (id = date). */
+export function recoveryDays(payload: unknown): RecoveryDay[] {
+  const list = findDays(payload) ?? [];
+  const at = new Date().toISOString();
+  return list
+    .filter((d): d is Record<string, unknown> => typeof d === "object" && d !== null && typeof (d as { date?: unknown }).date === "string")
+    .map((d) => {
+      const n = (k: string) => (typeof d[k] === "number" ? (d[k] as number) : undefined);
+      return { id: d.date as string, date: d.date as string, sleepH: n("sleepH"), sleepScore: n("sleepScore"), hrvAvg: n("hrvAvg"), hrvWeeklyAvg: n("hrvWeeklyAvg"), hrvStatus: typeof d.hrvStatus === "string" ? d.hrvStatus : undefined, restingHr: n("restingHr"), fetchedAt: at };
+    })
+    .map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as unknown as RecoveryDay);
+}
+/** `{ days: [...] }` plain, under structuredContent, or as JSON text content (same shapes as runs). */
+function findDays(payload: unknown, depth = 0): unknown[] | null {
+  if (depth > 3 || payload == null) return null;
+  if (typeof payload === "string") {
+    try {
+      return findDays(JSON.parse(payload), depth + 1);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof payload !== "object") return null;
+  const o = payload as Record<string, unknown>;
+  if (Array.isArray(o.days)) return o.days;
+  if (o.structuredContent) return findDays(o.structuredContent, depth + 1);
+  if (Array.isArray(o.content)) {
+    for (const c of o.content as { text?: unknown }[]) {
+      const r = findDays(c?.text, depth + 1);
+      if (r) return r;
+    }
+  }
+  return null;
+}
 
 /** Display name of the custom connector in claude.ai (must match exactly) and its one tool. */
 export const GARMIN_SERVER = "Garage Log Garmin";
 export const GARMIN_TOOL = "garmin_recent_runs";
 /** All activity types (strength, yoga, walks…); used when the connector has it, else runs only. */
 export const GARMIN_ACTIVITIES_TOOL = "garmin_recent_activities";
+/** Sleep, HRV and resting heart rate (connector 0.2+). Missing on older connectors: skipped quietly. */
+export const GARMIN_RECOVERY_TOOL = "garmin_recovery";
 const EVERY_MS = 3 * 60 * 1000;
 const LOOKBACK_DAYS = 14;
 
@@ -85,7 +123,17 @@ export function useGarminSync(): void {
         for (const id of plan.complete) await act.updateItem(id, { status: "done", doneAt: new Date().toISOString() });
         // Everything else waits to be attached to a workout.
         const kept = others.length ? await act.saveGarminActivities(others) : 0;
-        setStatus({ state: "ok", lastSyncAt: new Date().toISOString(), lastAdded: added + plan.merge.length + kept });
+        // Recovery: best effort, never fails the sync.
+        let recovery = "";
+        try {
+          const res = await mcp.callTool(GARMIN_SERVER, GARMIN_RECOVERY_TOOL, { days: 7 });
+          const days = recoveryDays(res.payload);
+          await act.saveRecovery(days);
+          recovery = days.length ? "" : " No sleep data yet.";
+        } catch {
+          recovery = " Sleep and HRV: reconnect the connector to allow garmin_recovery.";
+        }
+        setStatus({ state: "ok", lastSyncAt: new Date().toISOString(), lastAdded: added + plan.merge.length + kept, message: recovery.trim() || undefined });
       } catch (e) {
         const code = (e as { code?: string })?.code ?? "";
         if (QUIET_CODES.has(code)) {

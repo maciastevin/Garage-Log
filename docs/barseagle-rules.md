@@ -34,6 +34,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - "Not feeling 100%" mode (3, 7 or 14 days): with no check that day, the day counts as wiped; with a check, at most 85% and no max tests.
 - A lighter lift is logged as kind `light`: the working weight never moves on a lighter day, and the lift card and summary say why.
 
+- Garmin recovery (when the connector sends it): last night's sleep prefills the check's sleep chip (<5.5 h → ≤5, <6.5 → 6, <7.5 → 7, else 8+). HRV status LOW / POOR / UNBALANCED, or a resting heart rate 5+ above the previous 7 days' average, adds a line suggesting "Slightly off". Advice only; Tevin's answers decide the day. (`src/engine/recovery.ts`.)
+
 ## In-session deload (2-Set)
 - If set 1 goes badly (3+ reps under its target), the app offers to deload the rest of the lift: 7.5 kg lighter (the program says 5–10), about 5 reps short of failure, then 3 days before that lift again. Logged as `light`.
 

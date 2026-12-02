@@ -1,12 +1,13 @@
 /**
  * A minimal, stateless MCP server over Streamable HTTP (JSON responses only).
- * Tools: garmin_recent_runs, garmin_recent_activities. Enough for claude.ai custom connectors and the Garage Log page.
+ * Tools: garmin_recent_runs, garmin_recent_activities, garmin_recovery. Enough for claude.ai custom connectors and the Garage Log page.
  */
-import { recentActivities, recentRuns } from "./garmin.js";
+import { recentActivities, recentRecovery, recentRuns } from "./garmin.js";
 
-export const SERVER_INFO = { name: "garage-log-garmin", version: "0.1.0" };
+export const SERVER_INFO = { name: "garage-log-garmin", version: "0.2.0" };
 export const TOOL = "garmin_recent_runs";
 export const ACTIVITIES_TOOL = "garmin_recent_activities";
+export const RECOVERY_TOOL = "garmin_recovery";
 
 const TOOLS = [
   {
@@ -33,6 +34,18 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
+  {
+    name: RECOVERY_TOOL,
+    title: "Garmin sleep and recovery",
+    description:
+      "Sleep, HRV and resting heart rate from the user's Garmin for the last N days (default 7, max 31), newest first: date (the morning the night ended), hours slept, sleep score, overnight HRV average, 7-day HRV average, HRV status, resting heart rate. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 31, description: "How many days back (default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
 ];
 
 type Rpc = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> };
@@ -50,7 +63,7 @@ export async function handleRpc(msg: Rpc, deps: Deps): Promise<object | null> {
         protocolVersion: typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: "Reads the user's own Garmin activities for Garage Log. Read-only.",
+        instructions: "Reads the user's own Garmin activities, sleep, HRV and resting heart rate for Garage Log. Read-only.",
       });
     case "ping":
       return ok(msg.id, {});
@@ -58,16 +71,20 @@ export async function handleRpc(msg: Rpc, deps: Deps): Promise<object | null> {
       return ok(msg.id, { tools: TOOLS });
     case "tools/call": {
       const name = msg.params?.name;
-      if (name !== TOOL && name !== ACTIVITIES_TOOL) return fail(msg.id, -32602, `Unknown tool: ${String(name)}`);
+      if (name !== TOOL && name !== ACTIVITIES_TOOL && name !== RECOVERY_TOOL) return fail(msg.id, -32602, `Unknown tool: ${String(name)}`);
       const args = (msg.params?.arguments ?? {}) as { days?: unknown };
-      const days = Math.min(60, Math.max(1, Math.round(Number(args.days ?? 14)) || 14));
+      const max = name === RECOVERY_TOOL ? 31 : 60;
+      const dflt = name === RECOVERY_TOOL ? 7 : 14;
+      const days = Math.min(max, Math.max(1, Math.round(Number(args.days ?? dflt)) || dflt));
       if (!deps.apiKey) {
         return ok(msg.id, { isError: true, content: [{ type: "text", text: "GARMIN_API_KEY is not set on the connector." }] });
       }
       try {
         const now = deps.now?.() ?? new Date();
         const result =
-          name === ACTIVITIES_TOOL
+          name === RECOVERY_TOOL
+            ? { ...(await recentRecovery(deps.apiKey, days, deps.fetchImpl ?? fetch, now)), fetchedAt: now.toISOString() }
+            : name === ACTIVITIES_TOOL
             ? { activities: await recentActivities(deps.apiKey, days, deps.fetchImpl ?? fetch, now), days, fetchedAt: now.toISOString() }
             : { runs: await recentRuns(deps.apiKey, days, deps.fetchImpl ?? fetch, now), days, fetchedAt: now.toISOString() };
         return ok(msg.id, { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });

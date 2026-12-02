@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readToken, recentActivities, recentRuns, resetTokenCache, toActivity, toRun } from "./garmin.js";
-import { ACTIVITIES_TOOL, handleBody, TOOL } from "./mcp.js";
+import { readToken, recentActivities, recentRecovery, recentRuns, resetTokenCache, toActivity, toRecovery, toRun } from "./garmin.js";
+import { ACTIVITIES_TOOL, handleBody, RECOVERY_TOOL, TOOL } from "./mcp.js";
 
 const run = {
   activityId: 123,
@@ -111,9 +111,49 @@ describe("recent activities", () => {
     const { f } = fakeFetch([run, strength]);
     const deps = { apiKey: "KEY", fetchImpl: f, now: () => new Date("2026-12-02T12:00:00Z") };
     const list = (await handleBody({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps)) as any;
-    expect(list.result.tools.map((t: any) => t.name)).toEqual([TOOL, ACTIVITIES_TOOL]);
+    expect(list.result.tools.map((t: any) => t.name)).toEqual([TOOL, ACTIVITIES_TOOL, RECOVERY_TOOL]);
     const call = (await handleBody({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: ACTIVITIES_TOOL, arguments: { days: 7 } } }, deps)) as any;
     expect(call.result.structuredContent.activities.map((a: any) => a.typeKey)).toEqual(["strength_training", "running"]);
     expect((await recentActivities("KEY", 7, f, new Date("2026-12-02T12:00:00Z"))).length).toBe(2);
+  });
+});
+
+describe("recovery", () => {
+  const sleep = [
+    { calendarDate: "2026-12-02", sleepTimeSeconds: 23400, sleepScores: { overall: { value: 72 } }, restingHeartRate: 55 },
+    { dailySleepDTO: { calendarDate: "2026-12-01", sleepTimeSeconds: 20700, overallSleepScore: 61 } },
+  ];
+  const hrv = { hrvSummaries: [{ calendarDate: "2026-12-02", lastNightAvg: 48, weeklyAvg: 52, status: "balanced" }] };
+  const summaries = [{ calendarDate: "2026-12-01", restingHeartRate: 57 }];
+
+  it("merges sleep, HRV and resting heart rate by day, from several shapes", () => {
+    expect(toRecovery(sleep, hrv, summaries)).toEqual([
+      { date: "2026-12-02", sleepH: 6.5, sleepScore: 72, restingHr: 55, hrvAvg: 48, hrvWeeklyAvg: 52, hrvStatus: "BALANCED" },
+      { date: "2026-12-01", sleepH: 5.8, sleepScore: 61, restingHr: 57 },
+    ]);
+  });
+  it("tolerates empty or odd answers", () => {
+    expect(toRecovery(null, {}, "x")).toEqual([]);
+  });
+  it("keeps going when one source fails, and says which", async () => {
+    const calls: string[] = [];
+    const f = (async (url: string) => {
+      calls.push(url);
+      if (url.includes("/token")) return new Response("tok", { status: 200 });
+      if (url.includes("/sleep-service/")) return new Response(JSON.stringify(sleep), { status: 200 });
+      if (url.includes("/hrv-service/")) return new Response("", { status: 403 });
+      return new Response(JSON.stringify(summaries), { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await recentRecovery("KEY", 7, f, new Date("2026-12-02T14:00:00Z"));
+    expect(r.sources).toEqual({ sleep: "ok", hrv: "HTTP 403", summaries: "ok" });
+    expect(r.days[0]).toMatchObject({ date: "2026-12-02", sleepH: 6.5 });
+    expect(calls.some((u) => u.includes("startDate=2026-11-26&endDate=2026-12-02"))).toBe(true);
+    expect(calls.some((u) => u.includes("/hrv-service/hrv/daily/2026-11-26/2026-12-02"))).toBe(true);
+    expect(r.shapes.sleep).toContain("calendarDate");
+  });
+  it("is served as garmin_recovery", async () => {
+    const f = (async (url: string) => new Response(url.includes("/token") ? "tok" : JSON.stringify(sleep), { status: 200 })) as unknown as typeof fetch;
+    const call = (await handleBody({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: RECOVERY_TOOL, arguments: { days: 3 } } }, { apiKey: "K", fetchImpl: f, now: () => new Date("2026-12-02T14:00:00Z") })) as any;
+    expect(call.result.structuredContent.days[0].sleepH).toBe(6.5);
   });
 });

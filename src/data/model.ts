@@ -128,6 +128,8 @@ export interface LogEntry {
   waterPct?: number;
   /** Muscle mass as the scale shows it, in lb. */
   muscleMassLb?: number;
+  /** Tevin confirmed a meal that looks like a copy of another day's is real. */
+  dupOk?: boolean;
   /** Which scale took this weigh-in (e.g. "Renpho bathroom", "Gym InBody"). Different scales read differently. */
   scale?: string;
   // meal (title = what you ate)

@@ -39,8 +39,16 @@ export function planRunImport(runs: LogEntry[], logs: LogEntry[], items: PlanIte
   const plan: RunImportPlan = { create: [], merge: [], complete: [] };
   const usedManual = new Set<string>();
   const usedItems = new Set<string>();
+  const byId = new Map(logs.map((l) => [l.id, l]));
   for (const r of [...runs].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (known.has(r.id)) continue;
+    if (known.has(r.id)) {
+      // Runs saved before moving time was used kept elapsed time; correct them unless edited by hand.
+      const old = byId.get(r.id);
+      if (old && old.source === "garmin" && !old.updatedAt && r.durationMin != null && old.durationMin != null && Math.abs(old.durationMin - r.durationMin) >= 0.5) {
+        plan.merge.push({ logId: old.id, patch: { durationMin: r.durationMin } });
+      }
+      continue;
+    }
     // A run you logged by hand the same day, similar distance, not yet from Garmin: merge into it.
     const manual = logs.find(
       (l) => l.kind === "run" && l.source !== "garmin" && !l.garminActivityId && l.date === r.date && !usedManual.has(l.id) && close(l.distanceMi, r.distanceMi)

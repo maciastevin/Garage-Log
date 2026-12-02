@@ -105,3 +105,24 @@ export function mealsBySlot(meals: LogEntry[]): { slot: MealSlot; time: string; 
     return { slot, time, meals: ms, kcal: ms.reduce((s, m) => s + (m.kcal ?? 0), 0), proteinG: ms.reduce((s, m) => s + (m.proteinG ?? 0), 0) };
   });
 }
+
+/**
+ * Meals that look copied onto another day: same name, same minute and same calories within 2 days.
+ * Returns the later copy with the one it matches. Pairs marked `dupOk` are left alone.
+ */
+export function likelyDuplicates(logs: LogEntry[]): { meal: LogEntry; matches: LogEntry }[] {
+  const meals = logs.filter((l) => l.kind === "meal" && l.time && !l.dupOk).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const out: { meal: LogEntry; matches: LogEntry }[] = [];
+  const key = (m: LogEntry) => `${(m.title ?? "").trim().toLowerCase()}|${m.time}|${m.kcal ?? ""}`;
+  for (let i = 0; i < meals.length; i++) {
+    for (let j = 0; j < i; j++) {
+      const a = meals[j];
+      const b = meals[i];
+      if (a.date !== b.date && key(a) === key(b) && Math.abs(Date.parse(b.date) - Date.parse(a.date)) <= 2 * 864e5) {
+        out.push({ meal: b, matches: a });
+        break;
+      }
+    }
+  }
+  return out;
+}

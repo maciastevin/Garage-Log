@@ -31,3 +31,5 @@
 .fuel-num { line-height: 1; }
 .card.slot .meal-macros { font-size: 0.7rem; }
 .macro-row { margin-top: 4px; }
+.dup-card { border-color: var(--accent); }
+.dup-card p { margin: 0 0 8px; }

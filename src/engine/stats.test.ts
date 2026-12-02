@@ -66,10 +66,14 @@ describe("strengthSeries", () => {
 describe("weekCompletion", () => {
   it("counts done or logged sessions in the current week", () => {
     const items = [
-      { id: "a", kind: "session", status: "done", start: "2026-11-30" },
-      { id: "b", kind: "session", status: "todo", start: "2026-12-01" },
-      { id: "c", kind: "session", status: "todo", start: "2026-12-02" },
-      { id: "d", kind: "phase", status: "todo", start: "2026-11-30" },
+      { id: "a", kind: "session", status: "done", start: "2026-11-30", end: "2026-11-30" },
+      { id: "b", kind: "session", status: "todo", start: "2026-12-01", end: "2026-12-01" },
+      { id: "c", kind: "session", status: "todo", start: "2026-12-02", end: "2026-12-02" },
+      { id: "d", kind: "phase", status: "todo", start: "2026-11-30", end: "2026-12-27" },
+      // Not training sessions: the daily routine, the weekly review, a skipped session.
+      { id: "am", kind: "session", status: "todo", start: "2026-11-30", end: "2026-12-06", area: "Morning" },
+      { id: "rev", kind: "session", status: "todo", start: "2026-12-06", end: "2026-12-06", area: "Review" },
+      { id: "sk", kind: "session", status: "skipped", start: "2026-12-03", end: "2026-12-03" },
     ] as PlanItem[];
     expect(weekCompletion(items, [log({ itemId: "b" })], "2026-12-02")).toEqual({ done: 2, planned: 3 });
   });

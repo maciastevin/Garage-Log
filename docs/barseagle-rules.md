@@ -36,6 +36,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
 - Garmin recovery (when the connector sends it): last night's sleep prefills the check's sleep chip (<5.5 h → ≤5, <6.5 → 6, <7.5 → 7, else 8+). HRV status LOW / POOR / UNBALANCED, or a resting heart rate 5+ above the previous 7 days' average, adds a line suggesting "Slightly off". Advice only; Tevin's answers decide the day. (`src/engine/recovery.ts`.)
 
+- Physical-therapy additions (Dec 2026, not Barseagle): "Bad" pain also lists red flags (numbness or tingling, swelling, pain at rest or at night, a pop when it started) → skip training it and get it checked. The same sore spot 3+ times in 14 days, or pain on 4+ of the last 7 checks → "get it checked by a physio or doctor; train around it, not through it". Pain during a 2-Set lift → "Pain? Go lighter": the sets not done yet are 10 kg lighter (the warm-up-off rule), logged as `light`.
+
 ## In-session deload (2-Set)
 - If set 1 goes badly (3+ reps under its target), the app offers to deload the rest of the lift: 7.5 kg lighter (the program says 5–10), about 5 reps short of failure, then 3 days before that lift again. Logged as `light`.
 

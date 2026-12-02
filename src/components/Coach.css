@@ -52,3 +52,6 @@
 .run-target.over { color: var(--accent); }
 .garmin-line { display: grid; gap: 4px; }
 .garmin-line .mono { margin: 0; font-size: 0.74rem; }
+.readiness-closed { grid-template-columns: 1fr auto; align-items: center; }
+.readiness-closed .eyebrow { margin: 0 0 2px; }
+.garmin-mini { margin: 4px 0 0; font-size: 0.7rem; }

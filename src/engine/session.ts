@@ -1,4 +1,4 @@
-import { applyBodyweightTest, applyFoundWeight, progressBodyweight, progressTwoSet } from "./progression";
+import { applyBodyweightTest, applyFoundWeight, backoffWeight, progressBodyweight, progressTwoSet, twoSetTargets } from "./progression";
 import type { Exercise, Movement, SessionKind, SetResult } from "./types";
 
 export function defaultExercises(): Exercise[] {
@@ -153,4 +153,21 @@ export function exercisesForSession(
 /** A max-test session prescribes tests even for exercises that already have a max. */
 export function isTestSession(title: string): boolean {
   return /\btest\b|max test|re-test/i.test(title);
+}
+
+/**
+ * The short "today" line for a lift on Today's session card: what the workout will ask for.
+ * A test session forces a max test only on Bodyweight lifts (2-Set lifts keep finding or working their weight).
+ */
+export function liftPlanLine(ex: Exercise, testSession: boolean, unit: "lb" | "kg" = "kg"): string {
+  const s = ex.state;
+  if (s.method === "bodyweight") {
+    if (testSession || s.testedMax == null || s.repsPerSet == null || s.needsRetest) return "max test";
+    return `4 × ${s.repsPerSet}`;
+  }
+  if (s.weightKg == null) return "find weight";
+  const [t1, t2] = twoSetTargets(!!ex.isPullup);
+  // Prescriptions show what a gym loads: 5 lb steps (or 0.5 kg), the same as Start workout.
+  const show = (kg: number) => (unit === "lb" ? String(Math.round(kg * LB_PER_KG / 5) * 5) : String(Math.round(kg * 2) / 2));
+  return `${show(s.weightKg)} ${unit} × ${t1} · ${show(backoffWeight(s.weightKg))} × ${t2}`;
 }

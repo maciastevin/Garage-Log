@@ -6,7 +6,7 @@ import { bodyFatCheck } from "../engine/body";
 import { checkinDue, weeklyCheckIn } from "../engine/checkin";
 import { addDays, formatDay } from "../engine/dates";
 import { loadCheck } from "../engine/load";
-import { adviceFor, easyModeOn, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
+import { adviceFor, easyModeOn, painPattern, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { mileageRamp } from "../engine/runs";
 import { recoveryNote, sleepChip } from "../engine/recovery";
 import { missedSessions, shiftFromMissed } from "../engine/week";
@@ -42,6 +42,8 @@ export function ReadinessCard({ date }: { date: string }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [easy, setEasy] = useState(false);
+  // Collapsed until tapped, so the day's session (and Start workout) stays near the top of Today.
+  const [open, setOpen] = useState(false);
 
   if (saved && !editing) {
     const a = adviceFor(saved.readiness);
@@ -54,6 +56,10 @@ export function ReadinessCard({ date }: { date: string }) {
         <h3 className="coach-title">{a.headline}</h3>
         {a.reasons.map((x) => <p key={x} className="coach-why">{x}</p>)}
         {garmin && <GarminLine note={garmin} />}
+        {(() => {
+          const p = painPattern(state.logs, date);
+          return p ? <p className="coach-why warn-text">{p}</p> : null;
+        })()}
         {a.intensity < 100 && !easyModeOn(state.settings, date) && (
           <button className="link-btn" onClick={() => setEasy(true)}>Not feeling 100% for a few days?</button>
         )}
@@ -77,6 +83,19 @@ export function ReadinessCard({ date }: { date: string }) {
     }
   }
 
+  if (!open && !editing) {
+    return (
+      <article className="card coach readiness-closed">
+        <div>
+          <p className="eyebrow">Before you train · 20 s</p>
+          <p className="coach-why">Sleep, energy and pain set today's weights.</p>
+          {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
+        </div>
+        <button onClick={() => setOpen(true)}>Check in</button>
+      </article>
+    );
+  }
+
   return (
     <article className="card coach">
       <p className="eyebrow">Before you train</p>
@@ -90,7 +109,7 @@ export function ReadinessCard({ date }: { date: string }) {
       )}
       <div className="actions">
         <button disabled={!r.feel || busy} onClick={save}>{busy ? "Saving…" : "Save check"}</button>
-        {editing && <button className="link-btn" onClick={() => setEditing(false)}>Cancel</button>}
+        <button className="link-btn" onClick={() => { setEditing(false); setOpen(false); }}>Cancel</button>
       </div>
     </article>
   );

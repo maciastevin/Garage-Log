@@ -37,3 +37,6 @@
 .plate-line .link-btn { min-height: 36px; margin-left: auto; }
 /* D4: save failed */
 .unsaved-chip { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bg); background: var(--danger); }
+/* Pain mid-lift */
+.lift-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pain-btn { color: var(--danger); }

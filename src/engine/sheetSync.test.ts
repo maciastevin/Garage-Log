@@ -75,6 +75,15 @@ describe("sheet sync", () => {
     expect(r.tabs.Body.some((row) => row[0] === w.id)).toBe(true);
   });
 
+  it("lets a row go when its entry was deleted in the app (never brings it back)", () => {
+    const sheet = { Fuel: asRead(first.tabs.Fuel) };
+    const r = reconcile(items, [weigh, lift], sheet, LAST, NOW, ids);
+    expect(r.changes).toEqual([]);
+    expect(r.tabs.Fuel).toEqual([HEADERS.Fuel]);
+    // The first sync of a sheet made elsewhere still imports rows with ids.
+    expect(reconcile(items, [weigh, lift], sheet, "", NOW, ids).added).toBe(1);
+  });
+
   it("applies a sheet edit when the app hasn't changed since the last sync", () => {
     const plan = asRead(first.tabs.Plan);
     plan[1][6] = "done";

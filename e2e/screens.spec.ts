@@ -5,7 +5,12 @@ test("Today shows the session and the readiness check", async ({ page }) => {
   await seed(page, { settings, items: legDay, exercises: hack });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Legs (gym)" })).toBeVisible();
+  await page.getByRole("button", { name: "Check in" }).click();
   await expect(page.getByText("How are you today?")).toBeVisible();
+  await page.getByRole("button", { name: "8+ h" }).click();
+  await page.getByRole("button", { name: "Good" }).click();
+  await page.getByRole("button", { name: "Save check" }).click();
+  await expect(page.getByText(/Good to go/)).toBeVisible();
 });
 
 test("Start workout: Done all, plates per side, finish saves the lift", async ({ page }) => {
@@ -55,4 +60,15 @@ test("Settings shows the version and a clean data check", async ({ page }) => {
   await page.getByRole("button", { name: "Profile and settings" }).click();
   await expect(page.getByText(/^Version /)).toBeVisible();
   await expect(page.getByText(/All clear/)).toBeVisible();
+});
+
+test("First-time user: Get started creates a 4-week plan", async ({ page }) => {
+  await seed(page, { settings: { app: { id: "app", weightUnit: "lb", distanceUnit: "mi", cycleStart: "2027-05-16", restSound: false } } });
+  await page.goto("/");
+  await expect(page.getByText("Set up Garage Log")).toBeVisible();
+  await page.getByRole("button", { name: "3 days strength" }).click();
+  await page.getByRole("button", { name: "Create my plan" }).click();
+  await expect(page.getByRole("heading", { name: "Legs · test day" })).toBeVisible();
+  await page.getByRole("button", { name: "Plan", exact: true }).last().click();
+  await expect(page.getByText("Pull · test day")).toBeVisible();
 });

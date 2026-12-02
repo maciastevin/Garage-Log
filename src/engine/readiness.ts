@@ -50,7 +50,10 @@ export function adviceFor(r: Readiness): Advice {
   const where = r.painWhere?.trim() ? ` (${r.painWhere.trim()})` : "";
   if (r.pain === "niggle") reasons.push(`Niggle${where}: 5 kg lighter than last time on lifts that load it.`);
   if (r.pain === "warmup-off") reasons.push(`Last warm-up set felt off${where}: 10 kg lighter than planned.`);
-  if (r.pain === "bad") reasons.push(`Bad pain${where}: 15–20 kg lighter. Stop any lift where pain goes above 3/10.`);
+  if (r.pain === "bad") {
+    reasons.push(`Bad pain${where}: 15–20 kg lighter. Stop any lift where pain goes above 3/10.`);
+    reasons.push("Skip training it and get it checked if there's numbness or tingling, swelling, pain at rest or at night, or a pop when it started.");
+  }
   if (shortSleep && intensity === 100) intensity = 85;
   const headline =
     intensity === 100 && !kgOff ? "Good to go: full session." : intensity === 60 ? "Easy day: train lighter, don't skip." : "Train, a bit lighter.";
@@ -156,4 +159,40 @@ export function deloadRest(b: WorkoutLift, isPullup: boolean): WorkoutLift {
     return { ...s, weightKg: Math.max(0, roundToStep(base - DELOAD_KG)), targetReps: Math.max(1, t2 - DELOAD_REPS_SHORT) };
   });
   return { ...b, sets, light: { why: `Set 1 went badly: deloaded the rest (${DELOAD_KG} kg / 17 lb lighter, about ${DELOAD_REPS_SHORT} reps short). Rest 3 days before this lift again.`, deload: true } };
+}
+
+/**
+ * Physical-therapy check: the same sore spot reported 3+ times in 14 days, or pain on 4+ of the last 7 checks,
+ * is a pattern to get looked at, not a niggle to keep training through.
+ */
+export function painPattern(logs: LogEntry[], date: string): string | null {
+  const from = shiftDays(date, -13);
+  const checks = logs
+    .filter((l): l is LogEntry & { readiness: Readiness } => l.kind === "readiness" && !!l.readiness && l.date >= from && l.date <= date)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const painful = checks.filter((c) => c.readiness.pain !== "none");
+  const spots = new Map<string, number>();
+  for (const c of painful) {
+    const w = c.readiness.painWhere?.trim().toLowerCase();
+    if (w) spots.set(w, (spots.get(w) ?? 0) + 1);
+  }
+  const top = [...spots.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= 3) return `Pain in your ${top[0]} ${top[1]} times in 2 weeks. Get it checked by a physio or doctor; train around it, not through it.`;
+  const week = checks.filter((c) => c.date >= shiftDays(date, -6));
+  if (week.filter((c) => c.readiness.pain !== "none").length >= 4) return "Pain on most days this week. Worth getting checked by a physio or doctor before it becomes an injury.";
+  return null;
+}
+
+function shiftDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * Pain during a lift (Barseagle: "last warm-up set felt off" = 10 kg lighter): the sets not done yet get 10 kg
+ * lighter, same reps, and the lift is logged as a lighter day.
+ */
+export function painDuringLift(b: WorkoutLift): WorkoutLift {
+  const sets = b.sets.map((s) => (s.done || (s.tag !== "work" && s.tag !== "extra") || s.weightKg == null ? s : { ...s, weightKg: Math.max(0, roundToStep(s.weightKg - 10)) }));
+  return { ...b, sets, light: { why: "Pain during this lift: the rest is 10 kg (22 lb) lighter. Stop if it goes above 3/10." } };
 }

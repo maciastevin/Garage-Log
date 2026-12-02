@@ -4,7 +4,7 @@ import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { WorkoutRunner } from "../components/WorkoutRunner";
 import { GarminAttach } from "../components/GarminAttach";
-import { buildWorkout, progressOf, workoutId, type Workout } from "../engine/workout";
+import { buildWorkout, progressOf, roundPlanToUnit, workoutId, type Workout } from "../engine/workout";
 import { photoDue } from "../engine/photos";
 import { weekDays } from "../engine/week";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
@@ -14,13 +14,14 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
-import { doneSummary, exercisesForSession, isTestSession, nextSessionFor } from "../engine/session";
+import { doneSummary, exercisesForSession, isTestSession, liftPlanLine, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, ReadinessCard } from "../components/Coach";
+import { GetStarted } from "../components/GetStarted";
 import { adviceForDay, applyAdvice } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
 
@@ -105,6 +106,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <WeekStrip date={date} today={today} onPick={setDate} />
 
       <EasyModeBanner date={date} />
+      {date === today && <GetStarted date={today} />}
       {date === today && <BackOnTrackCard today={today} />}
       {date === today && <CheckInCard today={today} />}
       {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && s.status !== "skipped") && <ReadinessCard date={date} />}
@@ -416,7 +418,7 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
             return (
               <li key={ex.id} className={logged ? "done" : ""}>
                 <span>{ex.name}</span>
-                <span className="mono muted">{logged ? `✓ ${logged}` : test ? "max test" : ex.state.method === "two-set" ? "2-Set" : "bodyweight"}</span>
+                <span className="mono muted">{logged ? `✓ ${logged}` : liftPlanLine(ex, test, state.settings.weightUnit)}</span>
               </li>
             );
           })}
@@ -684,7 +686,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
     if (existing && existing.status === "active") return setOpen(existing);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
-    const w = applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs);
+    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }

@@ -107,7 +107,9 @@ export function mealsBySlot(meals: LogEntry[]): { slot: MealSlot; time: string; 
 }
 
 /**
- * Meals that look copied onto another day: same name, same minute and same calories within 2 days.
+ * Meals that look copied onto another day: same name, same minute and same calories within 2 days,
+ * AND entered as a batch (both saved within 10 minutes of each other, or either came in from the Sheet).
+ * Eating the same breakfast every morning, or tapping "Same as yesterday", is not a duplicate.
  * Returns the later copy with the one it matches. Pairs marked `dupOk` are left alone.
  */
 export function likelyDuplicates(logs: LogEntry[]): { meal: LogEntry; matches: LogEntry }[] {
@@ -118,7 +120,8 @@ export function likelyDuplicates(logs: LogEntry[]): { meal: LogEntry; matches: L
     for (let j = 0; j < i; j++) {
       const a = meals[j];
       const b = meals[i];
-      if (a.date !== b.date && key(a) === key(b) && Math.abs(Date.parse(b.date) - Date.parse(a.date)) <= 2 * 864e5) {
+      const batch = a.via === "sheet" || b.via === "sheet" || Math.abs(Date.parse(b.createdAt) - Date.parse(a.createdAt)) <= 10 * 60 * 1000;
+      if (a.date !== b.date && batch && key(a) === key(b) && Math.abs(Date.parse(b.date) - Date.parse(a.date)) <= 2 * 864e5) {
         out.push({ meal: b, matches: a });
         break;
       }

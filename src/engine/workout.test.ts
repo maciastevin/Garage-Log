@@ -125,3 +125,13 @@ describe("runner helpers", () => {
 });
 
 const liftKg = (lb: number) => lb * 0.45359237;
+
+describe("planned weights in the user's unit", () => {
+  it("round to 5 lb so every set is loadable", async () => {
+    const { roundPlanToUnit } = await import("./workout");
+    const w = buildWorkout(item, [hack], "2026-12-07", "2026-12-07T17:00:00Z");
+    const lb = (kg?: number) => (kg == null ? kg : Math.round(kg / 0.45359237));
+    const r = roundPlanToUnit(w, "lb").blocks.find((b) => b.type === "lift") as WorkoutLift;
+    expect(r.sets.map((s) => lb(s.weightKg))).toEqual([45, 115, 160, 230, 175]);
+  });
+});

@@ -80,3 +80,17 @@ describe("plan editing", () => {
     expect(newExercise("Ring dips", "push", "bodyweight", []).state).toMatchObject({ method: "bodyweight", testedMax: null, needsRetest: true });
   });
 });
+
+describe("starter plan", () => {
+  it("builds 4 weeks of the chosen program from this Monday (Mon–Wed) or next Monday (Thu–Sun)", async () => {
+    const { starterPlan } = await import("./planEdit");
+    const p = starterPlan("five", "2026-12-02");
+    expect(p[0]).toMatchObject({ kind: "phase", start: "2026-11-30", end: "2026-12-27" });
+    const sessions = p.filter((i) => i.kind === "session");
+    expect(sessions).toHaveLength(4 * 6);
+    expect(sessions.find((i) => i.id === "s0w1legs")).toMatchObject({ start: "2026-11-30", title: "Legs · test day", exercises: ["squats"] });
+    expect(sessions.find((i) => i.id === "s0w2long")).toMatchObject({ start: "2026-12-12", title: "Long run 2.5 mi easy" });
+    expect(starterPlan("three", "2026-12-04")[0].start).toBe("2026-12-07");
+    expect(starterPlan("three", "2026-12-04").filter((i) => i.area === "Run")).toEqual([]);
+  });
+});

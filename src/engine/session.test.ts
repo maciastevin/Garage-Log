@@ -106,3 +106,16 @@ describe("exercisesForSession", () => {
     expect(isTestSession("Bodyweight Method · Pull + Push")).toBe(false);
   });
 });
+
+describe("Today's lift line", () => {
+  it("says what the workout will ask for", async () => {
+    const { liftPlanLine } = await import("./session");
+    const bw = { id: "p", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", variation: "Pull-up", testedMax: 10, repsPerSet: 5, needsRetest: false } } as never;
+    const find = { id: "c", name: "Row", movement: "pull", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } } as never;
+    const work = { id: "h", name: "Hack", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } } as never;
+    expect(liftPlanLine(bw, false)).toBe("4 × 5");
+    expect(liftPlanLine(bw, true)).toBe("max test");
+    expect(liftPlanLine(find, true)).toBe("find weight");
+    expect(liftPlanLine(work, false, "lb")).toBe("230 lb × 10 · 175 × 15");
+  });
+});

@@ -89,52 +89,34 @@ export function CameraSheet({
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body">
-        {live === "off" && !shot ? (
-          <div className="camera-off">
-            {busy ? (
-              <p className="mono muted">Saving…</p>
-            ) : (
-              <>
-                <p>The Claude app doesn't let pages use the camera.</p>
-                <ol className="muted">
-                  <li>Take the photo with your phone's camera app.</li>
-                  <li>Come back and tap <strong>Choose photo</strong>. It'll be the first one.</li>
-                </ol>
-                <button className="primary big" onClick={() => pickInput.current?.click()}>Choose photo</button>
-                <button className="link-btn" onClick={() => shootInput.current?.click()}>Try the camera anyway</button>
-              </>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="viewfinder live">
-              {shot ? (
-                <img src={shot.url} alt="Photo just taken" />
-              ) : (
-                <video ref={video} playsInline muted autoPlay className={live === "on" ? "" : "hidden"} />
-              )}
-              {!shot && live === "starting" && (
-                <div className="viewfinder-empty">
-                  <p className="muted">Opening camera…</p>
-                </div>
-              )}
-              {!shot && overlay}
+        <div className="viewfinder live">
+          {shot ? (
+            <img src={shot.url} alt="Photo just taken" />
+          ) : (
+            <video ref={video} playsInline muted autoPlay className={live === "on" ? "" : "hidden"} />
+          )}
+          {!shot && live !== "on" && (
+            <div className="viewfinder-empty">
+              <p className="muted">{live === "starting" ? "Opening camera…" : "The camera can't open inside this app. Use your phone's camera instead."}</p>
             </div>
+          )}
+          {!shot && overlay}
+        </div>
 
-            {busy ? (
-              <p className="mono muted">Saving…</p>
-            ) : shot ? (
-              <div className="actions">
-                <button className="primary big" onClick={() => use(shot.blob)}>Use photo</button>
-                <button onClick={() => setShot(null)}>Retake</button>
-              </div>
-            ) : (
-              live === "on" && <button className="shutter" onClick={snap} aria-label="Take photo"><span /></button>
-            )}
-            {!shot && !busy && (
-              <button className="link-btn" onClick={() => pickInput.current?.click()}>Choose from your photos</button>
-            )}
-          </>
+        {busy ? (
+          <p className="mono muted">Saving…</p>
+        ) : shot ? (
+          <div className="actions">
+            <button className="primary big" onClick={() => use(shot.blob)}>Use photo</button>
+            <button onClick={() => setShot(null)}>Retake</button>
+          </div>
+        ) : live === "on" ? (
+          <button className="shutter" onClick={snap} aria-label="Take photo"><span /></button>
+        ) : (
+          live === "off" && <button className="primary big" onClick={() => shootInput.current?.click()}>Open camera</button>
+        )}
+        {!shot && !busy && (
+          <button className="link-btn" onClick={() => pickInput.current?.click()}>Choose from your photos</button>
         )}
         <input ref={shootInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = ""; }} />
         <input ref={pickInput} type="file" accept="image/*" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = ""; }} />

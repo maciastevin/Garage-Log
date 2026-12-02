@@ -9,7 +9,7 @@ import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
 import { dailyReadings, latestAverage } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
-import { averageIntake, dayTotals, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
+import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
 import "./Fuel.css";
 
@@ -304,6 +304,20 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           </div>
         </article>
       )}
+
+      {likelyDuplicates(state.logs)
+        .filter((d) => d.meal.date === date || d.matches.date === date)
+        .map((d) => (
+          <article key={d.meal.id} className="card dup-card" role="alert">
+            <p>
+              <strong>Logged twice?</strong> {d.meal.title} at {d.meal.time} on {formatDay(d.meal.date, false)} matches {formatDay(d.matches.date, false)} exactly.
+            </p>
+            <div className="actions">
+              <button className="danger" onClick={() => actions.removeLog(d.meal.id)}>Delete the {formatDay(d.meal.date, false)} copy</button>
+              <button onClick={() => actions.updateLog(d.meal.id, { dupOk: true })}>Both are right</button>
+            </div>
+          </article>
+        ))}
 
       <div className="slots">
         {slots.map((g) => (

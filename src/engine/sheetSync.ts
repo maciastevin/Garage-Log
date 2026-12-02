@@ -33,7 +33,16 @@ export function tabOf(l: LogEntry): TabName {
   return l.kind === "weigh-in" ? "Body" : l.kind === "meal" ? "Fuel" : "Log";
 }
 
-const s = (v: unknown): string => (v == null ? "" : String(v));
+/**
+ * Text cell. Sheets reads text starting with = + - @ as a formula (a plan note "+5 lb …" came back as
+ * #ERROR!), so such text gets a leading apostrophe, which Sheets keeps as plain text.
+ */
+const s = (v: unknown): string => {
+  const t = v == null ? "" : String(v);
+  return /^[=+\-@]/.test(t) ? `'${t}` : t;
+};
+/** A formula error shown in a cell (#ERROR!, #REF!, #N/A …): never copy it into the app. */
+export const isSheetError = (v: Cell | undefined): boolean => typeof v === "string" && /^#(ERROR!|REF!|VALUE!|NAME\?|N\/A|DIV\/0!|NUM!|NULL!)$/.test(v.trim());
 const n = (v: unknown): Cell => (v == null || v === "" ? "" : Number(v));
 const updatedOf = (x: { updatedAt?: string; createdAt?: string }) => x.updatedAt ?? x.createdAt ?? "";
 
@@ -72,8 +81,10 @@ export function logRow(l: LogEntry): Row {
 
 /** Sheets returns formatted strings; compare cells as trimmed text, numbers by value. */
 function same(a: Cell | undefined, b: Cell | undefined): boolean {
-  const x = a == null ? "" : String(a).trim();
-  const y = b == null ? "" : String(b).trim();
+  // The apostrophe that keeps "+5 lb …" as text isn't shown back by Sheets; an error cell is never an edit.
+  if (isSheetError(a) || isSheetError(b)) return true;
+  const x = a == null ? "" : String(a).trim().replace(/^'(?=[=+\-@])/, "");
+  const y = b == null ? "" : String(b).trim().replace(/^'(?=[=+\-@])/, "");
   if (x === y) return true;
   const nx = Number(x);
   const ny = Number(y);
@@ -93,7 +104,8 @@ const num = (v: Cell | undefined): number | undefined => {
   return Number.isFinite(x) ? x : undefined;
 };
 const str = (v: Cell | undefined): string | undefined => {
-  const t = v == null ? "" : String(v).trim();
+  if (isSheetError(v)) return undefined;
+  const t = v == null ? "" : String(v).trim().replace(/^'(?=[=+\-@])/, "");
   return t === "" ? undefined : t;
 };
 const isDate = (v: string | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -113,8 +125,9 @@ export function fieldsFromRow(tab: TabName, r: Row): Record<string, unknown> | n
         title,
         area: str(r[5]) ?? "Plan",
         status: status === "done" || status === "doing" || status === "skipped" ? status : "todo",
-        detail: str(r[7]) ?? "",
-        results: str(r[8]) ?? "",
+        // A cell showing a formula error keeps the app's text instead of blanking it.
+        ...(isSheetError(r[7]) ? {} : { detail: str(r[7]) ?? "" }),
+        ...(isSheetError(r[8]) ? {} : { results: str(r[8]) ?? "" }),
       };
     }
     case "Body": {

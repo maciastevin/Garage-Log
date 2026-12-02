@@ -67,3 +67,19 @@ describe("other activities", () => {
     expect(candidatesFor({ id: "pull_2026-12-02", date: "2026-12-02", area: "Strength" }, acts).map((x) => x.id)).toEqual(["s", "y"]);
   });
 });
+
+describe("moving time backfill", () => {
+  it("corrects Garmin runs saved with elapsed time, not ones edited by hand", () => {
+    const saved = [
+      { id: "garmin-1", date: "2026-11-21", kind: "run", source: "garmin", durationMin: 36.1, distanceMi: 1.09, createdAt: "x" },
+      { id: "garmin-2", date: "2026-11-22", kind: "run", source: "garmin", durationMin: 30, distanceMi: 3, createdAt: "x", updatedAt: "y" },
+    ] as LogEntry[];
+    const incoming = [
+      { id: "garmin-1", date: "2026-11-21", kind: "run", source: "garmin", durationMin: 11.4, distanceMi: 1.09, createdAt: "x" },
+      { id: "garmin-2", date: "2026-11-22", kind: "run", source: "garmin", durationMin: 27, distanceMi: 3, createdAt: "x" },
+    ] as LogEntry[];
+    const plan = planRunImport(incoming, saved, []);
+    expect(plan.merge).toEqual([{ logId: "garmin-1", patch: { durationMin: 11.4 } }]);
+    expect(plan.create).toEqual([]);
+  });
+});

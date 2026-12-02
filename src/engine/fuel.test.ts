@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Food, LogEntry } from "../data/model";
-import { averageIntake, dayTotals, mealFields, mealSlot, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+import { averageIntake, dayTotals, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
 
 const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
   id: `${date}-${title}`,
@@ -80,5 +80,19 @@ describe("meals by slot", () => {
     expect(g[1].meals).toEqual([]);
     expect(g[2].meals.map((m) => m.title)).toEqual(["Bar"]);
     expect(g[3].kcal).toBe(700);
+  });
+});
+
+describe("likely duplicate meals", () => {
+  it("flags the same meal at the same minute on a nearby day", () => {
+    const a = meal("2026-11-30", "Penicillin soup", 380, 24, "17:34");
+    const b = meal("2026-12-01", "Penicillin soup", 380, 24, "17:34");
+    const c = meal("2026-12-01", "Protein shake", 130, 20, "18:17");
+    const d = meal("2026-11-30", "Protein shake", 130, 20, "14:30");
+    const dups = likelyDuplicates([a, b, c, d]);
+    expect(dups).toHaveLength(1);
+    expect(dups[0].meal).toBe(b);
+    expect(likelyDuplicates([a, { ...b, dupOk: true }])).toEqual([]);
+    expect(likelyDuplicates([a, { ...b, date: "2026-12-05" }])).toEqual([]);
   });
 });

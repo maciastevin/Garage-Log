@@ -138,3 +138,17 @@ describe("sheet sync", () => {
     expect(padRows([["a", "b"]], 3, 3)).toEqual([["a", "b", ""], ["", "", ""], ["", "", ""]]);
   });
 });
+
+describe("formula-looking text", () => {
+  it("is written as text and read back without the apostrophe", async () => {
+    const { planRow, fieldsFromRow } = await import("./sheetSync");
+    const row = planRow({ id: "x", kind: "session", title: "Legs", area: "Strength", start: "2026-12-14", end: "2026-12-14", status: "todo", owner: "me", detail: "+5 lb if you hit both", results: "" } as never);
+    expect(row[7]).toBe("'+5 lb if you hit both");
+    expect(fieldsFromRow("Plan", row)?.detail).toBe("+5 lb if you hit both");
+  });
+  it("never copies a #ERROR! cell into the app", async () => {
+    const { fieldsFromRow } = await import("./sheetSync");
+    const f = fieldsFromRow("Plan", ["x", "", "2026-12-14", "2026-12-14", "Legs", "Strength", "todo", "#ERROR!", ""])!;
+    expect("detail" in f).toBe(false);
+  });
+});

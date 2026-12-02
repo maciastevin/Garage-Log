@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { CameraIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { ClaudeLabel } from "../components/Brand";
 import { CameraSheet } from "../components/Camera";
-import { MEAL_PROMPT, parseMealEstimate, type MealEstimate } from "../engine/photos";
+import { MEAL_PROMPT, mealTextPrompt, parseMealEstimate, type MealEstimate } from "../engine/photos";
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
 import { dailyReadings, latestAverage } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
-import { averageIntake, dayTotals, mealFields, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
+import { averageIntake, dayTotals, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
+import "./Fuel.css";
 
 const nowTime = () => {
   const d = new Date();
@@ -59,6 +60,10 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const [estimating, setEstimating] = useState(false);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [shooting, setShooting] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [recentOpen, setRecentOpen] = useState(false);
+  const [formTime, setFormTime] = useState<string | undefined>(undefined);
+  const slots = useMemo(() => mealsBySlot(meals), [meals]);
   const sample = runtime?.sample ?? null;
 
   // Today's camera button opens Fuel straight into the camera.
@@ -89,6 +94,34 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
     }
   }
 
+  /** Same as the photo estimate, from a typed description. */
+  async function estimateFromText(text: string) {
+    if (!text.trim() || !sample) return;
+    setPhotoErr(null);
+    setEstimate(null);
+    setEstimating(true);
+    try {
+      const est = parseMealEstimate(await sample.json(mealTextPrompt(text.trim()), { modelTier: "default", cache: false }));
+      if (!est) setPhotoErr("Claude couldn't tell what that meal was. Add it by hand.");
+      else {
+        setEstimate(est);
+        setTyped("");
+      }
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      setPhotoErr(code === "rate_limited" ? "Claude is busy. Try again in a minute, or add it by hand." : code === "not_granted" ? "Allow Claude for Garage Log to estimate meals." : "Couldn't get an estimate. Add it by hand.");
+    } finally {
+      setEstimating(false);
+    }
+  }
+
+  const openForm = (time?: string) => {
+    setPrefill(null);
+    setEstimate(null);
+    setFormTime(time);
+    setAdding(true);
+  };
+
   async function quick(key: string, fn: () => Promise<void>) {
     setBusy(key);
     try {
@@ -98,8 +131,12 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
     }
   }
 
+  const kcalLeft = targets.kcal != null ? targets.kcal - totals.kcal : null;
+  const kcalPct = targets.kcal ? Math.min(100, (totals.kcal / targets.kcal) * 100) : 0;
+  const proPct = targets.proteinG ? Math.min(100, (totals.proteinG / targets.proteinG) * 100) : 0;
+
   return (
-    <section>
+    <section className="fuel">
       <p className="eyebrow">{date === today ? formatDay(date) : date < today ? `${formatDay(date)} · past day` : formatDay(date)}</p>
       <h1>Fuel</h1>
       <div className="date-arrows" style={{ marginTop: -4 }}>
@@ -108,36 +145,72 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         {date !== today && <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>}
       </div>
 
-      <article className="card">
-        <IntakeBar label="Calories" value={totals.kcal} target={targets.kcal} unit="kcal" />
-        <IntakeBar label="Protein" value={totals.proteinG} target={targets.proteinG} unit="g" />
-        {(totals.carbsG > 0 || totals.fatG > 0) && (
-          <p className="mono muted">Carbs {totals.carbsG} g · fat {totals.fatG} g</p>
-        )}
-        {!targets.kcal && <p className="muted">No targets yet. Claude sets them at your weekly review, or set your own in Settings → Targets.</p>}
-        {!adding && !estimate && (
-          <div className="actions">
-            <button className="primary go" onClick={() => { setPrefill(null); setAdding(true); }}>Add meal</button>
-            {sample && (
-              <button onClick={() => setShooting(true)} disabled={estimating} aria-label="Estimate a meal from a photo">
-                <CameraIcon /> {estimating ? "Claude is looking…" : "Photo"}
-              </button>
-            )}
+      <article className="card fuel-hero">
+        <p className="eyebrow">{kcalLeft == null ? "Eaten" : kcalLeft >= 0 ? "Calories left" : "Over by"}</p>
+        <div className="fuel-big">
+          <span className="fuel-num">{(kcalLeft == null ? totals.kcal : Math.abs(kcalLeft)).toLocaleString()}</span>
+          <span className="mono muted">{targets.kcal ? `of ${targets.kcal.toLocaleString()} kcal` : "kcal"}</span>
+        </div>
+        {targets.kcal ? (
+          <div className="meter-track" role="progressbar" aria-label="Calories" aria-valuemin={0} aria-valuemax={targets.kcal} aria-valuenow={totals.kcal}>
+            <div className={kcalLeft != null && kcalLeft < -targets.kcal * 0.05 ? "meter-fill over" : "meter-fill"} style={{ width: `${kcalPct}%` }} />
           </div>
-        )}
-        {shooting && (
-          <CameraSheet
-            eyebrow="Fuel"
-            title="Photo of your meal"
-            onClose={() => setShooting(false)}
-            onPhoto={(blob) => {
-              setShooting(false);
-              void estimateFrom(blob);
-            }}
-          />
-        )}
-        {photoErr && <p className="error">{photoErr}</p>}
+        ) : null}
+        <div className="macro-row">
+          <span className="macro-label">Protein</span>
+          {targets.proteinG ? (
+            <div className="meter-track small" role="progressbar" aria-label="Protein" aria-valuemin={0} aria-valuemax={targets.proteinG} aria-valuenow={totals.proteinG}>
+              <div className="meter-fill protein" style={{ width: `${proPct}%` }} />
+            </div>
+          ) : <span />}
+          <span className="mono">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
+        </div>
+        {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {totals.kcal.toLocaleString()} kcal</p>}
+        {!targets.kcal && <p className="muted">No targets yet. Claude sets them at your weekly review, or set your own in Settings → Targets.</p>}
       </article>
+
+      {sample && (
+        <form
+          className="type-meal"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void estimateFromText(typed);
+          }}
+        >
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type what you ate, e.g. 2 eggs, toast, coffee" aria-label="Type what you ate" disabled={estimating} />
+          <button type="submit" className={typed.trim() ? "primary" : ""} disabled={!typed.trim() || estimating}>{estimating ? "…" : "Estimate"}</button>
+        </form>
+      )}
+
+      <div className="entry-tiles">
+        {sample && (
+          <button className="entry" onClick={() => setShooting(true)} disabled={estimating}>
+            <CameraIcon />
+            <span>Photo</span>
+          </button>
+        )}
+        <button className={`entry${recentOpen ? " open" : ""}`} onClick={() => setRecentOpen(!recentOpen)} aria-expanded={recentOpen}>
+          <span className="entry-glyph" aria-hidden="true">↺</span>
+          <span>Recent</span>
+        </button>
+        <button className="entry" onClick={() => openForm()}>
+          <span className="entry-glyph" aria-hidden="true">+</span>
+          <span>Quick add</span>
+        </button>
+      </div>
+      {estimating && <p className="mono muted">Claude is estimating…</p>}
+      {shooting && (
+        <CameraSheet
+          eyebrow="Fuel"
+          title="Photo of your meal"
+          onClose={() => setShooting(false)}
+          onPhoto={(blob) => {
+            setShooting(false);
+            void estimateFrom(blob);
+          }}
+        />
+      )}
+      {photoErr && <p className="error">{photoErr}</p>}
 
       {estimate && (
         <article className="card claude">
@@ -168,16 +241,21 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
       {adding && (
         <MealForm
           prefill={prefill}
+          defaultTime={formTime}
           onCancel={() => setAdding(false)}
           onSave={async (m, saveAs) => {
             await actions.logMeal({ date, ...m, estimate: prefill ? { by: "claude", status: "confirmed" } : undefined }, { saveAs });
             setAdding(false);
             setPrefill(null);
+            setFormTime(undefined);
           }}
         />
       )}
 
-      {yesterday.length > 0 && (
+      {recentOpen && yesterday.length === 0 && foods.length === 0 && (
+        <p className="muted">Nothing recent yet. Meals you save show up here for one-tap logging.</p>
+      )}
+      {recentOpen && yesterday.length > 0 && (
         <article className="card">
           <h3 className="sub" style={{ marginTop: 0 }}>Repeat from {formatDay(addDays(date, -1), false)}</h3>
           <div className="repeat-list">
@@ -201,7 +279,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         </article>
       )}
 
-      {foods.length > 0 && (
+      {recentOpen && foods.length > 0 && (
         <article className="card">
           <h3 className="sub" style={{ marginTop: 0 }}>Saved foods · one tap</h3>
           <div className="chips-row">
@@ -219,18 +297,26 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         </article>
       )}
 
-      <article className="card">
-        <h3 className="sub" style={{ marginTop: 0 }}>{date === today ? "Today's meals" : "Meals"}</h3>
-        {meals.length === 0 ? (
-          <p className="muted">Nothing logged{date === today ? " yet" : ""}.</p>
-        ) : (
-          <ul className="meals">
-            {meals.map((m) => (
-              <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} />
-            ))}
-          </ul>
-        )}
-      </article>
+      <div className="slots">
+        {slots.map((g) => (
+          <article key={g.slot} className={`card slot${g.meals.length ? "" : " empty"}`}>
+            <div className="slot-head">
+              <div>
+                <h3 className="slot-name">{g.slot}</h3>
+                <span className="mono muted">{g.meals.length ? `${g.kcal.toLocaleString()} kcal · ${g.proteinG} g protein` : "Nothing yet"}</span>
+              </div>
+              <button className="icon-btn slot-add" onClick={() => openForm(g.time)} aria-label={`Add to ${g.slot}`}>+</button>
+            </div>
+            {g.meals.length > 0 && (
+              <ul className="meals">
+                {g.meals.map((m) => (
+                  <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} />
+                ))}
+              </ul>
+            )}
+          </article>
+        ))}
+      </div>
 
       <article className="card">
         <h3 className="sub" style={{ marginTop: 0 }}>Last 7 days</h3>
@@ -286,8 +372,10 @@ function MealForm({
   onSave,
   onCancel,
   prefill,
+  defaultTime,
 }: {
   prefill?: MealEstimate | null;
+  defaultTime?: string;
   onSave: (m: { title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string }, saveAs: boolean) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -296,7 +384,7 @@ function MealForm({
   const [protein, setProtein] = useState(prefill ? String(prefill.proteinG) : "");
   const [carbs, setCarbs] = useState(prefill?.carbsG != null ? String(prefill.carbsG) : "");
   const [fat, setFat] = useState(prefill?.fatG != null ? String(prefill.fatG) : "");
-  const [time, setTime] = useState(nowTime());
+  const [time, setTime] = useState(defaultTime ?? nowTime());
   const [save, setSave] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

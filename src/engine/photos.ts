@@ -44,6 +44,13 @@ export function parseMealEstimate(v: unknown): MealEstimate | null {
   };
 }
 
+/** Estimate from words ("2 eggs, toast, coffee with milk") instead of a photo. */
+export function mealTextPrompt(text: string): string {
+  return `Estimate this meal for a calorie and protein log. The person wrote: """${text.slice(0, 400)}"""
+Use typical portions unless they give amounts. Return only JSON: {"name": short plain name, "kcal": number, "proteinG": number, "carbsG": number, "fatG": number, "confidence": "low"|"medium"|"high"}.
+If it is not food, return {"name": "", "kcal": 0}.`;
+}
+
 export const MEAL_PROMPT = `Estimate this meal from the photo for a calorie and protein log.
 Return only JSON: {"name": short plain name, "kcal": number, "proteinG": number, "carbsG": number, "fatG": number, "confidence": "low"|"medium"|"high"}.
 Estimate the whole plate as shown. If the photo is not food, return {"name": "", "kcal": 0}.`;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Food, LogEntry } from "../data/model";
-import { averageIntake, dayTotals, mealFields, mealSlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+import { averageIntake, dayTotals, mealFields, mealSlot, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
 
 const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
   id: `${date}-${title}`,
@@ -68,5 +68,17 @@ describe("fuel", () => {
   it("copies food fields for a repeat", () => {
     expect(mealFields({ id: "f", name: "Shake", kcal: 300, proteinG: 50 })).toEqual({ title: "Shake", kcal: 300, proteinG: 50, carbsG: undefined, fatG: undefined });
     expect(mealFields(logs[0]).title).toBe("Eggs and toast");
+  });
+});
+
+describe("meals by slot", () => {
+  it("groups a day's meals in day order with subtotals", () => {
+    const g = mealsBySlot([meal("2026-12-01", "Steak", 700, 60, "19:00"), meal("2026-12-01", "Eggs", 300, 20, "07:00"), meal("2026-12-01", "Toast", 200, 6, "07:05"), meal("2026-12-01", "Bar", 200, 20)]);
+    expect(g.map((s) => s.slot)).toEqual(["Breakfast", "Lunch", "Snack", "Dinner"]);
+    expect(g[0]).toMatchObject({ kcal: 500, proteinG: 26 });
+    expect(g[0].meals.map((m) => m.title)).toEqual(["Eggs", "Toast"]);
+    expect(g[1].meals).toEqual([]);
+    expect(g[2].meals.map((m) => m.title)).toEqual(["Bar"]);
+    expect(g[3].kcal).toBe(700);
   });
 });

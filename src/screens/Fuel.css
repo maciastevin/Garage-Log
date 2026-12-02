@@ -1,0 +1,33 @@
+/* Fuel v2: big kcal-left number, type-it box, entry tiles, meals by slot */
+.fuel-hero { display: flex; flex-direction: column; gap: 10px; }
+.fuel-hero .eyebrow { margin: 0; }
+.fuel-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fuel-num { font-family: var(--font-display); font-weight: 800; font-size: 3.4rem; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.macro-row { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; }
+.macro-label { font-size: 0.9rem; color: var(--text-2); }
+.meter-track.small { height: 8px; }
+.meter-fill.protein { background: var(--q-endurance); }
+.macro-extra { margin: 0; }
+
+.type-meal { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 12px 0 10px; }
+.type-meal input { min-height: 52px; font-size: 1rem; }
+.type-meal button { min-height: 52px; padding: 0 16px; }
+
+.entry-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.entry { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-weight: 600; }
+.entry svg { width: 24px; height: 24px; }
+.entry-glyph { font-size: 1.5rem; line-height: 1; height: 24px; display: grid; place-items: center; }
+.entry.open { border-color: var(--text-2); background: var(--surface-2); }
+
+.slots { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.card.slot { padding: 12px 14px; margin: 0; }
+.card.slot.empty { background: transparent; border-style: dashed; }
+.slot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.slot-name { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; margin: 0; text-transform: uppercase; letter-spacing: 0.02em; }
+.slot-add { font-size: 1.6rem; font-weight: 500; border: 1px solid var(--line); border-radius: 50%; width: 44px; height: 44px; min-height: 44px; }
+.card.slot .meals { margin: 8px 0 0; }
+.fuel-hero .meter-track:not(.small) { height: 12px; border-radius: 6px; }
+.fuel-big { padding-bottom: 6px; }
+.fuel-num { line-height: 1; }
+.card.slot .meal-macros { font-size: 0.7rem; }
+.macro-row { margin-top: 4px; }

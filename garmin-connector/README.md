@@ -1,7 +1,7 @@
 # Garage Log Garmin connector
 
-A tiny personal MCP server on Vercel. It holds your Garmin Connect **Personal API** key and exposes one
-read-only tool, `garmin_recent_runs`. You add it to claude.ai as a custom connector; then:
+A tiny personal MCP server on Vercel. It holds your Garmin Connect **Personal API** key and exposes read-only
+tools: `garmin_recent_runs`, `garmin_recent_activities` and `garmin_recovery` (sleep, HRV, resting heart rate). You add it to claude.ai as a custom connector; then:
 
 - the Garage Log app pulls your runs when it opens and every 3 minutes while it's open, and
 - Claude in chat can read your runs too.
@@ -41,3 +41,11 @@ reaches it through your claude.ai connectors.
 ## Develop
 
 `npm test` at the repo root runs the connector tests with the app's. `npx tsc -p garmin-connector` type-checks it.
+
+## Adding a tool later (e.g. garmin_recovery, Dec 2026)
+After the code merges, Vercel redeploys the connector by itself (check the deployment finished). claude.ai only
+learns about new tools when the connector is refreshed: Settings → Connectors → Garage Log Garmin → disconnect and
+connect again (same URL), then open Garage Log → Settings → Garmin → Sync now and Allow.
+Recovery endpoints used: `GET /sleep-service/sleep/dailySleepSummariesByDate`, `GET /hrv-service/hrv/daily/{start}/{end}`,
+`GET /usersummary-service/v2/dailysummaries`. The tool also returns `sources` (ok or the HTTP error per endpoint) and
+`shapes` (top-level keys of each answer) so field names can be checked against the first live call.

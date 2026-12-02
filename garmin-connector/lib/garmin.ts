@@ -165,3 +165,134 @@ export async function recentActivities(apiKey: string, days: number, f: Fetch = 
     .filter((r): r is GarminActivity => r !== null)
     .sort((a, b) => b.startTimeLocal.localeCompare(a.startTimeLocal));
 }
+
+// ---------- recovery: sleep, HRV, resting heart rate ----------
+
+export interface RecoveryDay {
+  /** The morning the night ended (Garmin's calendar date for sleep). */
+  date: string;
+  sleepH?: number;
+  sleepScore?: number;
+  hrvAvg?: number;
+  hrvWeeklyAvg?: number;
+  /** Garmin's HRV status, e.g. BALANCED, UNBALANCED, LOW, POOR. */
+  hrvStatus?: string;
+  restingHr?: number;
+}
+
+export const SLEEP_PATH = "/sleep-service/sleep/dailySleepSummariesByDate";
+export const HRV_PATH = "/hrv-service/hrv/daily";
+export const SUMMARY_PATH = "/usersummary-service/v2/dailysummaries";
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Depth-first search for the first value under any of `keys` (Garmin nests the same fields differently per service). */
+export function findKey(v: unknown, keys: string[], depth = 0): unknown {
+  if (depth > 5 || v == null) return undefined;
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const r = findKey(x, keys, depth + 1);
+      if (r !== undefined) return r;
+    }
+    return undefined;
+  }
+  if (!isObj(v)) return undefined;
+  for (const k of keys) if (v[k] !== undefined && v[k] !== null) return v[k];
+  for (const x of Object.values(v)) {
+    if (typeof x === "object") {
+      const r = findKey(x, keys, depth + 1);
+      if (r !== undefined) return r;
+    }
+  }
+  return undefined;
+}
+
+/** A list of per-day records from any of the shapes Garmin answers with (array, {list}, {dailySleepDTO}, {hrvSummaries}…). */
+export function dayRecords(body: unknown): Obj[] {
+  if (Array.isArray(body)) return body.filter(isObj);
+  if (!isObj(body)) return [];
+  for (const v of Object.values(body)) if (Array.isArray(v) && v.some((x) => isObj(x) && findKey(x, ["calendarDate"]) !== undefined)) return v.filter(isObj);
+  return findKey(body, ["calendarDate"]) !== undefined ? [body] : [];
+}
+
+const dateOf = (r: Obj): string | undefined => {
+  const d = findKey(r, ["calendarDate", "date"]);
+  return typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : undefined;
+};
+const numAt = (r: Obj, keys: string[]) => num(findKey(r, keys));
+
+/** Merge the three services into one row per day. Pure, so it's tested without Garmin. */
+export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown): RecoveryDay[] {
+  const days = new Map<string, RecoveryDay>();
+  const day = (d: string) => days.get(d) ?? (days.set(d, { date: d }), days.get(d)!);
+  for (const r of dayRecords(sleep)) {
+    const d = dateOf(r);
+    if (!d) continue;
+    const secs = numAt(r, ["sleepTimeSeconds", "totalSleepSeconds", "sleepTimeInSeconds", "durationInSeconds"]);
+    const scoreRaw = findKey(r, ["overallSleepScore", "sleepScore", "overall"]);
+    const score = num(scoreRaw) ?? (isObj(scoreRaw) ? num(scoreRaw.value) : undefined);
+    const row = day(d);
+    if (secs != null && secs > 0) row.sleepH = Math.round((secs / 3600) * 10) / 10;
+    if (score != null) row.sleepScore = Math.round(score);
+    const rhr = numAt(r, ["restingHeartRate"]);
+    if (rhr != null && row.restingHr == null) row.restingHr = Math.round(rhr);
+    const hrvNight = numAt(r, ["avgOvernightHrv"]);
+    if (hrvNight != null && row.hrvAvg == null) row.hrvAvg = Math.round(hrvNight);
+  }
+  for (const r of dayRecords(hrv)) {
+    const d = dateOf(r);
+    if (!d) continue;
+    const row = day(d);
+    const last = numAt(r, ["lastNightAvg", "avgOvernightHrv"]);
+    const weekly = numAt(r, ["weeklyAvg"]);
+    const status = findKey(r, ["status", "hrvStatus"]);
+    if (last != null) row.hrvAvg = Math.round(last);
+    if (weekly != null) row.hrvWeeklyAvg = Math.round(weekly);
+    if (typeof status === "string" && status) row.hrvStatus = status.toUpperCase();
+  }
+  for (const r of dayRecords(summaries)) {
+    const d = dateOf(r);
+    if (!d) continue;
+    const rhr = numAt(r, ["restingHeartRate", "restingHeartRateValue", "currentDayRestingHeartRate"]);
+    if (rhr != null && rhr > 0) day(d).restingHr = Math.round(rhr);
+  }
+  return [...days.values()].filter((r) => Object.keys(r).length > 1).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export interface RecoveryResult {
+  days: RecoveryDay[];
+  /** Per source: "ok" or why it failed, so a missing field is easy to trace. */
+  sources: Record<"sleep" | "hrv" | "summaries", string>;
+  /** Top-level keys of each answer (no values), to adjust field names after the first live call. */
+  shapes: Record<string, string[]>;
+}
+
+/** Sleep, HRV and resting heart rate for the last `days` days. Each source can fail on its own. */
+export async function recentRecovery(apiKey: string, days: number, f: Fetch = fetch, now = new Date()): Promise<RecoveryResult> {
+  const token = await getToken(apiKey, f, now.getTime());
+  const start = ymd(new Date(now.getTime() - (days - 1) * 86_400_000));
+  const end = ymd(now);
+  const get = async (url: string): Promise<{ body: unknown; note: string }> => {
+    try {
+      const res = await f(GARMIN_HOST + url, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.status === 401) resetTokenCache();
+      if (!res.ok) return { body: null, note: `HTTP ${res.status}` };
+      const text = await res.text();
+      return { body: text ? JSON.parse(text) : null, note: "ok" };
+    } catch (e) {
+      return { body: null, note: e instanceof Error ? e.message : "failed" };
+    }
+  };
+  const [sleep, hrv, sum] = await Promise.all([
+    get(`${SLEEP_PATH}?startDate=${start}&endDate=${end}`),
+    get(`${HRV_PATH}/${start}/${end}`),
+    get(`${SUMMARY_PATH}?startDate=${start}&endDate=${end}`),
+  ]);
+  const keys = (b: unknown) => (Array.isArray(b) ? (isObj(b[0]) ? Object.keys(b[0]) : []) : isObj(b) ? Object.keys(b) : []);
+  return {
+    days: toRecovery(sleep.body, hrv.body, sum.body),
+    sources: { sleep: sleep.note, hrv: hrv.note, summaries: sum.note },
+    shapes: { sleep: keys(sleep.body), hrv: keys(hrv.body), summaries: keys(sum.body) },
+  };
+}

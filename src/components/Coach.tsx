@@ -8,6 +8,7 @@ import { addDays, formatDay } from "../engine/dates";
 import { loadCheck } from "../engine/load";
 import { adviceFor, easyModeOn, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { mileageRamp } from "../engine/runs";
+import { recoveryNote, sleepChip } from "../engine/recovery";
 import { missedSessions, shiftFromMissed } from "../engine/week";
 import { kgToLiftUnit, liftToKg, showDistance } from "../lib/units";
 import "./Coach.css";
@@ -35,7 +36,9 @@ function Chips<T extends string | number>({ label, options, value, onPick }: { l
 export function ReadinessCard({ date }: { date: string }) {
   const { state, actions } = useData();
   const saved = readinessOn(state.logs, date);
-  const [r, setR] = useState<Partial<Readiness>>({ pain: "none" });
+  // Garmin sleep/HRV/resting HR, when the connector sends them: prefills sleep and adds a line.
+  const garmin = recoveryNote(state.recovery, date);
+  const [r, setR] = useState<Partial<Readiness>>({ pain: "none", sleepH: sleepChip(garmin?.day.sleepH) });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [easy, setEasy] = useState(false);
@@ -50,6 +53,7 @@ export function ReadinessCard({ date }: { date: string }) {
         </div>
         <h3 className="coach-title">{a.headline}</h3>
         {a.reasons.map((x) => <p key={x} className="coach-why">{x}</p>)}
+        {garmin && <GarminLine note={garmin} />}
         {a.intensity < 100 && !easyModeOn(state.settings, date) && (
           <button className="link-btn" onClick={() => setEasy(true)}>Not feeling 100% for a few days?</button>
         )}
@@ -77,6 +81,7 @@ export function ReadinessCard({ date }: { date: string }) {
     <article className="card coach">
       <p className="eyebrow">Before you train</p>
       <h3 className="coach-title">How are you today?</h3>
+      {garmin && <GarminLine note={garmin} />}
       <Chips label="Sleep" options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
       <Chips label="Energy" options={FEEL} value={r.feel} onPick={(v) => setR({ ...r, feel: v })} />
       <Chips label="Pain or a weird feeling" options={PAIN} value={r.pain} onPick={(v) => setR({ ...r, pain: v })} />
@@ -88,6 +93,15 @@ export function ReadinessCard({ date }: { date: string }) {
         {editing && <button className="link-btn" onClick={() => setEditing(false)}>Cancel</button>}
       </div>
     </article>
+  );
+}
+
+function GarminLine({ note }: { note: NonNullable<ReturnType<typeof recoveryNote>> }) {
+  return (
+    <div className="garmin-line">
+      <p className="mono muted">{note.line}</p>
+      {note.flags.map((f) => <p key={f} className="coach-why warn-text">{f}</p>)}
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@ import type { Quality } from "../engine/qualities";
 import type { Exercise, Method, SessionKind, SetResult } from "../engine/types";
 
 /** Collections in the shared database (same shape the Garage Log dashboard used). */
-export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons", "goals", "workouts", "garmin"] as const;
+export const COLLECTIONS = ["items", "requests", "activity", "exercises", "logs", "settings", "foods", "lessons", "goals", "workouts", "garmin", "recovery"] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 
 export type Area = "Strength" | "Run" | "Morning" | "Mobility" | "Review" | "Race" | "Plan" | "App";
@@ -239,6 +239,21 @@ export interface AppState {
   workouts: import("../engine/workout").Workout[];
   /** Garmin activities that aren't runs (strength, yoga, walks…), waiting to be attached or already attached. */
   garmin: GarminActivity[];
+  /** Garmin sleep, HRV and resting heart rate per morning (id = date). */
+  recovery: RecoveryDay[];
+}
+
+/** One morning's recovery numbers from Garmin (garmin_recovery). */
+export interface RecoveryDay {
+  id: string;
+  date: string;
+  sleepH?: number;
+  sleepScore?: number;
+  hrvAvg?: number;
+  hrvWeeklyAvg?: number;
+  hrvStatus?: string;
+  restingHr?: number;
+  fetchedAt?: string;
 }
 
 export interface GarminActivity {

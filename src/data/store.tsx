@@ -15,6 +15,7 @@ import {
   type Food,
   type Goal,
   type GarminActivity,
+  type RecoveryDay,
   type LogEntry,
   type PlanItem,
   type Settings,
@@ -60,6 +61,8 @@ interface Actions {
   rateWorkout(id: string, effort: number): Promise<void>;
   /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
   saveGarminActivities(list: GarminActivity[]): Promise<number>;
+  /** Garmin sleep/HRV/resting HR: write days that are new or changed. */
+  saveRecovery(days: RecoveryDay[]): Promise<number>;
   linkGarmin(activity: GarminActivity, target: { workoutId?: string; logId?: string; ignore?: boolean } | null): Promise<void>;
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"] }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
@@ -102,6 +105,7 @@ const EMPTY: AppState = {
   goals: [],
   workouts: [],
   garmin: [],
+  recovery: [],
 };
 
 export function DataProvider({ children }: { children: ReactNode }) {
@@ -168,6 +172,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       goals: (rows.goals ?? []) as unknown as Goal[],
       workouts: (rows.workouts ?? []) as unknown as Workout[],
       garmin: (rows.garmin ?? []) as unknown as GarminActivity[],
+      recovery: (rows.recovery ?? []) as unknown as RecoveryDay[],
     };
   }, [rows]);
 
@@ -358,6 +363,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         return fresh.length;
       },
 
+      saveRecovery: async (days) => {
+        const known = new Map(state.recovery.map((r) => [r.id, r]));
+        let n = 0;
+        for (const d of days) {
+          const old = known.get(d.id);
+          const same = old && (["sleepH", "sleepScore", "hrvAvg", "hrvWeeklyAvg", "hrvStatus", "restingHr"] as const).every((k) => old[k] === d[k]);
+          if (same) continue;
+          await guard(need().set("recovery", d.id, d as unknown as Record<string, unknown>));
+          n++;
+        }
+        return n;
+      },
+
       linkGarmin: async (a, target) => {
         const prev = a.linkedTo;
         // undo an earlier link
@@ -437,7 +455,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin]);
+  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin, state.recovery]);
   actionsRef.current = actions;
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;

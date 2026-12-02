@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
-import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight } from "../components/Icons";
+import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { WorkoutRunner } from "../components/WorkoutRunner";
 import { GarminAttach } from "../components/GarminAttach";
 import { buildWorkout, progressOf, workoutId, type Workout } from "../engine/workout";
 import { photoDue } from "../engine/photos";
+import { weekDays } from "../engine/week";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
 import { LessonBody, useOpenLearn } from "./Learn";
 import { StrengthCard } from "../components/StrengthCard";
@@ -18,7 +19,6 @@ import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
-import { IntakeBar } from "./Fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
@@ -61,9 +61,14 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
   const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && open(s))?.id ?? sessions.find(open)?.id;
   const phaseName = phase?.title.replace(/^Phase \d+ · /, "");
   const raceDays = nextRace ? daysBetween(date, nextRace.start) : null;
+  const [openRow, setOpenRow] = useState<string | null>(null);
+
+  const hero = sessions.find((s) => s.id === nextId);
+  const rest = sessions.filter((s) => s !== hero);
+  const allDone = sessions.length > 0 && !hero;
 
   return (
-    <section>
+    <section className="today">
       <div className="date-nav">
         <div className="date-title">
           <p className="eyebrow">
@@ -74,19 +79,11 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
           <h1>{date === today ? "Today" : date < today ? "Past day" : "Upcoming"}</h1>
         </div>
         {nextRace && raceDays != null && (
-          <div className="countdown">
-            <div className="countdown-num">{raceDays}</div>
-            <div className="mono muted">days · {nextRace.title}</div>
-          </div>
+          <span className="info-chip race-chip">{raceDays} days · {nextRace.title}</span>
         )}
       </div>
-      <div className="date-arrows">
-        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
-        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day"><ChevronRight /></button>
-        {date !== today && (
-          <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>
-        )}
-      </div>
+
+      <WeekStrip date={date} today={today} onPick={setDate} />
 
       {twoSetDay && (
         <div className="chips-row">
@@ -97,30 +94,169 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
       {sessions.length === 0 ? (
         <FreeDay date={date} />
       ) : (
-        sessions.map((s) => <SessionCard key={s.id + date} item={s} date={date} next={s.id === nextId} />)
+        <>
+          {hero && <SessionCard key={hero.id + date} item={hero} date={date} next />}
+          {allDone && (
+            <article className="card day-done">
+              <span className="tick-box"><CheckIcon /></span>
+              <div>
+                <h2>Day done</h2>
+                <p className="muted">All {sessions.length} on the plan are checked off.</p>
+              </div>
+            </article>
+          )}
+          {rest.length > 0 && (
+            <div className="session-rows">
+              <p className="eyebrow">{hero ? "Also today" : "Today's sessions"}</p>
+              {rest.map((s) =>
+                openRow === s.id ? (
+                  <SessionCard key={s.id + date} item={s} date={date} next={false} onCollapse={() => setOpenRow(null)} />
+                ) : (
+                  <SessionRow key={s.id + date} item={s} date={date} onOpen={() => setOpenRow(s.id)} />
+                )
+              )}
+            </div>
+          )}
+        </>
       )}
 
-      {date === today && <DailyLesson date={date} />}
-      <FuelCard date={date} onOpenFuel={onOpenFuel} />
-      {date === today && <PhotoReminder onOpenBody={onOpenBody} />}
-      <WeighInCard date={date} onOpenBody={onOpenBody} />
+      <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 
       <AskClaude />
     </section>
   );
 }
 
-function SessionCard({ item, date, next }: { item: PlanItem; date: string; next: boolean }) {
+/** Mon–Sun strip: tap a day to see it; the dot shows done / some done / planned / missed / rest. */
+function WeekStrip({ date, today, onPick }: { date: string; today: string; onPick: (d: string) => void }) {
+  const { state } = useData();
+  const days = useMemo(() => weekDays(state.items, state.logs, date, today), [state.items, state.logs, date, today]);
+  const thisWeek = days.some((d) => d.date === today);
+  return (
+    <div className="week-strip">
+      <div className="week-head">
+        <button className="icon-btn" onClick={() => onPick(addDays(date, -7))} aria-label="Previous week"><ChevronLeft /></button>
+        <span className="mono muted">{thisWeek ? "This week" : `Week of ${formatDay(days[0].date, false)}`}</span>
+        <button className="icon-btn" onClick={() => onPick(addDays(date, 7))} aria-label="Next week"><ChevronRight /></button>
+      </div>
+      <div className="week-days" role="tablist" aria-label="Days this week">
+        {days.map((d) => (
+          <button
+            key={d.date}
+            role="tab"
+            aria-selected={d.date === date}
+            aria-label={`${formatDay(d.date)}${d.sessions ? ` · ${d.done}/${d.sessions} done` : ""}`}
+            className={`week-day ${d.mark}${d.date === date ? " selected" : ""}${d.date === today ? " today" : ""}`}
+            onClick={() => onPick(d.date)}
+          >
+            <span className="dow">{DOW[new Date(d.date + "T12:00:00Z").getUTCDay()]}</span>
+            <span className="num">{Number(d.date.slice(8))}</span>
+            <span className="dot" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      {!thisWeek && (
+        <button className="link-btn" onClick={() => onPick(today)}>Back to today</button>
+      )}
+    </div>
+  );
+}
+
+const DOW = ["S", "M", "T", "W", "T", "F", "S"];
+
+/** One line per session: check circle marks it done, the row opens the full card. */
+function SessionRow({ item, date, onOpen }: { item: PlanItem; date: string; onOpen: () => void }) {
+  const { state } = useData();
+  const { done, busy, markDone, undo } = useSessionDone(item, date);
+  const skipped = item.status === "skipped";
+  const w = state.workouts.find((x) => x.id === workoutId(item.id, date));
+  const p = w ? progressOf(w) : null;
+  const sub = [
+    item.area,
+    item.minutes ? `${item.minutes} min` : "",
+    skipped ? "skipped" : w?.status === "active" && p ? `in progress ${p.done}/${p.total}` : item.steps?.length ? `${item.steps.length} steps` : "",
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className={`session-row${done ? " done" : ""}`}>
+      <button
+        className={`check${done ? " on" : ""}`}
+        onClick={() => (done ? undo() : markDone())}
+        disabled={busy || skipped}
+        aria-label={done ? `Mark ${item.title} not done` : `Mark ${item.title} done`}
+      >
+        {done && <CheckIcon />}
+      </button>
+      <button className="row-main" onClick={onOpen}>
+        <span className="row-title">{item.title}</span>
+        <span className="mono muted">{sub}</span>
+      </button>
+      <ChevronRight />
+    </div>
+  );
+}
+
+/** Fuel, weigh-in, lesson and photos as small tiles; tapping one opens its card below the row. */
+function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; isToday: boolean; onOpenFuel: (photo?: boolean) => void; onOpenBody: () => void }) {
+  const { state, runtime } = useData();
+  const [panel, setPanel] = useState<"weigh" | "lesson" | null>(null);
+  const s = state.settings;
+  const fuel = dayTotals(state.logs, date);
+  const targets = s.targets ?? {};
+  const weigh = state.logs
+    .filter((l) => l.kind === "weigh-in" && l.date === date && l.weightLb)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const { lesson, done: lessonDone } = useTodayLesson(date);
+  const photos = photoDue(state.logs, localToday(), targets.photoEveryDays ?? 14);
+  const toggle = (p: "weigh" | "lesson") => setPanel(panel === p ? null : p);
+
+  const kcalLeft = targets.kcal != null ? Math.round(targets.kcal - fuel.kcal) : null;
+  return (
+    <>
+      <div className="tiles">
+        <div className="tile-wrap">
+        {runtime?.sample && (
+          <button className="tile-action" onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
+        )}
+        <button className="tile" onClick={() => onOpenFuel()}>
+          <span className="eyebrow">Fuel</span>
+          <span className="tile-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft : `+${-kcalLeft}`) : Math.round(fuel.kcal)}</span>
+          <span className="mono muted">
+            {kcalLeft != null ? (kcalLeft >= 0 ? "kcal left" : "kcal over") : "kcal"} · {Math.round(fuel.proteinG)}
+            {targets.proteinG ? `/${targets.proteinG}` : ""} g protein
+          </span>
+        </button>
+        </div>
+        <button className={`tile${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
+          <span className="eyebrow">Weigh-in</span>
+          <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "—"}</span>
+          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${weigh.bodyFatPct}% fat` : "✓ logged") : "Tap to log · 15 sec"}</span>
+        </button>
+        {isToday && lesson && (
+          <button className={`tile${lessonDone ? " done" : ""}${panel === "lesson" ? " open" : ""}`} onClick={() => toggle("lesson")} aria-expanded={panel === "lesson"}>
+            <span className="eyebrow">Learn · {lesson.minutes ?? 2} min</span>
+            <span className="tile-title">{lesson.title}</span>
+            <span className="mono muted">{lessonDone ? "✓ read" : "Tap to read"}</span>
+          </button>
+        )}
+        {isToday && photos.due && (
+          <button className="tile" onClick={onOpenBody}>
+            <span className="eyebrow">Photos</span>
+            <span className="tile-title">{photos.lastDate ? "Progress photos due" : "First progress photos"}</span>
+            <span className="mono muted">Front · side · back</span>
+          </button>
+        )}
+      </div>
+      {panel === "weigh" && <WeighInCard date={date} onOpenBody={onOpenBody} />}
+      {panel === "lesson" && <DailyLesson date={date} />}
+    </>
+  );
+}
+
+function useSessionDone(item: PlanItem, date: string) {
   const { state, actions } = useData();
   const done = doneOn(item, date, state.logs);
-  const skipped = item.status === "skipped";
   const multiDay = item.start !== item.end;
   const [busy, setBusy] = useState(false);
-  // Done cards collapse to their header row; long session text is clamped to 3 lines.
-  const [show, setShow] = useState(false);
-  const [more, setMore] = useState(false);
-  const collapsed = done && !show;
-  const longDetail = (item.detail?.length ?? 0) > 160;
 
   async function markDone(extra?: Partial<PlanItem>) {
     setBusy(true);
@@ -145,6 +281,18 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
       setBusy(false);
     }
   }
+  return { done, busy, markDone, undo };
+}
+
+function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: string; next: boolean; onCollapse?: () => void }) {
+  const { state, actions } = useData();
+  const { done, busy, markDone, undo } = useSessionDone(item, date);
+  const skipped = item.status === "skipped";
+  // Done cards collapse to their header row; long session text is clamped to 3 lines.
+  const [show, setShow] = useState(false);
+  const [more, setMore] = useState(false);
+  const collapsed = done && !show;
+  const longDetail = (item.detail?.length ?? 0) > 160;
 
   const appendResult = (line: string) => (item.results ? `${item.results}\n${line}` : line);
 
@@ -156,11 +304,16 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
           area={item.area}
           extra={item.area === "Strength" && isTestSession(item.title) ? ["Max test"] : undefined}
         />
-        {done ? (
-          <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
-        ) : (
-          <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
-        )}
+        <span className="head-actions">
+          {done ? (
+            <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
+          ) : (
+            <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
+          )}
+          {onCollapse && (
+            <button className="icon-btn" onClick={onCollapse} aria-label={`Close ${item.title}`}><CloseIcon /></button>
+          )}
+        </span>
       </div>
       <h2>{item.title}</h2>
       {skipped && (
@@ -215,10 +368,30 @@ function SessionCard({ item, date, next }: { item: PlanItem; date: string; next:
 
 function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: boolean }) {
   const { state, actions } = useData();
+  const [full, setFull] = useState(false);
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
+  }
+  // Start workout is the main way in; the card just names the lifts. Full per-lift forms stay one tap away.
+  if (!full) {
+    return (
+      <div className="lift-summary">
+        <ul>
+          {exs.map((ex) => {
+            const logged = lastLogged(state.logs, ex, date, state.settings.weightUnit);
+            return (
+              <li key={ex.id} className={logged ? "done" : ""}>
+                <span>{ex.name}</span>
+                <span className="mono muted">{logged ? `✓ ${logged}` : test ? "max test" : ex.state.method === "two-set" ? "2-Set" : "bodyweight"}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <button className="link-btn" onClick={() => setFull(true)}>Log lifts here instead</button>
+      </div>
+    );
   }
   // The session's Start workout is the one amber action; per-lift buttons stay quiet (quick log).
   return (
@@ -296,6 +469,15 @@ function AskClaude() {
   const { actions } = useData();
   const [text, setText] = useState("");
   const [sent, setSent] = useState(false);
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button className="note-row" onClick={() => setOpen(true)}>
+        <span>Note for Claude</span>
+        <span className="mono muted">{sent ? "Saved ✓" : "Optional"}</span>
+      </button>
+    );
+  }
   return (
     <form
       className="card ask"
@@ -305,6 +487,7 @@ function AskClaude() {
         await actions.addRequest(text.trim());
         setText("");
         setSent(true);
+        setOpen(false);
       }}
     >
       <p className="eyebrow">Claude · optional</p>
@@ -376,61 +559,24 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
   );
 }
 
-/** TD-5: calories and protein so far vs today's targets; + Meal opens Fuel. */
-function FuelCard({ date, onOpenFuel }: { date: string; onOpenFuel: (photo?: boolean) => void }) {
-  const { state, runtime } = useData();
-  const t = dayTotals(state.logs, date);
-  const targets = state.settings.targets ?? {};
-  return (
-    <article className="card">
-      <div className="row-between">
-        <div>
-          <p className="eyebrow">Fuel</p>
-          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{t.meals ? `${t.meals} meal${t.meals === 1 ? "" : "s"}` : "Nothing logged"}</h2>
-        </div>
-        <span className="actions" style={{ margin: 0 }}>
-          {runtime?.sample && (
-            <button onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
-          )}
-          <button onClick={() => onOpenFuel()} aria-label="Add a meal">+ Meal</button>
-        </span>
-      </div>
-      <IntakeBar label="Calories" value={t.kcal} target={targets.kcal} unit="kcal" />
-      <IntakeBar label="Protein" value={t.proteinG} target={targets.proteinG} unit="g" />
-    </article>
-  );
-}
 
-/** BD-2 reminder: shows on Today only when a photo set is due. */
-function PhotoReminder({ onOpenBody }: { onOpenBody: () => void }) {
-  const { state } = useData();
-  const due = photoDue(state.logs, localToday(), state.settings.targets?.photoEveryDays ?? 14);
-  if (!due.due) return null;
-  return (
-    <article className="card">
-      <div className="row-between">
-        <div>
-          <p className="eyebrow">Body · under a minute</p>
-          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{due.lastDate ? "Progress photos due" : "First progress photos"}</h2>
-          <p className="muted">Front, side, back. Saved only to your Google Drive.</p>
-        </div>
-        <button onClick={onOpenBody}>Open Body</button>
-      </div>
-    </article>
-  );
-}
 
 /** TD-7: one 2-minute card a day, picked to match today's sessions. Done counts; it never blocks training. */
-function DailyLesson({ date }: { date: string }) {
-  const { state, actions } = useData();
-  const openLearn = useOpenLearn();
-  const [open, setOpen] = useState(false);
+function useTodayLesson(date: string) {
+  const { state } = useData();
   const learn = state.settings.learn ?? {};
   const read = learn.read ?? {};
   const forToday = lessonsForDay(state.lessons, state.items, date, (i) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : []));
   const lesson = dailyLesson(state.lessons, forToday, read, learn.assigned ?? {}, date);
+  return { lesson, done: !!lesson && read[lesson.id] === date };
+}
+
+function DailyLesson({ date }: { date: string }) {
+  const { actions } = useData();
+  const openLearn = useOpenLearn();
+  const [open, setOpen] = useState(false);
+  const { lesson, done } = useTodayLesson(date);
   if (!lesson) return null;
-  const done = read[lesson.id] === date;
   return (
     <article className={done ? "card session done" : "card"}>
       <div className="card-head">

@@ -6,7 +6,8 @@ import { useData } from "../data/store";
 import { changeOver, dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
 import { span } from "../engine/insights";
 import "./Progress.css";
-import { formatDay } from "../engine/dates";
+import { formatDay, localToday } from "../engine/dates";
+import { BodyFatCheckCard } from "../components/Coach";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
   { field: "bodyFatPct", title: "Body fat", kind: "pct" },
@@ -55,6 +56,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
         ) : (
           weighIns && <p className="muted">Add which scale you use when you weigh in. Different scales read differently, so the app can flag a switch.</p>
         )}
+        <BodyFatCheckCard today={localToday()} />
         {FIELDS.map(({ field, title, kind }) => {
           const unit = kind === "pct" ? "%" : s.weightUnit;
           const conv = (v: number) => (kind === "mass" ? massOut(v, s) : v);

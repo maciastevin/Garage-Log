@@ -20,6 +20,9 @@ import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
+import { BackOnTrackCard, CheckInCard, EasyModeBanner, ReadinessCard } from "../components/Coach";
+import { adviceForDay, applyAdvice } from "../engine/readiness";
+import { runCheck, runTarget } from "../engine/runs";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
 export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean {
@@ -84,6 +87,11 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
       </div>
 
       <WeekStrip date={date} today={today} onPick={setDate} />
+
+      <EasyModeBanner date={date} />
+      {date === today && <BackOnTrackCard today={today} />}
+      {date === today && <CheckInCard today={today} />}
+      {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && s.status !== "skipped") && <ReadinessCard date={date} />}
 
       {twoSetDay && (
         <div className="chips-row">
@@ -340,6 +348,14 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
       )}
 
       {!collapsed && item.area === "Strength" && <StrengthBlock item={item} date={date} next={next && !done} />}
+
+      {item.area === "Run" && (() => {
+        const target = runTarget(item, state.settings.easyHrCap);
+        const logged = state.logs.find((l) => l.kind === "run" && l.date === date && (l.itemId === item.id || l.source === "garmin"));
+        const check = logged ? runCheck({ avgHr: logged.avgHr, title: item.title }, state.settings.easyHrCap) : null;
+        if (check) return <p className={check.ok ? "run-target" : "run-target over"}>{check.line}</p>;
+        return target && !done ? <p className="run-target">{target}</p> : null;
+      })()}
 
       {item.area === "Run" && !done && (
         <RunForm
@@ -650,7 +666,9 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
 
   async function start() {
     if (existing && existing.status === "active") return setOpen(existing);
-    const w = buildWorkout(item, sessionExercises(item, state.exercises), date, new Date().toISOString(), isTestSession(item.title));
+    const exs = sessionExercises(item, state.exercises);
+    // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
+    const w = applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs);
     await actions.saveWorkout(w);
     setOpen(w);
   }

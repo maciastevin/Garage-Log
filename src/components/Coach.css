@@ -1,0 +1,52 @@
+/* Coaching cards: readiness, easy mode, back on track, weekly check-in, load, benchmarks, effort. */
+.card.coach { display: grid; gap: 10px; }
+.card.coach.ready { border-color: var(--good-bg); }
+.card.coach.caution { border-color: #5A4527; }
+.coach-title { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.15; margin: 0; }
+.coach-why { margin: 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.4; }
+.coach-why.warn-text { color: var(--accent); }
+.coach-q { display: grid; gap: 6px; }
+.coach-q .eyebrow { margin: 0; }
+.coach-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.coach-chips .chip { min-height: 40px; padding: 6px 12px; }
+.coach-sheet { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.coach-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; margin: 8px 0; border: 1px solid #5A4527; border-radius: 12px; font-size: 0.92rem; color: var(--text-2); }
+.coach-banner .link-btn { min-height: 40px; }
+
+.checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.coach-stat { display: grid; gap: 2px; padding: 10px; background: var(--bg); border-radius: 10px; min-width: 0; }
+.coach-stat-num { font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.coach-stat .mono { font-size: 0.68rem; }
+
+.load-bars { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: end; height: 92px; }
+.load-col { display: grid; grid-template-rows: 1fr auto; gap: 4px; height: 100%; align-items: end; justify-items: center; }
+.load-col .mono { font-size: 0.62rem; }
+.load-bar { width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px; background: var(--surface-2); align-self: end; }
+.load-bar.now { background: var(--text-2); }
+.load-bar.now.warn { background: var(--accent); }
+
+.bench-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.bench-list li { border-top: 1px solid var(--line); padding: 8px 0; }
+.bench-list li:first-child { border-top: 0; }
+.bench-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bench-row > div { display: grid; gap: 2px; min-width: 0; }
+.bench-name { font-weight: 600; }
+.bench-row .mono { font-size: 0.72rem; }
+.bench-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
+.bench-form .coach-why, .bench-form .error { grid-column: 1 / -1; }
+
+.effort-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
+.effort-row .chip { min-height: 44px; padding: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.effort-scale { display: flex; justify-content: space-between; font-size: 0.64rem; }
+
+.lift-why { margin: 4px 0 0; font-size: 0.88rem; color: var(--accent); }
+.lift-why.stall { color: var(--text-2); }
+.deload-prompt { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid #5A4527; border-radius: 10px; }
+.deload-prompt p { margin: 0; font-size: 0.92rem; }
+.rir-chips { display: flex; align-items: center; gap: 4px; grid-column: 1 / -1; padding: 2px 0 6px; }
+.rir-chips .mono { font-size: 0.66rem; margin-right: 4px; }
+.rir-chips .chip { min-height: 36px; min-width: 40px; padding: 4px 8px; font-size: 0.85rem; }
+.section-head { display: flex; justify-content: space-between; align-items: center; }
+.section-head .link-btn { min-height: 40px; }
+.run-target { margin: 6px 0 0; font-size: 0.92rem; color: var(--text-2); }
+.run-target.over { color: var(--accent); }

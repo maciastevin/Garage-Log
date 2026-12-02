@@ -34,3 +34,29 @@ export function weekDays(items: PlanItem[], logs: LogEntry[], date: string, toda
     return { date: d, mark, sessions: planned.length, done };
   });
 }
+
+/**
+ * R10 back on track. Barseagle: a missed session moves to the next day (the cycle grows by a day); never log
+ * a skip. Missed = a single-day session in the last 7 days, before today, not done and not skipped.
+ */
+export function missedSessions(items: PlanItem[], today: string, days = 7): PlanItem[] {
+  const from = addDays(today, -days);
+  return items
+    .filter((i) => i.kind === "session" && i.start === i.end && i.start >= from && i.start < today && i.status !== "done" && i.status !== "skipped" && i.area !== "Morning" && i.area !== "Review")
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/**
+ * Pick up where you left off: every open single-day session from the first missed one onward moves later by
+ * the days since it, so the first missed session lands today and the order (and rest days) stay the same.
+ * Milestones (races) and multi-day routines don't move. Returns plan updates.
+ */
+export function shiftFromMissed(items: PlanItem[], today: string): { id: string; patch: Partial<PlanItem> }[] {
+  const missed = missedSessions(items, today, 14);
+  if (!missed.length) return [];
+  const first = missed[0].start;
+  const by = Math.round((Date.parse(today) - Date.parse(first)) / 86_400_000);
+  return items
+    .filter((i) => i.kind === "session" && i.start === i.end && i.start >= first && i.status !== "done" && i.status !== "skipped" && i.area !== "Morning" && i.area !== "Review")
+    .map((i) => ({ id: i.id, patch: { start: addDays(i.start, by), end: addDays(i.end, by) } }));
+}

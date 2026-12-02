@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { Settings } from "../data/model";
+import { EffortPicker } from "./Coach";
 import { distanceToMi, parseMinutes, weightToLb } from "../lib/units";
 
 export function RunForm({
@@ -11,12 +12,13 @@ export function RunForm({
   settings: Settings;
   /** Amber only when this is the screen's one next action. */
   primary?: boolean;
-  onSave: (r: { distanceMi: number; durationMin?: number; avgHr?: number; note: string }) => Promise<void>;
+  onSave: (r: { distanceMi: number; durationMin?: number; avgHr?: number; effort?: number; note: string }) => Promise<void>;
   submitLabel?: string;
 }) {
   const [dist, setDist] = useState("");
   const [time, setTime] = useState("");
   const [hr, setHr] = useState("");
+  const [effort, setEffort] = useState<number | undefined>();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -34,11 +36,13 @@ export function RunForm({
         distanceMi: Math.round(distanceToMi(d, settings) * 100) / 100,
         durationMin: minutes != null ? Math.round(minutes * 10) / 10 : undefined,
         avgHr: hr ? parseInt(hr, 10) || undefined : undefined,
+        effort,
         note,
       });
       setDist("");
       setTime("");
       setHr("");
+      setEffort(undefined);
       setNote("");
     } finally {
       setBusy(false);
@@ -59,6 +63,9 @@ export function RunForm({
         <span>Avg HR</span>
         <input inputMode="numeric" value={hr} onChange={(e) => setHr(e.target.value)} placeholder="optional" />
       </label>
+      <div className="span">
+        <EffortPicker value={effort} onPick={(v) => setEffort(effort === v ? undefined : v)} />
+      </div>
       <input className="note span" placeholder="How it felt (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
@@ -74,6 +81,8 @@ export interface WeighIn {
   waterPct?: number;
   muscleMassLb?: number;
   scale?: string;
+  waistIn?: number;
+  neckIn?: number;
   note: string;
 }
 
@@ -98,6 +107,10 @@ export function WeighInForm({
   const [water, setWater] = useState("");
   const [muscle, setMuscle] = useState("");
   const [scale, setScale] = useState(scales[0] ?? "");
+  const [waist, setWaist] = useState("");
+  const [neck, setNeck] = useState("");
+  const tapeUnit = settings.weightUnit === "kg" ? "cm" : "in";
+  const toIn = (v: number | undefined) => (v == null ? undefined : Math.round((tapeUnit === "cm" ? v / 2.54 : v) * 10) / 10);
   const scaleList = useId();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -126,8 +139,12 @@ export function WeighInForm({
         waterPct: wat,
         muscleMassLb: mus != null ? Math.round(weightToLb(mus, settings) * 10) / 10 : undefined,
         scale: scale.trim() || undefined,
+        waistIn: toIn(num(waist)),
+        neckIn: toIn(num(neck)),
         note,
       });
+      setWaist("");
+      setNeck("");
       setW("");
       setBf("");
       setWater("");
@@ -163,6 +180,18 @@ export function WeighInForm({
           {scales.map((n) => <option key={n} value={n} />)}
         </datalist>
       </label>
+      {!compact && (
+        <>
+          <label className="set">
+            <span>Waist ({tapeUnit}, optional)</span>
+            <input inputMode="decimal" value={waist} onChange={(e) => setWaist(e.target.value)} placeholder="at the navel" />
+          </label>
+          <label className="set">
+            <span>Neck ({tapeUnit}, optional)</span>
+            <input inputMode="decimal" value={neck} onChange={(e) => setNeck(e.target.value)} />
+          </label>
+        </>
+      )}
       {!compact && <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
       {err && <p className="error span">{err}</p>}
       <div className="actions span">

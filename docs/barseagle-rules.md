@@ -26,6 +26,29 @@ The rules live in `src/engine/progression.ts` and are covered by `src/engine/pro
 ## Warm-ups
 Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
+## Readiness, pain and lighter days
+(`src/engine/readiness.ts`, tested in `src/engine/coach.test.ts`.)
+- A 20-second check on Today (sleep, energy, pain) sets the day's intensity: good → 100%, slightly off → about 85% (2-Set working sets about 10% lighter), wiped → about 60% (2-Set lifts become a deload).
+- ≤ 6 h sleep → no intense skill session; the app keeps a max test on the plan but says to move it to a better-rested day, and treats the day as 85%.
+- Pain or a "weird" feeling after the warm-up: fine once warm → −5 kg; last warm-up set felt off → −10 kg; bad → −15–20 kg (the app takes 15). Train lighter, don't skip; stop a lift where pain goes above 3/10.
+- "Not feeling 100%" mode (3, 7 or 14 days): with no check that day, the day counts as wiped; with a check, at most 85% and no max tests.
+- A lighter lift is logged as kind `light`: the working weight never moves on a lighter day, and the lift card and summary say why.
+
+## In-session deload (2-Set)
+- If set 1 goes badly (3+ reps under its target), the app offers to deload the rest of the lift: 7.5 kg lighter (the program says 5–10), about 5 reps short of failure, then 3 days before that lift again. Logged as `light`.
+
+## Stalls and drops (2-Set)
+(`src/engine/stalls.ts`.) Shown on the lift card; advice only.
+- Stalled: 3 sessions in a row at the same set-1 weight, all short of the target → deload next time, 5–7.5 kg lighter.
+- Dropped: set 1 down 3+ reps from the session before at the same or a lighter weight → deload next time, 10–12.5 kg lighter.
+- Lighter days are left out of both checks.
+
+## Reps in reserve
+- Every done 2-Set working set (and the last Bodyweight set) takes "left in the tank" 0 / 1 / 2 / 3+. Progression still reads only the last Bodyweight set's RIR (2+ adds a rep); the others are kept for review.
+
+## Missed sessions
+- Barseagle: a missed session moves to the next day; never log a skip. With 3+ missed in a week, Today offers "Pick up from today": the first missed session moves to today and every later open session shifts by the same days (spacing kept; races, routines and the weekly review stay put).
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

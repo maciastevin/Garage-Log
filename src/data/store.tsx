@@ -56,6 +56,8 @@ interface Actions {
   /** Finish: each lift's working sets go into progression, steps into a routine log, the session is marked done. */
   finishWorkout(w: Workout): Promise<{ lift: string; outcome: string; bests: string[] }[]>;
   discardWorkout(id: string): Promise<void>;
+  /** R3: how hard a finished workout felt (0–10). */
+  rateWorkout(id: string, effort: number): Promise<void>;
   /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
   saveGarminActivities(list: GarminActivity[]): Promise<number>;
   linkGarmin(activity: GarminActivity, target: { workoutId?: string; logId?: string; ignore?: boolean } | null): Promise<void>;
@@ -307,6 +309,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
       discardWorkout: (id) => guard(need().remove("workouts", id)),
+      rateWorkout: (id, effort) => guard(need().merge("workouts", id, { effort })),
 
       finishWorkout: async (w) => {
         const out: { lift: string; outcome: string; bests: string[] }[] = [];
@@ -323,7 +326,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (!ex || !res) continue;
           const before = exerciseRecords(logs, ex.id);
           const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
-          out.push({ lift: b.name, outcome, bests: newBests(before, b) });
+          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b) });
           if (item) {
             const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
             item = { ...item, results: item.results ? `${item.results}\n${line}` : line };

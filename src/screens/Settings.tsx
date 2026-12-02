@@ -68,6 +68,19 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <span>2-Set Method cycle start (first Pull day)</span>
             <input type="date" value={s.cycleStart} onChange={(e) => e.target.value && actions.saveSettings({ cycleStart: e.target.value })} />
           </label>
+          <label className="set">
+            <span>Easy-run heart rate cap (bpm)</span>
+            <input
+              inputMode="numeric"
+              defaultValue={s.easyHrCap ?? ""}
+              placeholder="e.g. 145"
+              onBlur={(e) => {
+                const n = parseInt(e.target.value, 10);
+                actions.saveSettings({ easyHrCap: n >= 90 && n <= 200 ? n : undefined });
+              }}
+            />
+          </label>
+          <p className="muted">Easy, long and zone 2 runs show this cap, and a run's average heart rate is checked against it. A common start: 180 minus your age, or a lab or Garmin zone 2 top.</p>
         </article>
 
         <TargetsSection />

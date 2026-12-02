@@ -33,6 +33,8 @@ export interface WorkoutLift {
   restMinutes: [number, number];
   instruction: string;
   sets: WorkoutSet[];
+  /** A lighter day for this lift (readiness, pain or an in-session deload): why, and whether it's a deload. Logged as "light", so the working weight stays. */
+  light?: { why: string; deload?: boolean };
 }
 
 export interface WorkoutStepEntry {
@@ -60,6 +62,8 @@ export interface Workout {
   note?: string;
   /** Item 2: the Garmin activity attached to this workout. */
   garmin?: GarminLink;
+  /** R3: how hard the whole session felt, 0–10 (asked when it finishes). */
+  effort?: number;
 }
 
 export interface GarminLink {
@@ -154,20 +158,25 @@ export function liftResult(b: WorkoutLift): { kind: SessionKind; sets: SetResult
   }
   const work = b.sets.filter((s) => s.tag === "work");
   if (!work.some((s) => s.done)) return null;
+  if (b.light) {
+    const sets = work.filter((s) => s.done && (s.reps ?? 0) > 0).map((s) => ({ reps: s.reps!, weightKg: b.method === "two-set" ? s.doneWeightKg ?? s.weightKg : undefined, rir: s.rir }));
+    return sets.length ? { kind: "light", sets } : null;
+  }
   // Progression needs every working set; an unchecked one counts as 0 reps (missed).
   return {
     kind: "work",
     sets: work.map((s, i) => ({
       reps: s.done ? s.reps ?? 0 : 0,
       weightKg: b.method === "two-set" ? s.doneWeightKg ?? s.weightKg : undefined,
-      rir: b.method === "bodyweight" && i === work.length - 1 ? s.rir ?? 0 : undefined,
+      // Progression reads the last Bodyweight set's RIR (0 when not given); other RIRs are kept for review (R7).
+      rir: b.method === "bodyweight" && i === work.length - 1 ? s.rir ?? 0 : s.done ? s.rir : undefined,
     })),
   };
 }
 
 /** Every done set of a lift, for the record (warm-ups and extras included). */
 export function allDoneSets(b: WorkoutLift): (SetResult & { tag: SetTag })[] {
-  return b.sets.filter((s) => s.done && (s.reps ?? 0) > 0).map((s) => ({ tag: s.tag, reps: s.reps!, weightKg: s.doneWeightKg ?? s.weightKg }));
+  return b.sets.filter((s) => s.done && (s.reps ?? 0) > 0).map((s) => ({ tag: s.tag, reps: s.reps!, weightKg: s.doneWeightKg ?? s.weightKg, ...(s.rir != null ? { rir: s.rir } : {}) }));
 }
 
 // ---------- records ----------

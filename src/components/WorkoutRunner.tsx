@@ -6,6 +6,7 @@ import { kgToLiftUnit, liftToKg } from "../lib/units";
 import { HowLink } from "./HowLink";
 import { CheckIcon, CloseIcon } from "./Icons";
 import { GarminAttach } from "./GarminAttach";
+import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
 const TAG_LABEL: Record<WorkoutSet["tag"], string> = { warmup: "W", ramp: "R", work: "", find: "LOG", test: "MAX", extra: "+" };

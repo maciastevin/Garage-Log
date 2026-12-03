@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-progress-settings",
+    date: "2026-12-03",
+    title: "A calmer Progress and Settings",
+    items: [
+      "Progress shows only cards with something in them during your first week of logging; the full set (training load, weekly totals, quality headlines) appears after that.",
+      "Settings folds into four groups: Profile & units, Training, Food & body, Connections & backup. Tap one to open it.",
+      "The 2-Set cycle date only shows once you've switched a lift to the 2-Set Method.",
+    ],
+  },
+  {
     id: "2026-12-03-ux-audit",
     date: "2026-12-03",
     title: "Smoother first days and clearer screens",

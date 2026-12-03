@@ -83,3 +83,14 @@ export function weekCompletion(items: PlanItem[], logs: LogEntry[], today: strin
   const done = sessions.filter((s) => s.status === "done" || loggedIds.has(s.id)).length;
   return { done, planned: sessions.length };
 }
+
+/**
+ * Days left before Progress shows its full set of cards: it waits for a week of logging (first log 6+ days ago).
+ * 0 = show everything. Check-ins don't count; they aren't training or body data.
+ */
+export function progressWarmupDaysLeft(logs: LogEntry[], today: string): number {
+  const first = logs.filter((l) => l.kind !== "checkin").map((l) => l.date).sort()[0];
+  if (!first) return 7;
+  const since = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${first}T12:00:00Z`)) / 86_400_000);
+  return Math.max(0, 6 - since);
+}

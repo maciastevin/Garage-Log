@@ -3,7 +3,7 @@ import { BarChart, LineChart, Meter } from "../components/Charts";
 import { useData } from "../data/store";
 import { addDays, localToday } from "../engine/dates";
 import { readyForTwoSet } from "../engine/progression";
-import { activeDays, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
+import { activeDays, progressWarmupDaysLeft, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
 import { KM_PER_MI } from "../data/model";
 import { showDistance, showWeight } from "../lib/units";
 import { dailyReadings, latestAverage, projectTarget } from "../engine/body";
@@ -49,6 +49,13 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
     [logs, items, exercises, today, settings.weightUnit, settings.distanceUnit]
   );
   const [qualitiesOpen, setQualitiesOpen] = useState(false);
+  // First week: only cards with something in them (plus the benchmarks), so a new user isn't met by a wall of dashes.
+  const warmup = progressWarmupDaysLeft(logs, today);
+  const full = warmup === 0;
+  const hasStrength = logs.some((l) => l.kind === "strength");
+  const hasRuns = miles.some((w) => w.miles > 0);
+  const hasBody = !!weightAvg || !!fatAvg;
+  const hasMaxes = (maxOf(pull) ?? 0) > 0 || (maxOf(dip) ?? 0) > 0;
 
   return (
     <section>
@@ -60,13 +67,19 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
           <ul>
             {insights.map((s) => <li key={s}>{s}</li>)}
           </ul>
-        ) : (
+        ) : full ? (
           <p className="muted">Log a few sessions and weigh-ins and this fills in with how you're trending.</p>
+        ) : null}
+        {!full && (
+          <p className="muted">
+            Your trends fill in after a week of logging: {warmup} {warmup === 1 ? "day" : "days"} to go. Until then you'll see the benchmarks and any card that already has something in it.
+          </p>
         )}
       </article>
 
       <GoalsStrip />
 
+      {full && (
       <div className="quality-strip" role="list" aria-label="Seven qualities">
         {heads.map((h) => (
           <button key={h.quality} role="listitem" className="quality-chip" onClick={() => setQualitiesOpen(!qualitiesOpen)} aria-expanded={qualitiesOpen}>
@@ -75,7 +88,8 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
           </button>
         ))}
       </div>
-      {qualitiesOpen && (
+      )}
+      {full && qualitiesOpen && (
         <article className="card">
           <div className="row-between">
             <h2 style={{ fontSize: "1.4rem" }}>Seven qualities</h2>
@@ -103,17 +117,20 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         </article>
       )}
 
-      <LoadCard today={localToday()} />
+      {full && <LoadCard today={localToday()} />}
 
+      {full && (
       <div className="tiles">
         <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
         <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">weight · 7-day avg</span></div>
       </div>
+      )}
 
       <BenchmarksCard today={localToday()} />
 
+      {(full || hasMaxes) && (
       <article className="card">
         <h2>Road to the 2-Set Method</h2>
         {unlocked ? (
@@ -124,7 +141,9 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         <Meter label="Pull-ups max" value={maxOf(pull) ?? 0} target={15} />
         <Meter label="Dips max" value={maxOf(dip) ?? 0} target={20} />
       </article>
+      )}
 
+      {(full || hasStrength) && (
       <article className="card">
         <h2>Strength</h2>
         <div className="chips-row">
@@ -143,7 +162,9 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
           />
         )}
       </article>
+      )}
 
+      {(full || hasRuns) && (
       <article className="card">
         <h2>Running</h2>
         <p className="muted">{km ? "Kilometres" : "Miles"} per week, last 12 weeks</p>
@@ -156,7 +177,9 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
           })}
         />
       </article>
+      )}
 
+      {(full || hasBody) && (
       <button className="card link" onClick={onOpenBody}>
         <div className="row-between">
           <p className="eyebrow">Body fat · 7-day avg</p>
@@ -174,6 +197,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         )}
         {!fatAvg && <p className="muted">Log a weigh-in on Today. Weight, fat, water and muscle trends live in Body.</p>}
       </button>
+      )}
     </section>
   );
 }

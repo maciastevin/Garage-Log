@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./Settings.css";
 import { CloseIcon, PersonIcon } from "../components/Icons";
 import { TargetsCalculator } from "../components/TargetsCalculator";
 import { KG_PER_LB, type AppState, type Goal, type Settings as SettingsT, type Targets } from "../data/model";
@@ -47,6 +48,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </div>
         </article>
 
+        <Group title="Profile & units" hint="Name, lb or kg, mi or km">
         <article className="card">
           <h2>Profile & units</h2>
           <label className="set">
@@ -59,17 +61,21 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </div>
           <p className="muted">Strength weights are stored in kg; the app shows your unit.</p>
         </article>
+        </Group>
 
+        <Group title="Training" hint="Rest beep, run heart rate, goals, exercises and level">
         <article className="card">
           <h2>Training</h2>
           <label className="toggle">
             <input type="checkbox" checked={s.restSound} onChange={(e) => actions.saveSettings({ restSound: e.target.checked })} />
             Beep when rest is over (phones also vibrate)
           </label>
-          <label className="set">
-            <span>2-Set Method cycle start (first Pull day)</span>
-            <input type="date" value={s.cycleStart} onChange={(e) => e.target.value && actions.saveSettings({ cycleStart: e.target.value })} />
-          </label>
+          {state.exercises.some((e) => e.state.method === "two-set") && (
+            <label className="set">
+              <span>2-Set Method: first Pull day of the cycle</span>
+              <input type="date" value={s.cycleStart} onChange={(e) => e.target.value && actions.saveSettings({ cycleStart: e.target.value })} />
+            </label>
+          )}
           <label className="set">
             <span>Easy-run heart rate cap (bpm)</span>
             <input
@@ -85,14 +91,22 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           <p className="muted">Easy, long and zone 2 runs show this cap, and a run's average heart rate is checked against it. A common start: 180 minus your age, or a lab or Garmin zone 2 top.</p>
         </article>
 
-        <TargetsSection />
         <GoalsSection />
         <ExercisesSection />
-        <DriveSection />
-        <GarminSection />
-        <DataSection />
-        <DataCheckSection />
-        <ProblemsSection />
+        </Group>
+
+        <Group title="Food & body" hint="Calories, protein, photo schedule, body fat goal">
+          <TargetsSection />
+        </Group>
+
+        <Group title="Connections & backup" hint="Google Sheet, Garmin, backups, data check">
+          <DriveSection />
+          <GarminSection />
+          <DataSection />
+          <DataCheckSection />
+          <ProblemsSection />
+        </Group>
+
         <AboutSection />
         <p className="tagline">Show up · Log it · Get stronger</p>
       </div>
@@ -101,6 +115,19 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 }
 
 /** TD-3: which exercise to do instead when training in the garage (it keeps its own progression). */
+/** Settings are grouped and closed by default, so the page is four lines, not eleven cards. */
+function Group({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <details className="settings-group">
+      <summary>
+        <span className="settings-group-title">{title}</span>
+        <span className="muted settings-group-hint">{hint}</span>
+      </summary>
+      <div className="settings-group-body">{children}</div>
+    </details>
+  );
+}
+
 function VariantPicker({ ex, onSave }: { ex: Exercise; onSave: (e: Exercise) => void }) {
   const { state } = useData();
   const others = state.exercises.filter((x) => x.id !== ex.id && x.movement === ex.movement);

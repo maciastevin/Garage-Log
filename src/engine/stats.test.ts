@@ -3,7 +3,7 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { weekStart } from "./dates";
 import { parseCsv, parseDuration, parseGarminCsv } from "./garmin";
 import { logsToRows, toCsv } from "./sheet";
-import { activeDays, currentStreak, strengthSeries, weekCompletion, weeklyMiles } from "./stats";
+import { activeDays, currentStreak, strengthSeries, weekCompletion, weeklyMiles, progressWarmupDaysLeft } from "./stats";
 
 const log = (p: Partial<LogEntry>): LogEntry => ({
   id: Math.random().toString(36),
@@ -136,5 +136,18 @@ describe("sheet export", () => {
     expect(logsToRows([l], "lb")[0][3]).toBe("10@135lb");
     expect(logsToRows([l], "kg")[0][3]).toBe("10@61kg");
     expect(logsToRows([l])[0][3]).toBe("10@61kg");
+  });
+});
+
+describe("progressWarmupDaysLeft", () => {
+  const l = (date: string, kind: LogEntry["kind"] = "weigh-in") => ({ id: date + kind, date, kind, title: "" }) as LogEntry;
+  it("waits a week from the first log, then shows everything", () => {
+    expect(progressWarmupDaysLeft([], "2026-12-07")).toBe(7);
+    expect(progressWarmupDaysLeft([l("2026-12-07")], "2026-12-07")).toBe(6);
+    expect(progressWarmupDaysLeft([l("2026-12-07")], "2026-12-12")).toBe(1);
+    expect(progressWarmupDaysLeft([l("2026-12-07")], "2026-12-13")).toBe(0);
+  });
+  it("ignores check-ins", () => {
+    expect(progressWarmupDaysLeft([l("2026-11-01", "checkin")], "2026-12-07")).toBe(7);
   });
 });

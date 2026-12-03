@@ -220,11 +220,24 @@ export function findKey(v: unknown, keys: string[], depth = 0): unknown {
 }
 
 /** A list of per-day records from any of the shapes Garmin answers with (array, {list}, {dailySleepDTO}, {hrvSummaries}…). */
-export function dayRecords(body: unknown): Obj[] {
+const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
+const hasDate = (x: unknown) => isObj(x) && findKey(x, ["calendarDate", "date"]) !== undefined;
+export function dayRecords(body: unknown, depth = 0): Obj[] {
+  if (depth > 3) return [];
   if (Array.isArray(body)) return body.filter(isObj);
   if (!isObj(body)) return [];
-  for (const v of Object.values(body)) if (Array.isArray(v) && v.some((x) => isObj(x) && findKey(x, ["calendarDate"]) !== undefined)) return v.filter(isObj);
-  return findKey(body, ["calendarDate"]) !== undefined ? [body] : [];
+  for (const v of Object.values(body)) if (Array.isArray(v) && v.some(hasDate)) return v.filter(isObj);
+  // An object keyed by date: { "2026-12-02": {...}, ... }
+  const dated = Object.entries(body).filter(([k, v]) => DAY_RE.test(k) && isObj(v));
+  if (dated.length) return dated.map(([k, v]) => ({ calendarDate: k.slice(0, 10), ...(v as Obj) }));
+  // A wrapper such as { data: ... } or { data: { values: [...] } }
+  for (const k of ["data", "values", "summaries", "dailySummaries", "payload"]) {
+    if (body[k] != null && typeof body[k] === "object") {
+      const inner = dayRecords(body[k], depth + 1);
+      if (inner.length) return inner;
+    }
+  }
+  return hasDate(body) ? [body] : [];
 }
 
 const dateOf = (r: Obj): string | undefined => {
@@ -320,7 +333,16 @@ export async function recentRecovery(apiKey: string, days: number, f: Fetch = fe
     get(`${SUMMARY_PATH}?startDate=${start}&endDate=${end}`),
     get(`${STEPS_PATH}/${start}/${end}`),
   ]);
-  const keys = (b: unknown) => (Array.isArray(b) ? (isObj(b[0]) ? Object.keys(b[0]) : []) : isObj(b) ? Object.keys(b) : []);
+  // Top-level keys, and for a one-key wrapper ({ data: … }) the keys one level down too, so a missing number can be traced.
+  const keys = (b: unknown): string[] => {
+    const top = Array.isArray(b) ? (isObj(b[0]) ? Object.keys(b[0]) : []) : isObj(b) ? Object.keys(b) : [];
+    if (isObj(b) && top.length === 1) {
+      const inner = (b as Obj)[top[0]];
+      const sub = Array.isArray(inner) ? (isObj(inner[0]) ? Object.keys(inner[0]) : [`[${typeof inner[0]}]`]) : isObj(inner) ? Object.keys(inner).slice(0, 40) : [typeof inner];
+      return [...top, ...sub.map((k) => `${top[0]}.${k}`)];
+    }
+    return top;
+  };
   const sources: Record<string, string> = { sleep: sleep.note, hrv: hrv.note, summaries: sum.note, steps: steps.note };
   const shapes: Record<string, string[]> = { sleep: keys(sleep.body), hrv: keys(hrv.body), summaries: keys(sum.body), steps: keys(steps.body) };
   let summaries: unknown = sum.body;

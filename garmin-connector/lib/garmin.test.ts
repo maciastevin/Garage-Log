@@ -161,6 +161,12 @@ describe("recovery", () => {
     expect(days[0]).toEqual({ date: "2026-12-02", restingHr: 54, steps: 8412, stepGoal: 7500, activeKcal: 642, totalKcal: 2810 });
     expect(days[1]).toEqual({ date: "2026-12-01", steps: 11230, stepGoal: 7500 });
   });
+  it("reads summaries wrapped in { data: [...] } or keyed by date", () => {
+    const wrapped = { data: [{ date: "2026-12-02", totalKilocalories: 2810, activeKilocalories: 642, restingHeartRate: 54 }] };
+    expect(toRecovery(null, null, wrapped)[0]).toEqual({ date: "2026-12-02", totalKcal: 2810, activeKcal: 642, restingHr: 54 });
+    const byDate = { data: { "2026-12-01": { totalKilocalories: 2500 } } };
+    expect(toRecovery(null, null, byDate)[0]).toEqual({ date: "2026-12-01", totalKcal: 2500 });
+  });
   it("falls back to one summary per day for calories", async () => {
     const calls: string[] = [];
     const f = (async (url: string) => {

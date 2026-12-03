@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-polish",
+    date: "2026-12-03",
+    title: "Tidier type, bigger taps",
+    items: [
+      "Text sizes and corner rounding now follow one small set of sizes, so screens look more even.",
+      "Small buttons and links are at least 44 px tall, easier to hit with sweaty hands.",
+      "Opening the weigh-in tile scrolls the form into view.",
+      "Fuel shows the day between its arrows, and the 7-day block stays quiet until there's something to average.",
+      "In a workout, the big Finish button appears once everything is ticked; the top Finish is always there for ending early.",
+    ],
+  },
+  {
     id: "2026-12-03-progress-settings",
     date: "2026-12-03",
     title: "A calmer Progress and Settings",

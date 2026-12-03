@@ -349,9 +349,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           </section>
         ))}
         <textarea className="note" rows={2} placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
-        <button className={prog.done === prog.total ? "primary big" : "big"} disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>
-          {finishing ? "Saving…" : "Finish workout"}
-        </button>
+        {/* One Finish at a time: the header button is always there; this big one appears once everything is ticked. */}
+        {prog.total > 0 && prog.done === prog.total && (
+          <button className="primary big" disabled={finishing} onClick={finish}>
+            {finishing ? "Saving…" : "Finish workout"}
+          </button>
+        )}
         <button className="link-btn danger-link" onClick={discard}>Discard workout</button>
       </div>
 

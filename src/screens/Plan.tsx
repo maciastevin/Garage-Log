@@ -60,7 +60,7 @@ export default function Plan() {
       <article className="card">
         <div className="card-head">
           <button className="icon-btn" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week"><ChevronLeft /></button>
-          <h2 style={{ fontSize: "1.3rem" }}>Week of {formatDay(week, false)}</h2>
+          <h2 style={{ fontSize: "var(--fs-xl)" }}>Week of {formatDay(week, false)}</h2>
           <button className="icon-btn" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week"><ChevronRight /></button>
         </div>
         <BalanceBar minutes={balance.minutes} total={balance.total} target={weekPhase?.targetMix} />
@@ -327,7 +327,7 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
         <div className="row-between">
           <div>
             <p className="eyebrow">{formatDay(day)}</p>
-            <h2 style={{ fontSize: "1.4rem" }}>{item.title}</h2>
+            <h2 style={{ fontSize: "var(--fs-xl)" }}>{item.title}</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </div>

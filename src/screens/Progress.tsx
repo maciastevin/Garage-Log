@@ -92,7 +92,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
       {full && qualitiesOpen && (
         <article className="card">
           <div className="row-between">
-            <h2 style={{ fontSize: "1.4rem" }}>Seven qualities</h2>
+            <h2 style={{ fontSize: "var(--fs-xl)" }}>Seven qualities</h2>
             <button className="link-btn" onClick={() => setQualitiesOpen(false)}>Close</button>
           </div>
           <div className="quality-grid">
@@ -109,7 +109,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
 
       {ready.length > 0 && (
         <article className="card">
-          <h2 style={{ fontSize: "1.4rem" }}>Race readiness</h2>
+          <h2 style={{ fontSize: "var(--fs-xl)" }}>Race readiness</h2>
           <p className="muted">Longest run in the last 4 weeks against each race.</p>
           {ready.map((r) => (
             <Meter key={r.id} label={`${r.title} · ${r.days} days`} value={r.longest} target={r.miles} suffix=" mi" />

@@ -167,6 +167,10 @@ describe("recovery", () => {
     const byDate = { data: { "2026-12-01": { totalKilocalories: 2500 } } };
     expect(toRecovery(null, null, byDate)[0]).toEqual({ date: "2026-12-01", totalKcal: 2500 });
   });
+  it("reads calories and resting HR nested under calories / heartRate", () => {
+    const body = { data: [{ calendarDate: "2026-12-03", calories: { total: 2650, active: 520 }, heartRate: { restingValue: 55 } }] };
+    expect(toRecovery(null, null, body)[0]).toEqual({ date: "2026-12-03", totalKcal: 2650, activeKcal: 520, restingHr: 55 });
+  });
   it("falls back to one summary per day for calories", async () => {
     const calls: string[] = [];
     const f = (async (url: string) => {

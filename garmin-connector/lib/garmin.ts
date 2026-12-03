@@ -279,15 +279,18 @@ export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown, ste
     const d = dateOf(r);
     if (!d) continue;
     const row = day(d);
-    const rhr = numAt(r, ["restingHeartRate", "restingHeartRateValue", "currentDayRestingHeartRate"]);
+    // Older summaries keep these at the top; the current one nests them: { calories: {…}, heartRate: {…} }.
+    const hr = isObj(r.heartRate) ? (r.heartRate as Obj) : r;
+    const cal = isObj(r.calories) ? (r.calories as Obj) : r;
+    const rhr = numAt(r, ["restingHeartRate", "restingHeartRateValue", "currentDayRestingHeartRate"]) ?? numAt(hr, ["restingValue", "resting", "restingHeartRate"]);
     if (rhr != null && rhr > 0) row.restingHr = Math.round(rhr);
     const st = numAt(r, ["totalSteps", "steps"]);
     if (st != null && st >= 0) row.steps = Math.round(st);
     const goal = numAt(r, ["dailyStepGoal", "stepGoal"]);
     if (goal != null && goal > 0) row.stepGoal = Math.round(goal);
-    const active = numAt(r, ["activeKilocalories", "activeCalories"]);
+    const active = numAt(r, ["activeKilocalories", "activeCalories"]) ?? numAt(cal, ["active", "activeBurned", "burnedActive", "activeKcal"]);
     if (active != null && active >= 0) row.activeKcal = Math.round(active);
-    const total = numAt(r, ["totalKilocalories", "totalCalories"]);
+    const total = numAt(r, ["totalKilocalories", "totalCalories"]) ?? numAt(cal, ["total", "totalBurned", "burnedTotal", "totalKcal"]);
     if (total != null && total > 0) row.totalKcal = Math.round(total);
   }
   // The steps service answers for days the summary missed; it doesn't overwrite a summary's count.
@@ -338,8 +341,11 @@ export async function recentRecovery(apiKey: string, days: number, f: Fetch = fe
     const top = Array.isArray(b) ? (isObj(b[0]) ? Object.keys(b[0]) : []) : isObj(b) ? Object.keys(b) : [];
     if (isObj(b) && top.length === 1) {
       const inner = (b as Obj)[top[0]];
-      const sub = Array.isArray(inner) ? (isObj(inner[0]) ? Object.keys(inner[0]) : [`[${typeof inner[0]}]`]) : isObj(inner) ? Object.keys(inner).slice(0, 40) : [typeof inner];
-      return [...top, ...sub.map((k) => `${top[0]}.${k}`)];
+      const first = Array.isArray(inner) ? inner[0] : inner;
+      const sub = isObj(first) ? Object.keys(first).slice(0, 40) : [`[${typeof first}]`];
+      // One more level for the nested objects that hold the numbers (calories, heartRate, movement…).
+      const deep = isObj(first) ? Object.entries(first).filter(([, v]) => isObj(v)).flatMap(([k, v]) => Object.keys(v as Obj).slice(0, 12).map((kk) => `${top[0]}.${k}.${kk}`)) : [];
+      return [...top, ...sub.map((k) => `${top[0]}.${k}`), ...deep];
     }
     return top;
   };

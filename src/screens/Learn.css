@@ -1,7 +1,7 @@
 /* Learn: Suggest a topic */
 .suggest-topic { margin-top: 16px; display: grid; gap: 10px; }
 .suggest-topic .eyebrow { margin: 0; }
-.suggest-title { font-family: var(--font-display); font-weight: 700; font-size: 1.25rem; margin: 2px 0 0; }
+.suggest-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); margin: 2px 0 0; }
 .suggest-form { display: grid; gap: 8px; }
-.suggest-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.92rem; color: var(--text-2); }
-.suggest-pending .mono { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }
+.suggest-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-body-sm); color: var(--text-2); }
+.suggest-pending .mono { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }

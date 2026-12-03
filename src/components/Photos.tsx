@@ -205,7 +205,7 @@ export function PhotosSection() {
         <p className="eyebrow">Progress photos · every {every} days</p>
         {due.lastDate && <span className="mono muted">{due.due ? "due" : `next ${formatDay(due.nextDate, false)}`}</span>}
       </div>
-      <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>{sets.length ? `${sets.length} set${sets.length === 1 ? "" : "s"}` : "No photos yet"}</h2>
+      <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 4 }}>{sets.length ? `${sets.length} set${sets.length === 1 ? "" : "s"}` : "No photos yet"}</h2>
       <LockLine />
       {due.due ? (
         <button className="primary big" onClick={() => setCapturing(true)}>Take photo set</button>

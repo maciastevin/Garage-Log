@@ -144,6 +144,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
       <h1>Fuel</h1>
       <div className="date-arrows" style={{ marginTop: -4 }}>
         <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
+        <span className="date-arrows-label">{date === today ? "Today" : formatDay(date, false)}</span>
         <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day" disabled={date >= today}><ChevronRight /></button>
         {date !== today && <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>}
       </div>
@@ -229,7 +230,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
       {estimate && (
         <article className="card claude">
           <ClaudeLabel>Claude estimate</ClaudeLabel>
-          <h2 style={{ fontSize: "1.4rem", marginTop: 8 }}>{estimate.name}</h2>
+          <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 8 }}>{estimate.name}</h2>
           <p className="mono">
             {estimate.kcal} kcal · {estimate.proteinG} g protein
             {estimate.carbsG != null ? ` · ${estimate.carbsG} g carbs` : ""}
@@ -365,6 +366,10 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
 
       <article className="card">
         <h3 className="sub" style={{ marginTop: 0 }}>Last 7 days</h3>
+        {!avg && !wNow ? (
+          <p className="muted">Your 7-day eating and weight averages show here once you've logged meals and a weigh-in.</p>
+        ) : (
+        <>
         <div className="tiles two">
           <div className="tile">
             <span className="tile-num">{avg ? avg.kcal.toLocaleString() : "–"}</span>
@@ -386,6 +391,8 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           </div>
         </div>
         <p className="muted">Eating and the weight trend side by side: if the average isn't moving the way you want after two weeks, adjust calories.</p>
+        </>
+        )}
       </article>
     </section>
   );
@@ -454,7 +461,7 @@ function MealForm({
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2 style={{ fontSize: "1.4rem" }}>Add meal</h2>
+      <h2 style={{ fontSize: "var(--fs-xl)" }}>Add meal</h2>
       <div className="grid-form meal-form">
         <label className="set span">
           <span>What you ate</span>

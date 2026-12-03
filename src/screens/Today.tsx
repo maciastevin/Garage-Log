@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
@@ -228,6 +228,11 @@ function SessionRow({ item, date, onOpen }: { item: PlanItem; date: string; onOp
 function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; isToday: boolean; onOpenFuel: (photo?: boolean) => void; onOpenBody: () => void }) {
   const { state, runtime } = useData();
   const [panel, setPanel] = useState<"weigh" | "lesson" | null>(null);
+  // The card opens below the whole tile row; bring it into view so it doesn't land off-screen.
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (panel) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [panel]);
   const s = state.settings;
   const fuel = dayTotals(state.logs, date);
   const targets = s.targets ?? {};
@@ -276,8 +281,10 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
           </button>
         )}
       </div>
-      {panel === "weigh" && <WeighInCard date={date} onOpenBody={onOpenBody} />}
-      {panel === "lesson" && <DailyLesson date={date} />}
+      <div ref={panelRef} className="tile-panel">
+        {panel === "weigh" && <WeighInCard date={date} onOpenBody={onOpenBody} />}
+        {panel === "lesson" && <DailyLesson date={date} />}
+      </div>
     </>
   );
 }
@@ -574,7 +581,7 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
       <div className="row-between">
         <div>
           <p className="eyebrow">Weigh-in · 15 sec</p>
-          <h2 style={{ fontSize: "1.4rem", marginTop: 4 }}>Scale</h2>
+          <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 4 }}>Scale</h2>
         </div>
         <button className="link-btn" onClick={onOpenBody}>Body trends</button>
       </div>
@@ -645,7 +652,7 @@ function DailyLesson({ date }: { date: string }) {
           <button className="status" onClick={() => actions.markLessonRead(lesson.id, date, true)}>Done</button>
         )}
       </div>
-      <h2 style={{ fontSize: "1.5rem", marginTop: 10 }}>{lesson.title}</h2>
+      <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 10 }}>{lesson.title}</h2>
       <p className="muted">{lesson.summary}</p>
       {open ? (
         <>

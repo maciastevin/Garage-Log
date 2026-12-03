@@ -82,7 +82,7 @@ export default function LogHistory() {
           <button className="chip on" onClick={() => setDay(null)} aria-label="Show all days">{formatDay(day)} ✕</button>
         )}
       </div>
-      {groups.length === 0 && <p className="muted">{day ? "Nothing logged that day." : "Nothing logged yet. Your baseline tests show up here."}</p>}
+      {groups.length === 0 && <p className="muted">{day ? "Nothing logged that day." : "Nothing logged yet. Sessions, runs, meals and weigh-ins show up here as you log them."}</p>}
       {groups.map((g) => (
         <div key={g.date} className="day-group">
           <h3 className="day-head">{g.date === today ? "Today" : formatDay(g.date)}</h3>
@@ -270,7 +270,7 @@ function AddEntry({ onDone }: { onDone: () => void }) {
   return (
     <article className="card">
       <div className="row-between">
-        <h2 style={{ fontSize: "1.4rem" }}>Add an entry</h2>
+        <h2 style={{ fontSize: "var(--fs-xl)" }}>Add an entry</h2>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" style={{ width: "auto" }} />
       </div>
       <div className="chips-row">

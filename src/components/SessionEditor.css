@@ -4,7 +4,7 @@
 .ed-block { display: flex; flex-direction: column; gap: 8px; }
 .ed-block .sub { margin: 6px 0 0; }
 .ed-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.ed-row { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.ed-row { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
 .ed-name { flex: 1; font-weight: 600; }
 .ed-add { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .ed-new { display: flex; flex-direction: column; gap: 8px; margin: 0; }
@@ -14,15 +14,15 @@
 .ed-check { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .ed-check input { width: 22px; height: 22px; min-height: 22px; margin-top: 2px; flex: 0 0 auto; }
 .editor-actions { margin-top: 4px; }
-.editor .small { font-size: 0.85rem; margin: 0; }
+.editor .small { font-size: var(--fs-sm); margin: 0; }
 .program-list { display: flex; flex-direction: column; gap: 8px; }
 .program { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .program.on { border-color: var(--accent); background: var(--surface-2); }
-.program-name { font-family: var(--font-display); font-weight: 700; font-size: 1.2rem; }
+.program-name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); }
 .layout-row { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 10px; }
 .warn { margin: 0; color: var(--accent); }
 .plan-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .plan-tools button { flex: 1 1 auto; }
 .copy-week { margin: 0 0 12px; border-color: var(--accent); }
-.add-day { display: block; min-height: 32px; padding: 0; margin-top: 2px; font-size: 0.85rem; }
+.add-day { display: block; min-height: 44px; padding: 0; margin-top: 2px; font-size: var(--fs-sm); }
 .day-body { min-width: 0; }

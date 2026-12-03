@@ -1,28 +1,28 @@
 /* Workout runner v2: big clock, current set with steppers, up-next bar */
 .wk-head { align-items: center; gap: 8px; }
 .wk-head-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.wk-clock { font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-.wk-title { font-size: 0.95rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wk-clock { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-3xl); line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.wk-title { font-size: var(--fs-body-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk-finish { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); background: transparent; font-weight: 600; }
 .wk-finish:disabled { opacity: 0.4; }
 
-.active-set { display: flex; flex-direction: column; gap: 12px; padding: 14px; margin: 4px 0; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--bg); scroll-margin: 120px; }
+.active-set { display: flex; flex-direction: column; gap: 12px; padding: 14px; margin: 4px 0; border: 1.5px solid var(--accent); border-radius: var(--radius); background: var(--bg); scroll-margin: 120px; }
 .active-head { display: flex; align-items: center; gap: 10px; }
 .steppers { display: grid; gap: 10px; grid-template-columns: 1fr; }
 @media (min-width: 360px) { .steppers:has(.stepper + .stepper) { grid-template-columns: 1fr 1fr; } }
-.stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: stretch; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
-.step-btn { min-height: 64px; border: 0; border-radius: 0; background: var(--surface-2); font-size: 1.6rem; font-weight: 600; padding: 0; }
+.stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: stretch; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.step-btn { min-height: 64px; border: 0; border-radius: 0; background: var(--surface-2); font-size: var(--fs-xl); font-weight: 600; padding: 0; }
 .step-btn:active { background: var(--line); }
 .step-value { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
-.step-value input { width: 100%; border: 0; background: transparent; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; line-height: 1; padding: 6px 0 0; min-height: 0; font-variant-numeric: tabular-nums; }
-.step-value .mono { font-size: 0.66rem; padding-bottom: 6px; }
+.step-value input { width: 100%; border: 0; background: transparent; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-2xl); line-height: 1; padding: 6px 0 0; min-height: 0; font-variant-numeric: tabular-nums; }
+.step-value .mono { font-size: var(--fs-xs); padding-bottom: 6px; }
 .done-set { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .done-set svg { width: 22px; height: 22px; }
 
 .set-row-wrap { display: grid; gap: 4px; }
-.rest-inline { display: flex; justify-content: center; gap: 8px; align-items: center; margin: 0 auto; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); font-size: 0.85rem; color: var(--text-2); }
+.rest-inline { display: flex; justify-content: center; gap: 8px; align-items: center; margin: 0 auto; padding: 4px 12px; border-radius: 999px; background: var(--surface-2); font-size: var(--fs-sm); color: var(--text-2); }
 .rest-inline .mono { color: var(--accent); }
-.step-row.active { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: 12px; scroll-margin: 120px; }
+.step-row.active { outline: 1.5px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-md); scroll-margin: 120px; }
 
 .up-next-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; align-items: center; gap: 12px; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px) 16px; background: var(--surface); border-top: 1px solid var(--line); }
 .up-next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -31,12 +31,12 @@
 .confirm-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px); background: var(--surface); border-top: 1px solid var(--accent); }
 .confirm-sheet p { margin: 0 0 10px; }
 /* P2: plate calculator */
-.plate-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.92rem; }
-.plate-line .mono { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.plate-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-body-sm); }
+.plate-line .mono { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; }
 .plate-list { font-weight: 600; font-variant-numeric: tabular-nums; }
-.plate-line .link-btn { min-height: 36px; margin-left: auto; }
+.plate-line .link-btn { min-height: 44px; margin-left: auto; }
 /* D4: save failed */
-.unsaved-chip { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 6px; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--bg); background: var(--danger); }
+.unsaved-chip { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: var(--fs-xs); letter-spacing: 0.04em; text-transform: uppercase; color: var(--bg); background: var(--danger); }
 /* Pain mid-lift */
 .lift-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pain-btn { color: var(--danger); }

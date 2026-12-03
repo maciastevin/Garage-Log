@@ -59,6 +59,9 @@ test("Settings shows the version and a clean data check", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Profile and settings" }).click();
   await expect(page.getByText(/^Version /)).toBeVisible();
+  // Settings is grouped and closed by default; the data check lives under Connections & backup.
+  await expect(page.getByText(/All clear/)).toBeHidden();
+  await page.locator(".settings-group-title", { hasText: "Connections & backup" }).click();
   await expect(page.getByText(/All clear/)).toBeVisible();
 });
 
@@ -91,4 +94,14 @@ test("Garmin steps and calories show on Today and Fuel", async ({ page }) => {
   await expect(tile).toContainText("642 active kcal");
   await page.getByRole("button", { name: /^Fuel/ }).first().click();
   await expect(page.getByText("Garmin: burned 2,810 kcal so far (642 active)")).toBeVisible();
+});
+
+test("New user: Progress shows only cards with something in them for the first week", async ({ page }) => {
+  await seed(page, { settings, logs: { w1: { id: "w1", date: "2026-12-07", kind: "weigh-in", title: "Weigh-in", weightLb: 205 } } });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Progress", exact: true }).last().click();
+  await expect(page.getByText(/6 days to go/)).toBeVisible();
+  await expect(page.getByText("Body fat · 7-day avg")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Running" })).toHaveCount(0);
+  await expect(page.getByText("Training load", { exact: true })).toHaveCount(0);
 });

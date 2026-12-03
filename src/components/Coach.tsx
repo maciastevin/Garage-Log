@@ -143,7 +143,7 @@ export function EasyModeSheet({ date, onClose }: { date: string; onClose: () => 
   }
   return (
     <div className="coach-sheet" role="dialog" aria-label="Not feeling 100%">
-      <p className="coach-why">Sessions stay on the plan but run lighter (2-Set lifts become deloads), max tests wait, runs stay easy. Barseagle: train lighter, don't skip.</p>
+      <p className="coach-why">Sessions stay on the plan but run lighter (2-Set lifts become deloads), max tests wait, runs stay easy. Train lighter; don't skip.</p>
       <Chips label="Why" options={EASY_REASONS} value={reason} onPick={setReason} />
       <Chips label="For" options={[[3, "3 days"], [7, "1 week"], [14, "2 weeks"]]} value={days} onPick={setDays} />
       <div className="actions">

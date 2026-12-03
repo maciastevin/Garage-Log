@@ -333,7 +333,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                   </div>
                   {setOneWentBadly(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup) && (
                     <div className="deload-prompt" role="status">
-                      <p>Set 1 went badly. Barseagle: deload the rest of this lift (about {unit === "lb" ? "17 lb" : "7.5 kg"} lighter, stop about 5 reps short), then give it 3 days.</p>
+                      <p>Set 1 went badly. Deload the rest of this lift (about {unit === "lb" ? "17 lb" : "7.5 kg"} lighter, stop about 5 reps short), then give it 3 days.</p>
                       <button onClick={() => setBlock(i, deloadRest(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup))}>Deload the rest</button>
                     </div>
                   )}
@@ -357,7 +357,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
 
       {confirmFinish && prog.done < prog.total && (
         <div className="confirm-sheet" role="alertdialog" aria-label="Finish workout?">
-          <p>{prog.total - prog.done} sets or steps not ticked. Unticked working sets count as missed.</p>
+          <p>{finishWarning(w, prog.total - prog.done)}</p>
           <div className="actions">
             <button className="primary" disabled={finishing} onClick={finish}>{finishing ? "Saving…" : "Finish anyway"}</button>
             <button onClick={() => setConfirmFinish(false)}>Keep going</button>
@@ -482,4 +482,12 @@ function Stepper({ label, value, placeholder, onMinus, onPlus, onType, decimal }
       <button className="step-btn" onClick={onPlus} aria-label={`More ${label}`}>+</button>
     </div>
   );
+}
+
+/** What finishing early leaves behind: lift sets count as missed, warm-up and finish steps don't. */
+function finishWarning(w: { blocks: WorkoutBlock[] }, open: number): string {
+  const sets = w.blocks.reduce((t, b) => (b.type === "lift" ? t + b.sets.filter((s) => !s.done).length : t), 0);
+  const steps = Math.max(0, open - sets);
+  const parts = [sets ? `${sets} ${sets === 1 ? "set" : "sets"} not ticked (they count as missed)` : "", steps ? `${steps} warm-up or finish ${steps === 1 ? "step" : "steps"} not ticked` : ""].filter(Boolean);
+  return `${parts.join(" and ")}.`.replace(/^./, (c) => c.toUpperCase());
 }

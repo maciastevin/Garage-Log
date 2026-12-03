@@ -107,7 +107,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
         <div className="chips-row">
           <button className={quality == null ? "chip on" : "chip"} onClick={() => setQuality(null)}>All</button>
           {QUALITIES.filter((q) => state.lessons.some((l) => l.qualities.includes(q))).map((q) => (
-            <button key={q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q}</button>
+            <button key={q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q[0].toUpperCase() + q.slice(1)}</button>
           ))}
         </div>
         {list.length === 0 ? <p className="muted">No cards match.</p> : list.map(card)}

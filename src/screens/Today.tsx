@@ -107,7 +107,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <WeekStrip date={date} today={today} onPick={setDate} />
 
       <EasyModeBanner date={date} />
-      {date === today && <GetStarted date={today} />}
+      {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
       {date === today && <BackOnTrackCard today={today} />}
       {date === today && <CheckInCard today={today} />}
       {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && s.status !== "skipped") && <ReadinessCard date={date} />}
@@ -146,6 +146,8 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
           )}
         </>
       )}
+
+      {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 
@@ -470,10 +472,27 @@ function nextDayLabel(items: PlanItem[], exercises: Exercise[], ex: Exercise, da
 function FreeDay({ date }: { date: string }) {
   const { state, actions } = useData();
   const [mode, setMode] = useState<"none" | "run" | "strength">("none");
+  const planned = state.items.filter((i) => i.kind === "session");
+  const started = planned.some((i) => i.start <= date);
+  const firstStart = planned.map((i) => i.start).filter((d) => d > date).sort()[0];
   return (
     <article className="card">
-      <h2>Rest day</h2>
-      <p className="muted">Walk, stretch, sleep. Recovery is when you get stronger. Log something if you did it anyway.</p>
+      {planned.length === 0 ? (
+        <>
+          <h2>Nothing planned</h2>
+          <p className="muted">Make a plan with Get started, or log a run or lift you did today.</p>
+        </>
+      ) : !started && firstStart ? (
+        <>
+          <h2>Plan starts {formatDay(firstStart)}</h2>
+          <p className="muted">Until then: walk, stretch, sleep. Log a run or lift if you do one.</p>
+        </>
+      ) : (
+        <>
+          <h2>Rest day</h2>
+          <p className="muted">Walk, stretch, sleep. Recovery is when you get stronger. Log something if you did it anyway.</p>
+        </>
+      )}
       <div className="chips-row">
         {(["run", "strength"] as const).map((m) => (
           <button key={m} className={mode === m ? "chip on" : "chip"} onClick={() => setMode(mode === m ? "none" : m)}>

@@ -41,7 +41,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
       </header>
       <div className="overlay-body scroll">
         <PhotosSection />
-        <p className="muted">The bold line is your 7-day average, the number to watch. Dots are single days, which swing with water and food.</p>
+        {weighIns && <p className="muted">The bold line is your 7-day average, the number to watch. Dots are single days, which swing with water and food.</p>}
         {current ? (
           <div className="card scale-note">
             <p className="eyebrow">Scale</p>

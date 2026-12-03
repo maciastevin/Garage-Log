@@ -62,3 +62,5 @@ A plan session's exercises come from its `exercises` list when set; otherwise fr
 "pull" → pull exercises, "push"/"dip" → push, "leg"/"squat"/"lunge"/"pistol" → legs.
 A title containing "test" or "re-test" prescribes a max test for Bodyweight Method exercises. When the variation is a ladder-step choice ("Your ladder step: …"), the test copy asks to pick the hardest step done for 3+ clean reps first.
 (`src/engine/session.ts`, tested in `session.test.ts`.)
+
+- Weekly check-in (app rule, not from the program): shows on Sunday, and Monday if missed, only when the week had something logged in it (a brand-new user gets none until there is a week to review).

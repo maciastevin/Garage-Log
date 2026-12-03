@@ -78,13 +78,14 @@ export function checkinDone(logs: LogEntry[], weekOf: string): LogEntry | undefi
   return logs.find((l) => l.kind === "checkin" && l.checkin?.weekOf === weekOf);
 }
 
-/** Show the check-in on Sunday, and on Monday if last week's wasn't done. */
+/**
+ * Show the check-in on Sunday, and on Monday if last week's wasn't done. A week with nothing logged in it
+ * (a brand-new user) gets no check-in: there's nothing to review yet.
+ */
 export function checkinDue(logs: LogEntry[], today: string): string | null {
   const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
-  if (dow === 0) return checkinDone(logs, checkinWeek(today)) ? null : checkinWeek(today);
-  if (dow === 1) {
-    const last = checkinWeek(addDays(today, -1));
-    return checkinDone(logs, last) ? null : last;
-  }
-  return null;
+  const week = dow === 0 ? checkinWeek(today) : dow === 1 ? checkinWeek(addDays(today, -1)) : null;
+  if (!week || checkinDone(logs, week)) return null;
+  const end = addDays(week, 6);
+  return logs.some((l) => l.kind !== "checkin" && l.date >= week && l.date <= end) ? week : null;
 }

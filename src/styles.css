@@ -30,6 +30,7 @@
   background: var(--bg);
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
+  accent-color: var(--accent);
 }
 
 * { box-sizing: border-box; }
@@ -42,7 +43,7 @@ h2 { font-size: 1.6rem; margin: 0; }
 h3 { font-size: 1.05rem; font-weight: 600; margin: 0; }
 h3.sub, .eyebrow { font-family: var(--font-mono); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 16px 0 6px; }
 .eyebrow { margin: 0; }
-.mono { font-family: var(--font-mono); font-weight: 500; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.mono { font-family: var(--font-mono); font-weight: 500; font-size: 0.78rem; letter-spacing: 0.02em; }
 p { margin: 6px 0; line-height: 1.45; }
 a { color: var(--accent); }
 .muted { color: var(--muted); font-size: 0.92rem; }
@@ -392,7 +393,7 @@ textarea.note { font: inherit; color: var(--text); background: var(--bg); border
 
 /* Start workout (item 3) */
 button.go.secondary-go { background: var(--surface-2); color: var(--text); border-color: var(--line); }
-.overlay.workout .overlay-body { justify-content: flex-start; padding-bottom: 120px; }
+.overlay.workout .overlay-body { justify-content: flex-start; padding-bottom: 200px; } /* room for the up-next and rest bars */
 .wk-progress { height: 4px; background: var(--surface-2); border-radius: 2px; overflow: hidden; margin-bottom: 4px; }
 .wk-progress span { display: block; height: 100%; background: var(--good); transition: width 0.2s; }
 .lift-card { padding: 14px; }

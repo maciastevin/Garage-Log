@@ -145,10 +145,15 @@ describe("weekly check-in", () => {
     expect(c.reason).toMatch(/Measured maintenance ≈ 2,200/);
   });
   it("shows on Sunday, and Monday if missed", () => {
-    expect(checkinDue([], "2026-12-13")).toBe("2026-12-07");
-    expect(checkinDue([], "2026-12-14")).toBe("2026-12-07");
-    expect(checkinDue([], "2026-12-15")).toBeNull();
-    expect(checkinDue([log({ date: "2026-12-13", kind: "checkin", checkin: { weekOf: "2026-12-07", proposedKcal: null, decision: "keep", summary: "" } })], "2026-12-14")).toBeNull();
+    const wk = [log({ date: "2026-12-09", kind: "weigh-in", weightLb: 205 })];
+    expect(checkinDue(wk, "2026-12-13")).toBe("2026-12-07");
+    expect(checkinDue(wk, "2026-12-14")).toBe("2026-12-07");
+    expect(checkinDue(wk, "2026-12-15")).toBeNull();
+    expect(checkinDue([...wk, log({ date: "2026-12-13", kind: "checkin", checkin: { weekOf: "2026-12-07", proposedKcal: null, decision: "keep", summary: "" } })], "2026-12-14")).toBeNull();
+  });
+  it("skips a week with nothing logged (new user)", () => {
+    expect(checkinDue([], "2026-12-13")).toBeNull();
+    expect(checkinDue([], "2026-12-14")).toBeNull();
   });
 });
 

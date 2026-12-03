@@ -75,7 +75,7 @@ export function GetStarted({ date }: { date: string }) {
             ))}
           </div>
           <p className="muted small-text">{PROGRAMS.find((p) => p.id === program)?.detail} You get a 4-week starter block; change any session later in Plan.</p>
-          <button disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
+          <button className="primary" disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
         </Step>
         <Step ok={hasTargets} title="Set your calories and protein">
           <button onClick={() => setCalc(true)}>Open the calculator</button>

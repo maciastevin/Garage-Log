@@ -491,7 +491,7 @@ function GarminAuto() {
     <>
       <p>
         <b>Automatic:</b> runs come in from the <b>{GARMIN_SERVER}</b> connector when the app opens and every 3 minutes
-        while it's open. Set it up once in claude.ai → Settings → Connectors (see garmin-connector/README.md).
+        while it's open. Set it up once in claude.ai → Settings → Connectors.
       </p>
       {!runtime?.mcp ? (
         <p className="muted">Automatic sync only works when Garage Log is opened inside Claude.</p>

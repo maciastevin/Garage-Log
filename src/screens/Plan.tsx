@@ -195,14 +195,14 @@ function ClaudePanel() {
     <article className="card">
       <p className="eyebrow">Optional</p>
       <h2>Claude</h2>
-      <h3 className="sub">Your notes to Claude</h3>
+      <h3 className="sub">Notes for Claude</h3>
       {requests.length === 0 ? (
         <p className="muted">None yet. Use "Ask Claude" on Today.</p>
       ) : (
         <ul className="plain">
           {requests.map((r) => (
             <li key={r.id}>
-              <span className={`pill ${r.status}`}>{r.status}</span> {r.text}
+              <span className={`pill ${r.status}`}>{r.status === "open" ? "Waiting" : r.status === "done" ? "Answered" : r.status}</span> {r.text}
               {r.reply && (
                 <div className="claude-box" style={{ marginTop: 6 }}>
                   <ClaudeLabel>Claude reply</ClaudeLabel>
@@ -213,7 +213,7 @@ function ClaudePanel() {
           ))}
         </ul>
       )}
-      <h3 className="sub">To-dos</h3>
+      {tasks.length > 0 && <h3 className="sub">To-dos</h3>}
       <ul className="plain">
         {tasks.map((t) => (
           <li key={t.id} className={t.status === "done" ? "past" : ""}>
@@ -222,11 +222,11 @@ function ClaudePanel() {
           </li>
         ))}
       </ul>
-      <h3 className="sub">Recent activity</h3>
+      {activity.length > 0 && <h3 className="sub">Recent activity</h3>}
       <ul className="plain small">
         {activity.map((a) => (
           <li key={a.id}>
-            <span className="mono muted">{a.who} · {a.at.slice(0, 10)}</span> {a.text}
+            <span className="mono muted">{a.who === "me" ? "You" : a.who === "claude" ? "Claude" : a.who} · {formatDay(a.at.slice(0, 10), false)}</span> {a.text}
           </li>
         ))}
       </ul>
@@ -255,6 +255,7 @@ function RoadToBeast({ phases, milestones, today }: { phases: PlanItem[]; milest
       </article>
       <article className="card">
         <h2>Races & milestones</h2>
+        {milestones.length === 0 && <p className="muted">No races yet. Tell Claude your race and date with "Ask Claude" on Today, and it lands here with a countdown.</p>}
         <ul className="milestones">
           {milestones.map((m) => {
             const n = daysBetween(today, m.start);

@@ -12,6 +12,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-ux-audit",
+    date: "2026-12-03",
+    title: "Smoother first days and clearer screens",
+    items: [
+      "On a training day, the session comes right after the readiness check; the setup checklist moves below it.",
+      "A new plan that starts next week says so on Today instead of \"Rest day\"; with no plan at all, Today says \"Nothing planned\".",
+      "The weekly check-in waits until there's a week of logs to review.",
+      "Units read the way you'd write them: g, kcal, mi, lb.",
+      "Finishing early says exactly what's left: missed sets vs. unticked warm-up steps.",
+      "The calorie calculator closes itself after you save. Checkboxes match the app's amber.",
+      "Plan: Claude notes show Waiting / Answered, empty sections stay hidden, and a race-free season tells you how to add one.",
+    ],
+  },
+  {
     id: "2026-12-02-steps-calories",
     date: "2026-12-02",
     title: "Steps and calories burned from Garmin",

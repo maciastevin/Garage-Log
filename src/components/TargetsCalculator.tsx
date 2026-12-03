@@ -65,6 +65,8 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
       },
     });
     setDone(true);
+    // Show the "Saved" line for a moment, then get out of the way.
+    window.setTimeout(onClose, 1200);
   }
 
   return (

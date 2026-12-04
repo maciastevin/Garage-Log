@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-compare",
+    date: "2026-12-04",
+    title: "Before and after",
+    items: [
+      "Body → Posture check → Compare dates: pick two dates and see what got better, what got worse and what held, with the numbers.",
+      "See the change in 3D: slide or play your figure from one date to the other. Muscle colours and bone offsets follow.",
+      "Share summary sends the list as text, ready for a coach, a physio or your notes.",
+    ],
+  },
+  {
     id: "2026-12-04-realism",
     date: "2026-12-04",
     title: "A body that looks and works more like one",

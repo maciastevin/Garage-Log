@@ -38,3 +38,6 @@
 .body3d-gait p { margin: 0; font-size: var(--fs-sm); color: var(--muted); padding-left: 10px; border-left: 3px solid transparent; transition: color 120ms, border-color 120ms; }
 .body3d-gait p.on { color: var(--text); border-left-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .body3d-gait p { transition: none; } }
+.body3d-morph { display: grid; gap: 6px; }
+.body3d-morph-ends { display: flex; gap: 8px; justify-content: space-between; }
+.body3d-morph input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }

@@ -59,16 +59,23 @@ export interface PostureResult {
 
 /** Thresholds, shared with the rules doc. Degrees unless marked. */
 export const LIMITS = {
-  shoulderTilt: { mild: 2, notable: 4 },
-  hipTilt: { mild: 2, notable: 4 },
-  headTilt: { mild: 3, notable: 6 },
-  lateralShift: { mild: 8, notable: 15 }, // % of shoulder width
-  knee: { mild: 5, notable: 10 }, // degrees off a straight hip–knee–ankle line (front)
-  forwardHead: { mild: 18, notable: 28 }, // shoulder→ear angle from vertical (side)
-  roundedShoulders: { mild: 4, notable: 7 }, // shoulder ahead of hip, % of height (side)
-  hipsForward: { mild: 3, notable: 5 }, // hip ahead of the shoulder–ankle line, % of height (side)
-  kneeHyperextension: { mild: 5, notable: 10 }, // knee behind the hip–ankle line, degrees (side)
+  shoulderTilt: { mild: 1.5, notable: 3 },
+  hipTilt: { mild: 1.5, notable: 3 },
+  headTilt: { mild: 2, notable: 4 },
+  lateralShift: { mild: 5, notable: 10 }, // % of shoulder width
+  knee: { mild: 4, notable: 8 }, // degrees off a straight hip–knee–ankle line (front)
+  forwardHead: { mild: 12, notable: 20 }, // shoulder→ear angle from vertical (side)
+  roundedShoulders: { mild: 2.5, notable: 5 }, // shoulder ahead of hip, % of height (side)
+  hipsForward: { mild: 1.5, notable: 3 }, // hip ahead of the shoulder–ankle line, % of height (side)
+  kneeHyperextension: { mild: 3, notable: 6 }, // knee behind the hip–ankle line, degrees (side)
 } as const;
+
+/** "OK under 1.5°": the limit for each finding, shown next to the measurement. */
+export function limitText(key: FindingKey): string {
+  const l = key === "kneeIn" || key === "kneeOut" ? LIMITS.knee : LIMITS[key as keyof typeof LIMITS];
+  const unit = key === "lateralShift" || key === "roundedShoulders" || key === "hipsForward" ? "%" : "°";
+  return `OK under ${l.mild}${unit}`;
+}
 
 const MIN_VIS = 0.5;
 const deg = (r: number) => (r * 180) / Math.PI;

@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-posture-2",
+    date: "2026-12-04",
+    title: "Posture check: stricter, with how to stand",
+    items: [
+      "Tighter limits: smaller tilts and shifts now get flagged (for example hips from 1.5° instead of 2°).",
+      "Each finding shows where OK ends (\"OK under 1.5°\") so you can see how close you are.",
+      "New \"Get ready\" step for each view: how to set up the phone, how to stand, and how to settle before the photo.",
+      "The camera shows a one-line reminder of the stance while you line up.",
+    ],
+  },
+  {
     id: "2026-12-04-posture",
     date: "2026-12-04",
     title: "Posture check",

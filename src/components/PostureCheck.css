@@ -43,3 +43,6 @@
 .posture-group h4 { margin: 0; font-size: var(--fs-md); }
 .posture-group > p { margin: 0; }
 section[aria-label] { flex: none; }
+.posture-ready-head { display: flex; gap: 14px; align-items: center; }
+.posture-ready-head .posture-h { margin: 0; }
+.posture-limit { color: var(--muted); font-weight: 400; }

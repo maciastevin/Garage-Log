@@ -201,40 +201,82 @@ export function bodyFrame(p: Vec3[]): Frame {
   return { right, up, fwd, hip, shoulder };
 }
 
-/** Rotation (3×3, rows) that turns unit vector a onto unit vector b. */
-function rotationBetween(a: Vec3, b: Vec3): number[][] {
-  const v = cross(a, b), c = dot(a, b), s2 = dot(v, v);
-  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-  if (s2 < 1e-12) return I;
-  const K = [[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]];
-  const K2 = K.map((r, i) => r.map((_, j) => K[i][0] * K[0][j] + K[i][1] * K[1][j] + K[i][2] * K[2][j]));
-  const f = (1 - c) / s2;
-  return I.map((r, i) => r.map((x, j) => x + K[i][j] + K2[i][j] * f));
-}
-const apply = (R: number[][], v: Vec3): Vec3 => [dot(R[0] as Vec3, v), dot(R[1] as Vec3, v), dot(R[2] as Vec3, v)];
-const UP: Vec3 = [0, 1, 0];
-
 /**
- * Takes out the camera angle. MediaPipe's 3D joints are in the camera's frame, so a phone pointed down tips the
- * whole body. The floor is level: the plane through both heels and toes gives the true "up". If the feet are
- * unreliable (the floor disagrees with the body's own axis by more than 20°), it uses the ankles→shoulders line,
- * and it never corrects more than 35°.
+ * Combines your checks into one set of joints, taking each direction from the photo that actually sees it:
+ * a front (or back) photo measures left–right and height; a side photo measures forward–back and height.
+ * Depth guessed from a single photo is never used. A direction no photo saw comes from the anatomy model's
+ * neutral stance, so a front-only figure stands straight in profile until you add a side check.
+ *
+ * Inputs are scene points (toScene). Each view is levelled in its own image plane using the floor line
+ * (heel to heel from the front, heel to toe from the side), up to 8°.
+ * Output: 33 scene points, floor at the ankles' height, centred between the ankles, in the model's size.
  */
-export function levelToFloor(p: Vec3[]): { points: Vec3[]; tiltDeg: number; by: "floor" | "body" | "none" } {
-  const ankle = mid(p[LM.lAnkle], p[LM.rAnkle]);
-  const body = norm(sub(mid(p[LM.lShoulder], p[LM.rShoulder]), ankle));
-  const along = sub(mid(p[LM.lFoot], p[LM.rFoot]), mid(p[LM.lHeel], p[LM.rHeel]));
-  const across = sub(mid(p[LM.lHeel], p[LM.lFoot]), mid(p[LM.rHeel], p[LM.rFoot]));
-  let n = norm(cross(across, along));
-  if (dot(n, body) < 0) n = mul(n, -1);
-  const angle = (a: Vec3) => (Math.acos(Math.max(-1, Math.min(1, dot(a, UP)))) * 180) / Math.PI;
-  const floorOk = len(along) > 0.05 && len(across) > 0.05 && (Math.acos(Math.max(-1, Math.min(1, dot(n, body)))) * 180) / Math.PI <= 20;
-  const up = floorOk ? n : body;
-  const tilt = angle(up);
-  if (tilt > 35 || tilt < 0.5) return { points: p, tiltDeg: tilt < 0.5 ? 0 : 0, by: "none" };
-  const R = rotationBetween(up, UP);
-  return { points: p.map((q) => add(ankle, apply(R, sub(q, ankle)))), tiltDeg: Math.round(tilt * 10) / 10, by: floorOk ? "floor" : "body" };
+export interface Views { front?: Vec3[]; back?: Vec3[]; side?: Vec3[] }
+export interface Fused { points: Vec3[]; from: { lateral: "front" | "back" | "model"; depth: "side" | "model" }; tilt: number }
+
+const MAX_ROLL = 8;
+
+/** Rotates (u, y) pairs so the line a→b is level. Returns the angle used (deg); 0 when over the cap. */
+function levelPlane(pts: [number, number][], a: [number, number], b: [number, number]): number {
+  const [p, q] = a[0] <= b[0] ? [a, b] : [b, a];
+  const ang = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
+  if (!Number.isFinite(ang) || Math.abs(ang) > MAX_ROLL) return 0;
+  const r = (-ang * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
+  for (const v of pts) { const [u, y] = v; v[0] = u * c - y * sn; v[1] = u * sn + y * c; }
+  return Math.abs(ang);
 }
+
+/** Left/right partners among the landmarks the figure uses. */
+const PAIRS: Record<number, number> = (() => {
+  const p: [number, number][] = [[LM.lEar, LM.rEar], [LM.lShoulder, LM.rShoulder], [LM.lElbow, LM.rElbow], [LM.lWrist, LM.rWrist], [LM.lHip, LM.rHip], [LM.lKnee, LM.rKnee], [LM.lAnkle, LM.rAnkle], [LM.lHeel, LM.rHeel], [LM.lFoot, LM.rFoot]];
+  const out: Record<number, number> = {};
+  for (const [a, b] of p) { out[a] = b; out[b] = a; }
+  return out;
+})();
+
+export function fuseViews(views: Views, model: Record<string, Vec3>): Fused {
+  const lat = views.front ?? views.back;
+  const latName: Fused["from"]["lateral"] = views.front ? "front" : views.back ? "back" : "model";
+  const neutral: Vec3[] = Array.from({ length: 33 }, () => [0, 0, 0] as Vec3);
+  for (const [name, i] of Object.entries(JOINT_LM)) neutral[i] = model[name];
+  const mAnkle = mid(model["ankle-left"], model["ankle-right"]);
+  const mH = mid(model["shoulder-left"], model["shoulder-right"])[1] - mAnkle[1];
+  const n0 = (i: number): Vec3 => sub(neutral[i], mAnkle);
+
+  let tilt = 0;
+  /** One photo's in-plane coordinates (u = sideways or forward, y = up) from the ankles, scaled to the model. */
+  const plane = (pts: Vec3[], kind: "lateral" | "side"): [number, number][] => {
+    const ankle = mid(pts[LM.lAnkle], pts[LM.rAnkle]);
+    const flip = kind === "lateral"
+      ? (pts[LM.lShoulder][0] >= pts[LM.rShoulder][0] ? 1 : -1) // a back photo mirrors left and right
+      : (pts[LM.nose][0] >= mid(pts[LM.lEar], pts[LM.rEar])[0] ? 1 : -1); // facing +x or −x
+    const out = pts.map((p) => [(p[0] - ankle[0]) * flip, p[1] - ankle[1]] as [number, number]);
+    const near = (pts[LM.lHeel] && pts[LM.lFoot]) ? "l" : "r";
+    tilt = Math.max(tilt, kind === "lateral" ? levelPlane(out, out[LM.rHeel], out[LM.lHeel]) : levelPlane(out, near === "l" ? out[LM.lHeel] : out[LM.rHeel], near === "l" ? out[LM.lFoot] : out[LM.rFoot]));
+    const h = (out[LM.lShoulder][1] + out[LM.rShoulder][1]) / 2 || 1;
+    return out.map(([u, y]) => [(u * mH) / h, (y * mH) / h]);
+  };
+  const L = lat ? plane(lat, "lateral") : null;
+  const S = views.side ? plane(views.side, "side") : null;
+
+  const points: Vec3[] = neutral.map((_, i) => {
+    const n = n0(i);
+    const x = L ? L[i][0] : n[0];
+    // From the side, left and right overlap and are easily swapped: use the pair's mean forward position,
+    // plus the model's own front/back offset between the two.
+    const pair = PAIRS[i];
+    const z = S ? (pair != null ? (S[i][0] + S[pair][0]) / 2 + (n[2] - (n0(pair)[2] + n[2]) / 2) : S[i][0]) : n[2];
+    // Height: from the front/back photo, which sees both legs clearly; side photos skew the far leg's height,
+    // so from the side use the pair's average.
+    const y = L ? L[i][1] : S ? (pair != null ? (S[i][1] + S[pair][1]) / 2 : S[i][1]) : n[1];
+    return [x, y, z] as Vec3;
+  });
+  return { points, from: { lateral: latName, depth: S ? "side" : "model" }, tilt: Math.round(tilt * 10) / 10 };
+}
+
+const apply = (R: number[][], v: Vec3): Vec3 => [dot(R[0] as Vec3, v), dot(R[1] as Vec3, v), dot(R[2] as Vec3, v)];
+
+const UP: Vec3 = [0, 1, 0];
 
 /** Model joint names (from public/anatomy/bp3d.json) → MediaPipe landmark index. */
 const JOINT_LM: Record<string, number> = {
@@ -251,8 +293,11 @@ function frameOf(primary: Vec3, secondary: Vec3): [Vec3, Vec3, Vec3] {
 }
 
 /**
- * One rigid move + uniform scale per body segment that carries the anatomy model's segment onto the measured one:
- * x' = to + k·R·(x − from). Returned as a column-major 4×4 (three.js Matrix4.fromArray order).
+ * One rigid move + uniform scale per body segment that carries the anatomy model onto your joints:
+ * x' = to + k·R·(x − from), as a column-major 4×4 (three.js Matrix4.fromArray order).
+ * Trunk, pelvis and legs follow your joints. Neck and head pivot on the seventh neck vertebra so they stay attached;
+ * feet hang flat from the ankles; arms hang relaxed from your shoulder points (arm position in a photo says nothing
+ * about posture and is the least reliable part).
  */
 export function segmentTransforms(model: Record<string, Vec3>, measured: Vec3[]): Record<string, number[]> {
   const P = (name: string) => measured[JOINT_LM[name]];
@@ -260,36 +305,45 @@ export function segmentTransforms(model: Record<string, Vec3>, measured: Vec3[])
   const midM = (a: string, b: string) => mid(M(a), M(b));
   const midP = (a: string, b: string) => mid(P(a), P(b));
   const F = bodyFrame(measured);
-  // The model's own body frame, worked out the same way as yours, so a stance like the model's maps to itself.
   const asLandmarks: Vec3[] = Array.from({ length: 33 }, () => [0, 0, 0] as Vec3);
   for (const [name, i] of Object.entries(JOINT_LM)) asLandmarks[i] = model[name];
   const G = bodyFrame(asLandmarks);
-  const modelFwd = G.fwd, modelUp = G.up, modelRight = G.right;
   const trunkK = len(sub(midP("shoulder-left", "shoulder-right"), midP("hip-left", "hip-right"))) / len(sub(midM("shoulder-left", "shoulder-right"), midM("hip-left", "hip-right")));
 
-  const make = (from: Vec3, to: Vec3, mFrame: [Vec3, Vec3, Vec3], pFrame: [Vec3, Vec3, Vec3], k: number) => {
-    // R = P·Mᵀ (frames as rows of basis vectors)
-    const R = [0, 1, 2].map((i) => [0, 1, 2].map((j) => pFrame[0][i] * mFrame[0][j] + pFrame[1][i] * mFrame[1][j] + pFrame[2][i] * mFrame[2][j]));
+  const rot = (mFrame: [Vec3, Vec3, Vec3], pFrame: [Vec3, Vec3, Vec3]) =>
+    [0, 1, 2].map((i) => [0, 1, 2].map((j) => pFrame[0][i] * mFrame[0][j] + pFrame[1][i] * mFrame[1][j] + pFrame[2][i] * mFrame[2][j]));
+  const pack = (R: number[][], from: Vec3, to: Vec3, k: number) => {
     const t = sub(to, mul(apply(R, from), k));
     return [R[0][0] * k, R[1][0] * k, R[2][0] * k, 0, R[0][1] * k, R[1][1] * k, R[2][1] * k, 0, R[0][2] * k, R[1][2] * k, R[2][2] * k, 0, t[0], t[1], t[2], 1];
   };
+  const make = (from: Vec3, to: Vec3, mFrame: [Vec3, Vec3, Vec3], pFrame: [Vec3, Vec3, Vec3], k: number) => pack(rot(mFrame, pFrame), from, to, k);
   const limb = (a: string, b: string, secM: Vec3, secP: Vec3) =>
     make(M(a), P(a), frameOf(sub(M(b), M(a)), secM), frameOf(sub(P(b), P(a)), secP), len(sub(P(b), P(a))) / len(sub(M(b), M(a))));
 
   const out: Record<string, number[]> = {};
   const hipM = midM("hip-left", "hip-right"), hipP = midP("hip-left", "hip-right");
-  out.trunk = make(hipM, hipP, frameOf(sub(midM("shoulder-left", "shoulder-right"), hipM), modelRight), frameOf(sub(midP("shoulder-left", "shoulder-right"), hipP), F.right), trunkK);
-  out.pelvis = make(hipM, hipP, frameOf(sub(M("hip-left"), M("hip-right")), modelUp), frameOf(sub(P("hip-left"), P("hip-right")), F.up), trunkK);
+  const trunkR = rot(frameOf(sub(midM("shoulder-left", "shoulder-right"), hipM), G.right), frameOf(sub(midP("shoulder-left", "shoulder-right"), hipP), F.right));
+  out.trunk = pack(trunkR, hipM, hipP, trunkK);
+  out.pelvis = make(hipM, hipP, frameOf(sub(M("hip-left"), M("hip-right")), G.up), frameOf(sub(P("hip-left"), P("hip-right")), F.up), trunkK);
+
+  // Neck + head: pinned at C7 where the trunk put it, turned so C7→ears matches yours.
+  const c7M = M("c7");
+  const c7P = transformPoint(out.trunk, c7M);
   const earM = midM("ear-left", "ear-right"), earP = midP("ear-left", "ear-right");
-  out.head = make(earM, earP, frameOf(sub(M("ear-left"), M("ear-right")), sub(M("nose"), earM)), frameOf(sub(P("ear-left"), P("ear-right")), sub(P("nose"), earP)), trunkK);
+  out.neck = make(c7M, c7P, frameOf(sub(earM, c7M), sub(M("ear-left"), M("ear-right"))), frameOf(sub(earP, c7P), sub(P("ear-left"), P("ear-right"))), trunkK);
+  out.head = out.neck;
+
+  const flat = (v: Vec3): Vec3 => { const f: Vec3 = [v[0], 0, v[2]]; return len(f) > 1e-6 ? norm(f) : [0, 0, 1]; };
   for (const s of ["left", "right"] as Side[]) {
-    const footP = sub(P(`toe-${s}`), P(`heel-${s}`));
-    const footM = sub(M(`toe-${s}`), M(`heel-${s}`));
-    out[`upperArm-${s}`] = limb(`shoulder-${s}`, `elbow-${s}`, modelFwd, F.fwd);
-    out[`forearm-${s}`] = limb(`elbow-${s}`, `wrist-${s}`, modelFwd, F.fwd);
+    const footP = flat(sub(P(`toe-${s}`), P(`heel-${s}`)));
+    const footM = flat(sub(M(`toe-${s}`), M(`heel-${s}`)));
     out[`thigh-${s}`] = limb(`hip-${s}`, `knee-${s}`, footM, footP);
     out[`shank-${s}`] = limb(`knee-${s}`, `ankle-${s}`, footM, footP);
-    out[`foot-${s}`] = make(M(`heel-${s}`), P(`heel-${s}`), frameOf(footM, sub(M(`ankle-${s}`), M(`heel-${s}`))), frameOf(footP, sub(P(`ankle-${s}`), P(`heel-${s}`))), len(footP) / len(footM));
+    const shankK = len(sub(P(`ankle-${s}`), P(`knee-${s}`))) / len(sub(M(`ankle-${s}`), M(`knee-${s}`)));
+    out[`foot-${s}`] = make(M(`ankle-${s}`), P(`ankle-${s}`), frameOf(footM, UP), frameOf(footP, UP), shankK);
+    const arm = pack(trunkR, M(`shoulder-${s}`), P(`shoulder-${s}`), trunkK);
+    out[`upperArm-${s}`] = arm;
+    out[`forearm-${s}`] = arm;
     out[`pelvis-${s}`] = out.pelvis;
   }
   return out;

@@ -51,6 +51,7 @@ RULES = [
     # bones
     (r"(frontal|parietal|occipital|temporal|sphenoid|zygomatic|nasal) bone|maxilla", "skull", "bone"),
     (r"mandible", "jaw", "bone"),
+    (r"cervical vertebra|disk of (third|fourth|fifth|sixth|seventh) cervical|disk of axis", "neck", "bone"),
     (r"vertebra|intervertebral disk|sacrum", "spine", "bone"),
     (r"(left|right) .* rib", "ribs-{s}", "bone"),
     (r"sternum", "sternum", "bone"),
@@ -71,6 +72,7 @@ def segment(gid, label):
     g = gid.split("-")[0]
     side = "-" + gid.split("-")[1] if "-" in gid else ""
     if g in ("skull", "jaw"): return "head"
+    if g in ("neck", "scm", "splenius", "deepNeckFlexors"): return "neck"
     if g == "spine":
         return "pelvis" if re.search(r"sacrum|fifth lumbar", label, re.I) else "trunk"
     if g in ("pelvis", "gluteMax", "gluteMed", "hipFlexor", "ql", "itBand") and not (g == "itBand" and "tract" in label.lower()): return "pelvis" + side
@@ -131,6 +133,7 @@ for s in ("left", "right"):
     J[f"wrist-{s}"] = centroid(bottom(rad, 0.03))
     J[f"ear-{s}"] = centroid(joints_src[f"{s} temporal bone"])
 J["nose"] = (centroid(joints_src["left nasal bone"]) + centroid(joints_src["right nasal bone"])) / 2
+J["c7"] = centroid(joints_src["seventh cervical vertebra"])
 
 origin = (J["hip-left"] + J["hip-right"]) / 2
 Q = 1 / 30000.0  # int16 step: ~0.03 mm, range ±1.09 m around the hips

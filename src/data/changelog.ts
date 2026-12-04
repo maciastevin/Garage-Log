@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-anatomy-fused",
+    date: "2026-12-04",
+    title: "3D figure built from your front and side checks",
+    items: [
+      "Each direction now comes from the photo that actually sees it: left–right and height from your front check, forward–back from your side check. Guessed depth from a single photo isn't used anymore, which is what tipped the figure.",
+      "The head stays on the neck and the feet sit flat under the ankles.",
+      "Arms are shown relaxed: arm position in a photo isn't posture and was the least reliable part.",
+      "Only one view saved? The other direction shows a neutral stance and the view tells you which check to add.",
+    ],
+  },
+  {
     id: "2026-12-04-anatomy-real",
     date: "2026-12-04",
     title: "Real anatomy in 3D, and camera angle corrected",

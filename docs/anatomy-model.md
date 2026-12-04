@@ -8,8 +8,9 @@
 - 319 source meshes (major bones; postural, trunk, hip, thigh, calf, shoulder and arm muscles) are simplified
   (`fast-simplification`), grouped into 84 parts the app colours by (ids match `src/engine/anatomy.ts`),
   converted to scene metres (x = person's left, y = up, z = forward), centred on the hips and quantised to int16.
-- Each part names the body segment it moves with. The file also stores the model's joint centres (femoral heads,
-  knees, talus, heel, second-toe tip, humeral heads, elbows, wrists, ears, nose); `segmentTransforms` maps them
+- Each part names the body segment it moves with (cervical spine, SCM, splenius and longus colli form the `neck`
+  segment). The file also stores the model's joint centres (femoral heads, knees, talus, heel, second-toe tip,
+  humeral heads, elbows, wrists, ears, nose, C7); `segmentTransforms` maps them
   onto the measured MediaPipe joints, one rigid move and scale per segment.
 - Rebuild: `pip install trimesh fast-simplification numpy`, fetch the STLs, write `keep.tsv` (FMAID<TAB>label),
   then `python3 scripts/build-anatomy.py <stl dir> keep.tsv public/anatomy/bp3d.json`.

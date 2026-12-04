@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { levelToFloor, muscleName, muscleStates, segmentTransforms, toScene, type FindingInput, type Vec3 } from "../engine/anatomy";
+import { fuseViews, muscleName, muscleStates, segmentTransforms, toScene, type FindingInput, type Vec3 } from "../engine/anatomy";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
 
@@ -30,20 +30,28 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)
  * 3D body view: a simplified skeleton and the main postural muscles placed on the joints MediaPipe estimated from the
  * photo, muscles coloured by what the posture findings suggest. three.js loads only when this opens.
  */
-export function Body3D({ world, findings, onClose }: { world: number[]; findings: FindingInput[]; onClose: () => void }) {
+/** Saved 3D joints per view (each 99 numbers). */
+export interface ViewWorlds { front?: number[]; back?: number[]; side?: number[] }
+
+export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findings: FindingInput[]; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<{ setLayer: (l: Layer) => void; view: (v: ViewName) => void; select: (id: string | null) => void } | null>(null);
   const [layer, setLayer] = useState<Layer>("both");
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "nogl">("loading");
   const states = useMemo(() => muscleStates(findings), [findings]);
-  // Take out the camera angle first, then pose the model on the levelled joints.
-  const level = useMemo(() => levelToFloor(toScene(world)), [world]);
+  const [model, setModel] = useState<AnatomyFile | null>(null);
+  useEffect(() => { loadAnatomy().then(setModel).catch(() => setStatus("nogl")); }, []);
+  // Each direction from the photo that sees it: left–right from the front, forward–back from the side.
+  const fused = useMemo(() => model && fuseViews({
+    front: views.front && toScene(views.front), back: views.back && toScene(views.back), side: views.side && toScene(views.side),
+  }, model.joints), [model, views]);
   const flagged = Object.entries(states);
 
   useEffect(() => {
     let disposed = false;
     let cleanup = () => {};
+    if (!model || !fused) return;
     (async () => {
       const THREE = await import("three");
       const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
@@ -69,9 +77,8 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
       scene.add(back);
 
       const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
-      const file = await loadAnatomy();
-      if (disposed) { renderer.dispose(); renderer.domElement.remove(); return; }
-      const pts = level.points;
+      const file = model;
+      const pts = fused.points;
       const moves = segmentTransforms(file.joints, pts);
       const hipMid = v3(pts[23]).add(v3(pts[24])).multiplyScalar(0.5);
       const shMid = v3(pts[11]).add(v3(pts[12])).multiplyScalar(0.5);
@@ -202,7 +209,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [level, states]);
+  }, [model, fused, states]);
 
   useEffect(() => { api.current?.setLayer(layer); }, [layer]);
   useEffect(() => { api.current?.select(selected); }, [selected]);
@@ -244,9 +251,10 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
           ))}
         </div>
         <p className="muted body3d-note">
-          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your measured joints
-          {level.by !== "none" ? `, with ${level.tiltDeg}° of camera angle taken out using ${level.by === "floor" ? "the floor under your feet" : "your standing line"}` : ""}.
-          Depth from one photo is an estimate, and colours show likely patterns, not a diagnosis.
+          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
+          {" "}{fused ? `left–right from your ${fused.from.lateral === "model" ? "(no front check yet)" : `${fused.from.lateral} check`}, forward–back from ${fused.from.depth === "side" ? "your side check" : "a neutral stance (add a side check to see it)"}` : "loading"}
+          {fused && fused.tilt > 0 ? `, ${fused.tilt}° of phone tilt levelled out` : ""}. Arms are shown relaxed.
+          Colours show likely patterns, not a diagnosis.
         </p>
         {flagged.length > 0 ? (
           (["tight", "weak"] as const).filter((st) => flagged.some(([, n]) => n.state === st)).map((st) => (

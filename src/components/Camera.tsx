@@ -12,6 +12,7 @@ export function CameraSheet({
   overlay,
   onPhoto,
   onClose,
+  timer,
 }: {
   title: string;
   eyebrow?: string;
@@ -19,6 +20,8 @@ export function CameraSheet({
   overlay?: ReactNode;
   onPhoto: (file: Blob) => void | Promise<void>;
   onClose: () => void;
+  /** Seconds for a self-timer shutter (posture photos are taken alone with the phone propped up). */
+  timer?: number;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -27,6 +30,13 @@ export function CameraSheet({
   const [live, setLive] = useState<"starting" | "on" | "off">("starting");
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (count == null) return;
+    if (count === 0) { setCount(null); snap(); return; }
+    const t = setTimeout(() => setCount(count - 1), 1000);
+    return () => clearTimeout(t);
+  }, [count]);
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +111,7 @@ export function CameraSheet({
             </div>
           )}
           {!shot && overlay}
+          {count != null && <div className="countdown" aria-live="assertive">{count}</div>}
         </div>
 
         {busy ? (
@@ -111,7 +122,14 @@ export function CameraSheet({
             <button onClick={() => setShot(null)}>Retake</button>
           </div>
         ) : live === "on" ? (
-          <button className="shutter" onClick={snap} aria-label="Take photo"><span /></button>
+          <div className="shutter-row">
+            <button className="shutter" onClick={snap} disabled={count != null} aria-label="Take photo"><span /></button>
+            {timer && (
+              count == null
+                ? <button onClick={() => setCount(timer)}>Timer {timer} s</button>
+                : <button onClick={() => setCount(null)}>Cancel timer</button>
+            )}
+          </div>
         ) : (
           live === "off" && <button className="primary big" onClick={() => shootInput.current?.click()}>Open camera</button>
         )}

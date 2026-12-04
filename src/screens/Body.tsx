@@ -8,6 +8,9 @@ import { span } from "../engine/insights";
 import "./Progress.css";
 import { formatDay, localToday } from "../engine/dates";
 import { BodyFatCheckCard } from "../components/Coach";
+import { useState } from "react";
+import { PostureCheck } from "../components/PostureCheck";
+import "../components/PostureCheck.css";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
   { field: "bodyFatPct", title: "Body fat", kind: "pct" },
@@ -29,6 +32,9 @@ export default function Body({ onClose }: { onClose: () => void }) {
   const current = scalesUsed(state.logs)[0];
   const changes = scaleChanges(state.logs).slice(-3).reverse();
   const weighIns = state.logs.some((l) => l.kind === "weigh-in");
+  const [posture, setPosture] = useState(false);
+  const lastPosture = state.logs.filter((l) => l.kind === "posture").sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (posture) return <PostureCheck onClose={() => setPosture(false)} />;
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Body">
@@ -41,6 +47,13 @@ export default function Body({ onClose }: { onClose: () => void }) {
       </header>
       <div className="overlay-body scroll">
         <PhotosSection />
+        <article className="card posture-entry">
+          <div>
+            <p className="eyebrow">Posture check</p>
+            <p>{lastPosture ? `Last check ${formatDay(lastPosture.date, false)}. ${lastPosture.note ?? ""}` : "A photo shows how you stand: level shoulders and hips, head and hips over your feet, and exercises for what sits off."}</p>
+          </div>
+          <button onClick={() => setPosture(true)}>{lastPosture ? "Check again" : "Check my posture"}</button>
+        </article>
         {weighIns && <p className="muted">The bold line is your 7-day average, the number to watch. Dots are single days, which swing with water and food.</p>}
         {current ? (
           <div className="card scale-note">

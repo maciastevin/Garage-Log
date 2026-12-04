@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import { analyzePosture, bodyFromLandmarks, DRILLS, priorities, type Body, type Pt } from "./posture";
+
+const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
+
+/** Front view, person facing the camera: their left side is on image right (+x). ~1000 px tall. */
+function front(over: Partial<Body> = {}): Body {
+  return {
+    nose: p(500, 100), lEar: p(530, 95), rEar: p(470, 95),
+    lShoulder: p(600, 200), rShoulder: p(400, 200), lHip: p(560, 500), rHip: p(440, 500),
+    lKnee: p(560, 750), rKnee: p(440, 750), lAnkle: p(560, 1000), rAnkle: p(440, 1000),
+    ...over,
+  };
+}
+
+/** Side view facing +x (nose ahead of ear), left side toward the camera, everything stacked. */
+function side(over: Partial<Body> = {}): Body {
+  return {
+    nose: p(540, 100), lEar: p(500, 100), rEar: p(500, 100, 0.2),
+    lShoulder: p(500, 220), rShoulder: p(505, 220, 0.2), lHip: p(500, 520), rHip: p(505, 520, 0.2),
+    lKnee: p(505, 760), rKnee: p(505, 760, 0.2), lAnkle: p(495, 1000), rAnkle: p(495, 1000, 0.2),
+    ...over,
+  };
+}
+
+const find = (r: ReturnType<typeof analyzePosture>, key: string) => r.findings.find((f) => f.key === key);
+
+describe("posture: front view", () => {
+  it("a level, centred stance has nothing to work on", () => {
+    const r = analyzePosture(front(), "front");
+    expect(r.warnings).toEqual([]);
+    expect(priorities([r])).toEqual([]);
+    expect(find(r, "shoulderTilt")?.detail).toBe("Shoulders sit level.");
+  });
+  it("finds a low left shoulder and grades it", () => {
+    const r = analyzePosture(front({ lShoulder: p(600, 215) }), "front"); // 15 px over 200 px ≈ 4.3°
+    const f = find(r, "shoulderTilt")!;
+    expect(f.severity).toBe("notable");
+    expect(f.detail).toBe("Your left shoulder sits lower.");
+  });
+  it("names the high hip", () => {
+    const f = find(analyzePosture(front({ rHip: p(440, 492) }), "front"), "hipTilt")!; // right hip higher by 8 px over 120 px ≈ 3.8°
+    expect(f.severity).toBe("mild");
+    expect(f.detail).toBe("Your right hip sits higher.");
+  });
+  it("finds a shift toward one foot", () => {
+    const f = find(analyzePosture(front({ lShoulder: p(640, 200), rShoulder: p(440, 200) }), "front"), "lateralShift")!;
+    expect(f.value).toBe("20%");
+    expect(f.severity).toBe("notable");
+    expect(f.detail).toMatch(/^Your upper body sits over your left foot/);
+  });
+  it("a lunge or wide stance isn't graded, it asks for a retake", () => {
+    const r = analyzePosture(front({ lKnee: p(700, 750), lAnkle: p(640, 1000), rAnkle: p(200, 1000), rKnee: p(300, 760) }), "front");
+    expect(r.findings).toEqual([]);
+    expect(r.warnings[0]).toMatch(/relaxed standing pose/);
+  });
+  it("tells knees in from knees out", () => {
+    expect(find(analyzePosture(front({ lKnee: p(520, 750) }), "front"), "kneeIn")?.label).toBe("Left knee");
+    expect(find(analyzePosture(front({ rKnee: p(400, 750) }), "front"), "kneeOut")?.label).toBe("Right knee");
+  });
+  it("warns about a tilted phone or hidden feet instead of guessing", () => {
+    expect(analyzePosture(front({ lAnkle: p(560, 1015) }), "front").warnings[0]).toMatch(/feet aren't level/);
+    expect(analyzePosture(front({ lAnkle: p(560, 1000, 0.1) }), "front").warnings[0]).toMatch(/cut off or hidden/);
+  });
+  it("back view skips the head tilt (ears hidden behind hair)", () => {
+    expect(find(analyzePosture(front(), "back"), "headTilt")).toBeUndefined();
+  });
+});
+
+describe("posture: side view", () => {
+  it("a stacked stance passes", () => {
+    const r = analyzePosture(side(), "side");
+    expect(r.warnings).toEqual([]);
+    expect(priorities([r])).toEqual([]);
+  });
+  it("forward head and rounded shoulders", () => {
+    const r = analyzePosture(side({ lEar: p(620, 110), nose: p(660, 110), lShoulder: p(545, 220) }), "side");
+    expect(find(r, "forwardHead")?.severity).toBe("notable");
+    expect(find(r, "roundedShoulders")?.severity).toBe("mild");
+    expect(find(r, "hipsForward")?.severity).toBe("ok");
+  });
+  it("hips pushed forward (sway)", () => {
+    const f = find(analyzePosture(side({ lHip: p(560, 520) }), "side"), "hipsForward")!;
+    expect(f.severity).toBe("notable");
+    expect(f.detail).toMatch(/sway/);
+  });
+  it("works facing the other way", () => {
+    const mirror = (b: Body): Body => Object.fromEntries(Object.entries(b).map(([k, q]) => [k, { ...q, x: 1000 - q.x }])) as unknown as Body;
+    const r = analyzePosture(mirror(side({ lEar: p(560, 110), nose: p(600, 110) })), "side");
+    expect(find(r, "forwardHead")?.severity).toBe("notable");
+  });
+  it("knees locked back", () => {
+    const f = find(analyzePosture(side({ lKnee: p(470, 760) }), "side"), "kneeHyperextension")!;
+    expect(f.severity).not.toBe("ok");
+  });
+  it("turned toward the camera is a warning", () => {
+    expect(analyzePosture(side({ rShoulder: p(620, 220) }), "side").warnings.join(" ")).toMatch(/side-on/);
+  });
+});
+
+describe("posture: plumbing", () => {
+  it("maps MediaPipe's 33 landmarks to pixels", () => {
+    const lm = Array.from({ length: 33 }, (_, i) => ({ x: i / 100, y: 0.5, visibility: 0.9 }));
+    const b = bodyFromLandmarks(lm, 1000, 2000)!;
+    expect(b.lShoulder).toEqual({ x: 110, y: 1000, v: 0.9 });
+    expect(bodyFromLandmarks(lm.slice(0, 10), 10, 10)).toBeNull();
+  });
+  it("every finding has drills", () => {
+    for (const d of Object.values(DRILLS)) expect(d.drills.length).toBeGreaterThan(1);
+  });
+  it("puts notable before mild", () => {
+    const r = analyzePosture(front({ lShoulder: p(600, 215), rHip: p(440, 494) }), "front");
+    expect(priorities([r]).map((f) => f.severity)).toEqual(["notable", "mild"]);
+  });
+});

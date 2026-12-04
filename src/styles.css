@@ -514,3 +514,7 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
   .sync::before { margin-right: 0; }
   .sync { min-width: 24px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
+
+/* Camera self-timer */
+.shutter-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 8rem; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); pointer-events: none; }

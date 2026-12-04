@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Mark } from "./components/Brand";
-import { ChartIcon, FuelIcon, ListIcon, MenuIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import { ChartIcon, FuelIcon, ListIcon, MenuIcon, NoteIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
+import { AskClaudeSheet } from "./components/AskClaude";
 import Learn, { LearnNav, MenuSheet } from "./screens/Learn";
 import { DataProvider, useData } from "./data/store";
 import { useGarminSync } from "./lib/garminSync";
@@ -42,6 +43,7 @@ function Shell() {
   const [bodyOpen, setBodyOpen] = useState(false);
   const [fuelPhoto, setFuelPhoto] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [learn, setLearn] = useState<{ focus?: string } | null>(null);
   const openLearn = (focus?: string) => setLearn({ focus });
 
@@ -58,8 +60,11 @@ function Shell() {
           className={`sync ${!runtime || stale ? "syncing" : mode === "cloud" ? "cloud" : "local"}`}
           title={mode === "cloud" ? "Synced across your devices" : "Saved on this phone. It'll sync when you're back online."}
         >
-          {!runtime || stale ? "Syncing" : mode === "cloud" ? "Synced" : "On this phone"}
+          <span className="sync-text">{!runtime || stale ? "Syncing" : mode === "cloud" ? "Synced" : "On this phone"}</span>
         </span>
+        <button className="icon-btn" onClick={() => setAskOpen(true)} aria-label="Note for Claude">
+          <NoteIcon />
+        </button>
         <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Profile and settings">
           <PersonIcon />
         </button>
@@ -118,6 +123,7 @@ function Shell() {
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {bodyOpen && <Body onClose={() => setBodyOpen(false)} />}
       {learn && <Learn focus={learn.focus} onClose={() => setLearn(null)} />}
+      {askOpen && <AskClaudeSheet onClose={() => setAskOpen(false)} />}
       {menuOpen && (
         <MenuSheet
           onClose={() => setMenuOpen(false)}

@@ -39,3 +39,6 @@ export const CameraIcon = () => (
 export const MenuIcon = () => (
   <svg {...base}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
 );
+export const NoteIcon = () => (
+  <svg {...base}><path d="M5 5h14v10H10l-4 4v-4H5z" /><path d="M9 9h6M9 12h4" /></svg>
+);

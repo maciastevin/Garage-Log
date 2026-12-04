@@ -152,7 +152,6 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 
-      <AskClaude />
     </section>
   );
 }
@@ -549,44 +548,6 @@ function FreeDay({ date }: { date: string }) {
     </article>
   );
 }
-
-function AskClaude() {
-  const { actions } = useData();
-  const [text, setText] = useState("");
-  const [sent, setSent] = useState(false);
-  const [open, setOpen] = useState(false);
-  if (!open) {
-    return (
-      <button className="note-row" onClick={() => setOpen(true)}>
-        <span>Note for Claude</span>
-        <span className="mono muted">{sent ? "Saved ✓" : "Optional"}</span>
-      </button>
-    );
-  }
-  return (
-    <form
-      className="card ask"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!text.trim()) return;
-        await actions.addRequest(text.trim());
-        setText("");
-        setSent(true);
-        setOpen(false);
-      }}
-    >
-      <p className="eyebrow">Claude · optional</p>
-      <h2>Ask Claude</h2>
-      <p className="muted">Leave a note. Claude picks it up next time you say "check the Garage Log" in chat. Nothing here waits on it.</p>
-      <div className="actions">
-        <input value={text} onChange={(e) => { setText(e.target.value); setSent(false); }} placeholder="e.g. My shoulder is sore, adjust Thursday" />
-        <button type="submit">Send</button>
-      </div>
-      {sent && <p className="saved">Saved. Ask Claude to check the Garage Log.</p>}
-    </form>
-  );
-}
-
 
 /** Everyday weigh-in (TD-4): four scale values, one tap; after saving, today's reading and the 7-day average. */
 function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => void }) {

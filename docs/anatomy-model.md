@@ -10,7 +10,9 @@
   converted to scene metres (x = person's left, y = up, z = forward), centred on the hips and quantised to int16.
 - Each part names the body segment it moves with (cervical spine, SCM, splenius and longus colli form the `neck`
   segment). The file also stores the model's joint centres (femoral heads, knees, talus, heel, second-toe tip,
-  humeral heads, elbows, wrists, ears, nose, C7); `segmentTransforms` maps them
-  onto the measured MediaPipe joints, one rigid move and scale per segment.
+  humeral heads, elbows, wrists, ears, nose, C7, L1, both sternoclavicular joints); `segmentTransforms` maps them
+  onto the measured MediaPipe joints, one rigid move and scale per segment. The app moves the shoulder girdle as its
+  own segment (`segmentFor`) and blends parts that span two segments per vertex (`skinWeights`); the walking view
+  (`src/engine/gait.ts`) rotates these segment moves about your standing joints.
 - Rebuild: `pip install trimesh fast-simplification numpy`, fetch the STLs, write `keep.tsv` (FMAID<TAB>label),
   then `python3 scripts/build-anatomy.py <stl dir> keep.tsv public/anatomy/bp3d.json`.

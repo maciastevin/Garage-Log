@@ -12,7 +12,7 @@ import { LessonBody, useOpenLearn } from "./Learn";
 import { StrengthCard } from "../components/StrengthCard";
 import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
-import { addDays, daysBetween, formatDay, inRange, localToday } from "../engine/dates";
+import { addDays, daysBetween, formatDay, inRange, localToday, phaseProgress, weekStart } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
 import { doneSummary, exercisesForSession, isTestSession, liftPlanLine, nextSessionFor } from "../engine/session";
 import type { Exercise } from "../engine/types";
@@ -20,11 +20,13 @@ import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
-import { BackOnTrackCard, CheckInCard, EasyModeBanner, ReadinessCard } from "../components/Coach";
+import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
 import { MovementTile } from "../components/Movement";
 import { adviceForDay, applyAdvice } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
+import { checkinDue } from "../engine/checkin";
+import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
 export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean {
@@ -79,7 +81,10 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
 
   // One next thing per screen: only the first unfinished, single-day session gets the amber action.
   const open = (s: PlanItem) => s.status !== "skipped" && !doneOn(s, date, state.logs);
-  const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && open(s))?.id ?? sessions.find(open)?.id;
+  // While the Sunday check-in card is up, it is the review: the Review session steps back to a row.
+  const checkinUp = date === today && checkinDue(state.logs, today) != null;
+  const heroOk = (s: PlanItem) => open(s) && !(checkinUp && s.area === "Review");
+  const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && heroOk(s))?.id ?? sessions.find(heroOk)?.id;
   // "Starter block · 4 weeks" → "Starter block": the line already says "week 2 of 4".
   const phaseName = phase?.title.replace(/^Phase \d+ · /, "").replace(/ · \d+ weeks?$/, "");
   const raceDays = nextRace ? daysBetween(date, nextRace.start) : null;
@@ -87,7 +92,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
 
   const hero = sessions.find((s) => s.id === nextId);
   const rest = sessions.filter((s) => s !== hero);
-  const allDone = sessions.length > 0 && !hero;
+  const allDone = sessions.length > 0 && !sessions.some(open);
 
   return (
     <section className="today">
@@ -106,6 +111,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       </div>
 
       <WeekStrip date={date} today={today} onPick={setDate} />
+      {date === today && <IfThenLine today={today} />}
 
       <EasyModeBanner date={date} />
       {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
@@ -125,13 +131,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
         <>
           {hero && <SessionCard key={hero.id + date} item={hero} date={date} next />}
           {allDone && (
-            <article className="card day-done">
-              <span className="tick-box"><CheckIcon /></span>
-              <div>
-                <h2>Day done</h2>
-                <p className="muted">All {sessions.length} on the plan are checked off.</p>
-              </div>
-            </article>
+            <DayDone date={date} count={sessions.length} />
           )}
           {rest.length > 0 && (
             <div className="session-rows">
@@ -157,11 +157,22 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
   );
 }
 
-/** "Week 2 of 4" for a phase made of whole weeks, otherwise "day 10 of 30". */
-function phaseProgress(start: string, end: string, date: string): string {
-  const total = daysBetween(start, end) + 1;
-  const day = daysBetween(start, date) + 1;
-  return total % 7 === 0 ? `week ${Math.ceil(day / 7)} of ${total / 7}` : `day ${day} of ${total}`;
+/** Every session on the day is ticked: say so, show what it did for the week, and name the next one. */
+function DayDone({ date, count }: { date: string; count: number }) {
+  const { state } = useData();
+  const tally = weekTally(state.items, state.logs, weekStart(date));
+  const streak = weeksOnPlan(state.items, state.logs, date);
+  const next = upNext(state.items, date);
+  return (
+    <article className="card day-done">
+      <span className="tick-box"><CheckIcon /></span>
+      <div>
+        <h2>Day done</h2>
+        <p className="muted">{tally.planned > 0 ? weekLine(tally, streak) : `All ${count} on the plan are checked off.`}</p>
+        {next && <p className="day-done-next">{whenLabel(next.date, next.inDays)}: {next.title}</p>}
+      </div>
+    </article>
+  );
 }
 
 /** Mon–Sun strip: tap a day to see it; the dot shows done / some done / planned / missed / rest. */
@@ -169,11 +180,15 @@ function WeekStrip({ date, today, onPick }: { date: string; today: string; onPic
   const { state } = useData();
   const days = useMemo(() => weekDays(state.items, state.logs, date, today), [state.items, state.logs, date, today]);
   const thisWeek = days.some((d) => d.date === today);
+  const tally = useMemo(() => weekTally(state.items, state.logs, days[0].date), [state.items, state.logs, days]);
   return (
     <div className="week-strip">
       <div className="week-head">
         <button className="icon-btn" onClick={() => onPick(addDays(date, -7))} aria-label="Previous week"><ChevronLeft /></button>
-        <span className="mono muted">{thisWeek ? "This week" : `Week of ${formatDay(days[0].date, false)}`}</span>
+        <span className="mono muted">
+          {thisWeek ? "This week" : `Week of ${formatDay(days[0].date, false)}`}
+          {tally.planned > 0 ? ` · ${tally.done} of ${tally.planned} done` : ""}
+        </span>
         <button className="icon-btn" onClick={() => onPick(addDays(date, 7))} aria-label="Next week"><ChevronRight /></button>
       </div>
       <div className="week-days" role="tablist" aria-label="Days this week">

@@ -5,6 +5,7 @@ import { BENCHMARKS, benchmarkResults, clockText, parseClock } from "../engine/b
 import { bodyFatCheck } from "../engine/body";
 import { checkinDue, weeklyCheckIn } from "../engine/checkin";
 import { addDays, formatDay } from "../engine/dates";
+import { latestIfThen, weekOnPlan, weekTally } from "../engine/habit";
 import { loadCheck } from "../engine/load";
 import { adviceFor, easyModeOn, painPattern, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { mileageRamp } from "../engine/runs";
@@ -89,18 +90,18 @@ export function ReadinessCard({ date }: { date: string }) {
     return (
       <article className="card coach readiness-closed">
         <div>
-          <p className="eyebrow">Before you train · 20 s</p>
+          <p className="eyebrow">Readiness · 20 s</p>
           <p className="coach-why">Sleep, energy and pain set today's weights.</p>
           {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
         </div>
-        <button onClick={() => setOpen(true)}>Check in</button>
+        <button onClick={() => setOpen(true)}>Rate readiness</button>
       </article>
     );
   }
 
   return (
     <article className="card coach">
-      <p className="eyebrow">Before you train</p>
+      <p className="eyebrow">Readiness</p>
       <h3 className="coach-title">How are you today?</h3>
       {garmin && <GarminLine note={garmin} />}
       <Chips label={garmin?.day.sleepH != null && r.sleepH === sleepChip(garmin.day.sleepH) ? "Sleep · filled from Garmin" : "Sleep"} options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
@@ -110,7 +111,7 @@ export function ReadinessCard({ date }: { date: string }) {
         <input className="note" placeholder="Where? (e.g. left elbow)" value={r.painWhere ?? ""} onChange={(e) => setR({ ...r, painWhere: e.target.value })} />
       )}
       <div className="actions">
-        <button disabled={!r.feel || busy} onClick={save}>{busy ? "Saving…" : "Save check"}</button>
+        <button disabled={!r.feel || busy} onClick={save}>{busy ? "Saving…" : "Save readiness"}</button>
         <button className="link-btn" onClick={() => { setEditing(false); setOpen(false); }}>Cancel</button>
       </div>
     </article>
@@ -176,7 +177,7 @@ export function BackOnTrackCard({ today }: { today: string }) {
   const [easy, setEasy] = useState(false);
   const [busy, setBusy] = useState(false);
   const missed = missedSessions(state.items, today);
-  if (hidden || missed.length < 3 || easyModeOn(state.settings, today)) return null;
+  if (hidden || missed.length === 0 || easyModeOn(state.settings, today)) return null;
   const moves = shiftFromMissed(state.items, today);
   const days = Math.round((Date.parse(today) - Date.parse(missed[0].start)) / 86_400_000);
   async function pickUp() {
@@ -188,12 +189,19 @@ export function BackOnTrackCard({ today }: { today: string }) {
     }
   }
   return (
-    <article className="card coach caution">
+    <article className={missed.length === 1 ? "card coach" : "card coach caution"}>
       <p className="eyebrow">Back on track</p>
-      <h3 className="coach-title">{missed.length} sessions missed this week</h3>
-      <p className="coach-why">Pick up where you left off: {missed[0].title} moves to today and the rest of the plan shifts {days} day{days === 1 ? "" : "s"}, spacing kept. Races stay put.</p>
+      {/* Never miss twice: one open session is normal and gets a calm nudge the next morning, not a warning after three. */}
+      <h3 className="coach-title">{missed.length === 1 ? `${missed[0].title} from ${days === 1 ? "yesterday" : formatDay(missed[0].start)} is still open` : `${missed.length} sessions missed this week`}</h3>
+      <p className="coach-why">
+        {missed.length === 1 ? "One missed day changes nothing. Do it today and " : `Pick up where you left off: ${missed[0].title} moves to today and `}
+        the rest of the plan shifts {days} day{days === 1 ? "" : "s"}, spacing kept. Races stay put.
+      </p>
       <div className="actions">
-        <button disabled={busy} onClick={pickUp}>{busy ? "Moving…" : "Pick up from today"}</button>
+        <button disabled={busy} onClick={pickUp}>{busy ? "Moving…" : missed.length === 1 ? "Do it today" : "Pick up from today"}</button>
+        {missed.length === 1 && (
+          <button className="link-btn" disabled={busy} onClick={() => actions.updateItem(missed[0].id, { status: "done", doneAt: `${missed[0].start}T18:00:00.000Z` })}>I did it, just didn't log it</button>
+        )}
         <button className="link-btn" onClick={() => setEasy(true)}>Not feeling 100%</button>
         <button className="link-btn" onClick={() => setHidden(true)}>Not now</button>
       </div>
@@ -208,16 +216,19 @@ const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
 export function CheckInCard({ today }: { today: string }) {
   const { state, actions } = useData();
   const [busy, setBusy] = useState(false);
+  const [ifThen, setIfThen] = useState("");
   const due = checkinDue(state.logs, today);
   if (!due) return null;
   const weekOf: string = due;
   const c = weeklyCheckIn(state.logs, state.settings, today, weekOf);
   const unit = state.settings.weightUnit;
   const w = (lb: number) => (unit === "kg" ? `${Math.round(lb * 0.4536 * 10) / 10} kg` : `${lb} lb`);
+  const tally = weekTally(state.items, state.logs, weekOf);
   const summary = [
+    tally.planned ? `${tally.done}/${tally.planned} sessions` : null,
     c.weightChange != null ? `weight ${sign(c.weightChange)} lb (goal ${c.goalChange != null ? sign(c.goalChange) : "–"})` : "no weight trend",
     c.intakeAvg != null ? `${c.intakeAvg} kcal avg over ${c.intakeDays} days` : "no meals logged",
-  ].join(", ");
+  ].filter(Boolean).join(", ");
 
   async function decide(decision: "accept" | "keep" | "claude") {
     setBusy(true);
@@ -228,11 +239,14 @@ export function CheckInCard({ today }: { today: string }) {
       if (decision === "claude") {
         await actions.addRequest(`Weekly check-in (week of ${weekOf}): ${summary}. ${c.reason} Please look at my logs and set next week's calories and training.`);
       }
+      // Answering the check-in is the weekly review: tick the plan's Review session for it too, so Today doesn't ask twice.
+      const reviews = state.items.filter((i) => i.kind === "session" && i.area === "Review" && i.status !== "done" && i.start >= weekOf && i.start <= addDays(weekOf, 7));
+      for (const r of reviews) await actions.updateItem(r.id, { status: "done", doneAt: new Date().toISOString() });
       await actions.addLog({
         date: today,
         kind: "checkin",
         title: `Check-in: ${decision === "accept" ? `calories → ${c.proposedKcal}` : decision === "claude" ? "asked Claude" : "kept targets"}`,
-        checkin: { weekOf, proposedKcal: c.proposedKcal, previousKcal: c.currentKcal ?? undefined, decision, summary },
+        checkin: { weekOf, proposedKcal: c.proposedKcal, previousKcal: c.currentKcal ?? undefined, decision, summary, ...(ifThen.trim() ? { ifThen: ifThen.trim() } : {}) },
       });
     } finally {
       setBusy(false);
@@ -243,11 +257,17 @@ export function CheckInCard({ today }: { today: string }) {
     <article className="card coach checkin">
       <p className="eyebrow">Weekly check-in · week of {formatDay(weekOf, false)}</p>
       <div className="checkin-stats">
+        {tally.planned > 0 && <Stat label="Sessions" value={`${tally.done}/${tally.planned}`} note={weekOnPlan(tally) ? "on plan" : "a light week"} />}
         <Stat label="Weight trend" value={c.weightChange != null ? `${sign(c.weightChange)} lb` : "–"} note={c.goalChange != null ? `goal ${sign(c.goalChange)}` : c.weightNow != null ? w(c.weightNow) : undefined} />
         <Stat label="Avg intake" value={c.intakeAvg != null ? c.intakeAvg.toLocaleString() : "–"} note={`${c.intakeDays}/7 days logged`} />
         <Stat label="Target" value={c.currentKcal != null ? c.currentKcal.toLocaleString() : "–"} note={c.proposedKcal != null ? `→ ${c.proposedKcal.toLocaleString()}` : "no change"} />
       </div>
       <p className="coach-why">{c.reason}</p>
+      {/* An if-then plan for the week ahead: the busy day is decided now, not in the moment. */}
+      <label className="field checkin-ifthen">
+        <span>Your plan for a hard day next week (optional)</span>
+        <input value={ifThen} onChange={(e) => setIfThen(e.target.value)} maxLength={140} placeholder="If work runs late, I'll do the short version at 6 pm" />
+      </label>
       <div className="actions">
         {c.proposedKcal != null && <button disabled={busy} onClick={() => decide("accept")}>Use {c.proposedKcal.toLocaleString()} kcal</button>}
         <button disabled={busy} className={c.proposedKcal != null ? "link-btn" : undefined} onClick={() => decide("keep")}>Keep {c.proposedKcal != null ? "current" : "targets"}</button>
@@ -423,4 +443,12 @@ export function BodyFatCheckCard({ today }: { today: string }) {
       )}
     </article>
   );
+}
+
+/** The if-then plan from the last check-in, shown quietly on Today through the week it was made for. */
+export function IfThenLine({ today }: { today: string }) {
+  const { state } = useData();
+  const plan = latestIfThen(state.logs, today);
+  if (!plan) return null;
+  return <p className="if-then-line"><span className="tile-label">Your plan this week</span> {plan}</p>;
 }

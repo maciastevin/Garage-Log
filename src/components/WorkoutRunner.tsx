@@ -11,6 +11,8 @@ import { deloadRest, painDuringLift, setOneWentBadly } from "../engine/readiness
 import { stallFor } from "../engine/stalls";
 import { platesPerSide, platesText } from "../engine/plates";
 import { logError } from "../lib/errors";
+import { blockCount, upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
+import { weekStart } from "../engine/dates";
 import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
@@ -140,17 +142,34 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   }
 
   if (summary) {
-    const mins = Math.round(elapsed / 60);
+    const mins = Math.max(1, Math.round(elapsed / 60));
+    const bests = summary.filter((x) => x.bests.length > 0).length;
+    // The finish moment closes the loop: what this session did for the week, and when the next one is.
+    const tally = weekTally(state.items, state.logs, weekStart(w.date));
+    const streak = weeksOnPlan(state.items, state.logs, w.date);
+    const next = upNext(state.items, w.date);
+    const block = blockCount(state.items, w.date);
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-label="Workout summary">
         <header className="overlay-head">
           <div>
-            <p className="eyebrow">Workout done · {mins} min · {prog.done}/{prog.total}</p>
+            <p className="eyebrow">Workout done</p>
             <h2>{w.title}</h2>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </header>
         <div className="overlay-body scroll">
+          <section className="finish-hero" aria-label="Session summary">
+            <span className="finish-tick" aria-hidden="true"><CheckIcon /></span>
+            <dl className="finish-stats">
+              <div><dt>Minutes</dt><dd>{mins}</dd></div>
+              <div><dt>{prog.total === 1 ? "Step" : "Sets and steps"}</dt><dd>{prog.done}/{prog.total}</dd></div>
+              {bests > 0 && <div><dt>New bests</dt><dd>{bests}</dd></div>}
+            </dl>
+            {tally.planned > 0 && <p className="finish-week">{weekLine(tally, streak)}</p>}
+            {block && block.done > 0 && <p className="finish-block">Session {block.done} of {block.planned} in the {block.name}.</p>}
+            {next && <p className="finish-next">Up next · {whenLabel(next.date, next.inDays)}: {next.title}</p>}
+          </section>
           {summary.length === 0 && <p className="muted">Routine logged. Session marked done.</p>}
           {summary.map((s) => (
             <article key={s.lift} className="card">

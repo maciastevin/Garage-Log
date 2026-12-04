@@ -5,11 +5,11 @@ test("Today shows the session and the readiness check", async ({ page }) => {
   await seed(page, { settings, items: legDay, exercises: hack });
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Legs (gym)" })).toBeVisible();
-  await page.getByRole("button", { name: "Check in" }).click();
+  await page.getByRole("button", { name: "Rate readiness" }).click();
   await expect(page.getByText("How are you today?")).toBeVisible();
   await page.getByRole("button", { name: "8+ h" }).click();
   await page.getByRole("button", { name: "Good" }).click();
-  await page.getByRole("button", { name: "Save check" }).click();
+  await page.getByRole("button", { name: "Save readiness" }).click();
   await expect(page.getByText(/Good to go/)).toBeVisible();
 });
 

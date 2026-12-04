@@ -159,7 +159,7 @@ export interface LogEntry {
   benchmarkId?: string;
   value?: number;
   /** checkin (R5): week checked, what was proposed and what Tevin chose. */
-  checkin?: { weekOf: string; proposedKcal: number | null; previousKcal?: number; decision: "accept" | "keep" | "claude"; summary: string };
+  checkin?: { weekOf: string; proposedKcal: number | null; previousKcal?: number; decision: "accept" | "keep" | "claude"; summary: string; /** Habit: the if-then plan for the week ahead ("If work runs late, I'll do the short version at 6 pm"). */ ifThen?: string };
   /** Set when Claude estimated it (FU-4); pending until confirmed. */
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
 }

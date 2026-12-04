@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
-import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart } from "../engine/dates";
+import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
 import { doneOn } from "./Today";
 import type { PlanItem } from "../data/model";
 import { moveSession, swapSessions, weekBalance, balanceShares } from "../engine/plan";
@@ -139,7 +139,7 @@ function PhaseBar({ start, end, today }: { start: string; end: string; today: st
   const day = daysBetween(start, today) + 1;
   return (
     <div className="meter">
-      <div className="meter-head"><span>Day {day} of {total}</span><span className="meter-num">{Math.round((day / total) * 100)}%</span></div>
+      <div className="meter-head"><span>{phaseProgress(start, end, today).replace(/^./, (c) => c.toUpperCase())}</span><span className="meter-num">{Math.round((day / total) * 100)}%</span></div>
       <div className="meter-track"><div className="meter-fill" style={{ width: `${(day / total) * 100}%` }} /></div>
     </div>
   );
@@ -233,7 +233,7 @@ function ClaudePanel() {
       <ul className="plain small">
         {activity.map((a) => (
           <li key={a.id}>
-            <span className="mono muted">{a.who === "me" ? "You" : a.who === "claude" ? "Claude" : a.who} · {formatDay(a.at.slice(0, 10), false)}</span> {a.text}
+            <span className="mono muted">{formatDay(a.at.slice(0, 10), false)}{a.who === "me" ? "" : ` · ${a.who === "claude" ? "Claude" : a.who}`}</span> {a.text}
           </li>
         ))}
       </ul>

@@ -9,6 +9,7 @@ import { CloseIcon } from "./Icons";
 export function CameraSheet({
   title,
   eyebrow,
+  hint,
   overlay,
   onPhoto,
   onClose,
@@ -16,6 +17,8 @@ export function CameraSheet({
 }: {
   title: string;
   eyebrow?: string;
+  /** One line under the viewfinder, e.g. how to stand. */
+  hint?: string;
   /** Drawn over the live view (e.g. a pose outline). */
   overlay?: ReactNode;
   onPhoto: (file: Blob) => void | Promise<void>;
@@ -113,6 +116,7 @@ export function CameraSheet({
           {!shot && overlay}
           {count != null && <div className="countdown" aria-live="assertive">{count}</div>}
         </div>
+        {hint && !shot && <p className="camera-hint">{hint}</p>}
 
         {busy ? (
           <p className="mono muted">Saving…</p>

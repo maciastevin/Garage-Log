@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, bodyFromLandmarks, DRILLS, priorities, type Body, type Pt } from "./posture";
+import { analyzePosture, bodyFromLandmarks, DRILLS, limitText, priorities, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -39,7 +39,7 @@ describe("posture: front view", () => {
     expect(f.detail).toBe("Your left shoulder sits lower.");
   });
   it("names the high hip", () => {
-    const f = find(analyzePosture(front({ rHip: p(440, 492) }), "front"), "hipTilt")!; // right hip higher by 8 px over 120 px ≈ 3.8°
+    const f = find(analyzePosture(front({ rHip: p(440, 495) }), "front"), "hipTilt")!; // right hip higher by 5 px over 120 px ≈ 2.4°
     expect(f.severity).toBe("mild");
     expect(f.detail).toBe("Your right hip sits higher.");
   });
@@ -74,7 +74,7 @@ describe("posture: side view", () => {
     expect(priorities([r])).toEqual([]);
   });
   it("forward head and rounded shoulders", () => {
-    const r = analyzePosture(side({ lEar: p(620, 110), nose: p(660, 110), lShoulder: p(545, 220) }), "side");
+    const r = analyzePosture(side({ lEar: p(620, 110), nose: p(660, 110), lShoulder: p(530, 220) }), "side");
     expect(find(r, "forwardHead")?.severity).toBe("notable");
     expect(find(r, "roundedShoulders")?.severity).toBe("mild");
     expect(find(r, "hipsForward")?.severity).toBe("ok");
@@ -95,6 +95,19 @@ describe("posture: side view", () => {
   });
   it("turned toward the camera is a warning", () => {
     expect(analyzePosture(side({ rShoulder: p(620, 220) }), "side").warnings.join(" ")).toMatch(/side-on/);
+  });
+});
+
+describe("posture: limits", () => {
+  it("a 1.7° hip tilt is flagged (it passed under the first, looser limits)", () => {
+    const f = find(analyzePosture(front({ rHip: p(440, 496.4) }), "front"), "hipTilt")!; // 3.6 px over 120 px ≈ 1.7°
+    expect(f.value).toBe("1.7°");
+    expect(f.severity).toBe("mild");
+  });
+  it("each finding says where OK ends", () => {
+    expect(limitText("hipTilt")).toBe("OK under 1.5°");
+    expect(limitText("kneeIn")).toBe("OK under 4°");
+    expect(limitText("hipsForward")).toBe("OK under 1.5%");
   });
 });
 

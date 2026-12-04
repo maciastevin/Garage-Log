@@ -2,23 +2,57 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
-import { analyzePosture, DRILLS, priorities, type Body, type Finding, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import { analyzePosture, DRILLS, limitText, priorities, type Body, type Finding, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
 import { PoseOutline } from "./PoseOutline";
 import "./PostureCheck.css";
 
-const VIEWS: { view: View; label: string; tip: string }[] = [
-  { view: "front", label: "Front", tip: "Face the camera, arms relaxed a hand's width from your sides, feet hip-width, looking straight ahead." },
-  { view: "side", label: "Side", tip: "Turn so your side faces the camera, arms relaxed at your sides, hair off your ear." },
-  { view: "back", label: "Back", tip: "Back to the camera, same stance as the front photo." },
+/** How to stand for each view: the steps that make the lines mean something. */
+const VIEWS: { view: View; label: string; hint: string; steps: string[] }[] = [
+  {
+    view: "front", label: "Front", hint: "Feet hip-width, arms hanging, eyes level. Stand as you normally do.",
+    steps: [
+      "Face the camera square on: toes and chest pointing at the phone.",
+      "Feet hip-width apart (about two fists between your heels), toes pointing forward.",
+      "Arms hang loose at your sides, a hand's width from your thighs so the camera can see your hips.",
+      "Look at a point straight ahead at eye level. Don't tuck or lift the chin.",
+    ],
+  },
+  {
+    view: "side", label: "Side", hint: "Fully side-on, arms by your sides, ear visible, eyes level.",
+    steps: [
+      "Turn so your shoulder points at the camera. Your far shoulder should be hidden behind the near one.",
+      "Feet hip-width, side by side (not one in front of the other), toes pointing straight ahead.",
+      "Arms hang at your sides, slightly in front of the hips is fine. Don't cross them or put hands in pockets.",
+      "Hair off the ear and neck, and look straight ahead at eye level.",
+    ],
+  },
+  {
+    view: "back", label: "Back", hint: "Same stance as the front, back to the camera, head level.",
+    steps: [
+      "Stand with your back to the camera, square on: heels pointing at the phone.",
+      "Same stance as the front photo: feet hip-width, toes forward, arms hanging a hand's width from your sides.",
+      "Hair tied up off the neck and shoulders.",
+      "Look straight ahead at eye level, not down at the floor.",
+    ],
+  },
+];
+
+/** Before every photo, for any view. */
+const SETTLE = [
+  "Barefoot or flat shoes, on a hard, flat floor.",
+  "Fitted clothes, or shorts and no shirt if you're comfortable. Baggy clothes hide your hips and knees.",
+  "March on the spot for 5 steps, stop, take one normal breath out and let your body settle. Hold still there.",
+  "Don't fix your posture for the photo: the point is to see how you really stand.",
 ];
 
 const SEV_TEXT: Record<Severity, string> = { ok: "Looks good", mild: "Slightly off", notable: "Work on this" };
 
 type Stage =
   | { at: "intro" }
+  | { at: "ready"; view: View }
   | { at: "camera"; view: View }
   | { at: "working"; view: View }
   | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource }
@@ -53,6 +87,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
       <CameraSheet
         title={`${v.label} view`}
         eyebrow="Posture check"
+        hint={v.hint}
         overlay={<PoseOutline pose={stage.view} />}
         onPhoto={(blob) => analyze(stage.view, blob)}
         onClose={() => setStage({ at: "intro" })}
@@ -71,7 +106,8 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll">
-        {stage.at === "intro" && <Intro onPick={(view) => setStage({ at: "camera", view })} />}
+        {stage.at === "intro" && <Intro onPick={(view) => setStage({ at: "ready", view })} />}
+        {stage.at === "ready" && <GetReady view={stage.view} onGo={() => setStage({ at: "camera", view: stage.view })} onBack={() => setStage({ at: "intro" })} />}
         {stage.at === "working" && (
           <div className="card posture-working" role="status">
             <span className="spinner" aria-hidden="true" />
@@ -91,7 +127,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
           <Result
             stage={stage}
             onRetake={() => setStage({ at: "camera", view: stage.view })}
-            onNext={(view) => setStage({ at: "camera", view })}
+            onNext={(view) => setStage({ at: "ready", view })}
           />
         )}
       </div>
@@ -105,12 +141,14 @@ function Intro({ onPick }: { onPick: (v: View) => void }) {
   return (
     <>
       <p>Take a photo standing relaxed and the app finds your joints, draws level and plumb lines over the photo, and shows what sits off and which exercises help.</p>
+      <h3 className="posture-h">Set up the phone</h3>
       <ol className="posture-tips">
-        <li>Phone upright at hip height, about 2–3 m away, propped or held by someone else.</li>
-        <li>Whole body in the frame, head to feet, on a flat floor.</li>
-        <li>Fitted clothes or shorts and shirt off if you're comfortable; plain wall behind you.</li>
-        <li>Stand the way you normally stand. Don't fix your posture for the photo.</li>
+        <li>Prop it upright at about belly-button height, on a shelf or chair, or have someone hold it level.</li>
+        <li>About 2.5 m (8 ft) away, in portrait, with your whole body in the frame and a little space above your head and below your feet.</li>
+        <li>Check it's straight: a door frame or wall corner in the shot should look vertical.</li>
+        <li>Plain wall behind you, light in front of you (not a bright window behind).</li>
       </ol>
+      <h3 className="posture-h">Pick a view</h3>
       <div className="posture-views">
         {VIEWS.map((v) => (
           <button key={v.view} className="posture-view" onClick={() => onPick(v.view)}>
@@ -121,6 +159,33 @@ function Intro({ onPick }: { onPick: (v: View) => void }) {
       </div>
       <p className="muted posture-note">Start with front and side. The photo stays on your phone: it's read on the device and only the measurements are saved. This is a screening aid, not a diagnosis. If something hurts, see a physical therapist.</p>
       {past.length > 0 && <History logs={past} />}
+    </>
+  );
+}
+
+function GetReady({ view, onGo, onBack }: { view: View; onGo: () => void; onBack: () => void }) {
+  const v = VIEWS.find((x) => x.view === view)!;
+  return (
+    <>
+      <div className="posture-ready-head">
+        <PoseOutline pose={view} className="posture-view-icon" />
+        <div>
+          <p className="eyebrow">Get ready</p>
+          <h3 className="posture-h">{v.label} view: how to stand</h3>
+        </div>
+      </div>
+      <ol className="posture-tips">
+        {v.steps.map((t) => <li key={t}>{t}</li>)}
+      </ol>
+      <h3 className="posture-h">Then settle</h3>
+      <ol className="posture-tips">
+        {SETTLE.map((t) => <li key={t}>{t}</li>)}
+      </ol>
+      <p className="muted posture-note">Use the 10-second timer to get into place. Take each view the same way every time so checks compare.</p>
+      <div className="actions">
+        <button className="primary" onClick={onGo}>Open camera</button>
+        <button className="link-btn" onClick={onBack}>Back</button>
+      </div>
     </>
   );
 }
@@ -213,7 +278,7 @@ function Result({ stage, onRetake, onNext }: {
                   <span className="mono">{f.value}</span>
                 </span>
                 <span className="posture-finding-detail">{f.detail}</span>
-                <span className="posture-sev">{SEV_TEXT[f.severity]}</span>
+                <span className="posture-sev">{SEV_TEXT[f.severity]} <span className="posture-limit">· {limitText(f.key)}</span></span>
               </button>
             </li>
           ))}

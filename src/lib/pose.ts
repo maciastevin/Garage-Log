@@ -70,7 +70,7 @@ function pixels(img: HTMLImageElement): ImageData {
   return ctx.getImageData(0, 0, c.width, c.height);
 }
 
-async function onDevice(img: HTMLImageElement): Promise<Body | null> {
+async function onDevice(img: HTMLImageElement): Promise<{ body: Body; world: { x: number; y: number; z: number }[] | null } | null> {
   warmPose();
   const lm = await landmarker!;
   const res = lm.detect(pixels(img));
@@ -79,8 +79,11 @@ async function onDevice(img: HTMLImageElement): Promise<Body | null> {
     const seen = p.filter((q) => (q.visibility ?? 1) > 0.5);
     return seen.length < 8 ? 0 : Math.max(...seen.map((q) => q.y)) - Math.min(...seen.map((q) => q.y));
   };
-  const pose = [...res.landmarks].sort((a, b) => size(b) - size(a))[0];
-  return pose ? bodyFromLandmarks(pose, img.naturalWidth, img.naturalHeight) : null;
+  const order = res.landmarks.map((p, i) => [size(p), i] as const).sort((a, b) => b[0] - a[0]);
+  if (!order.length) return null;
+  const i = order[0][1];
+  const body = bodyFromLandmarks(res.landmarks[i], img.naturalWidth, img.naturalHeight);
+  return body ? { body, world: res.worldLandmarks?.[i] ?? null } : null;
 }
 
 const POINTS = ["nose", "left_ear", "right_ear", "left_shoulder", "right_shoulder", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"] as const;
@@ -109,15 +112,22 @@ async function byClaude(img: HTMLImageElement, sample: SampleLike): Promise<Body
   return Object.values(b).filter((q) => (q.v ?? 0) > 0).length >= 7 ? b : null;
 }
 
-export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<{ body: Body; source: PoseSource } | null> {
+export interface Found {
+  body: Body;
+  source: PoseSource;
+  /** 3D joints in metres (MediaPipe world landmarks), on-device only. Drives the 3D body view. */
+  world: { x: number; y: number; z: number }[] | null;
+}
+
+export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<Found | null> {
   try {
-    const body = await onDevice(img);
-    if (body) return { body, source: "device" };
+    const found = await onDevice(img);
+    if (found) return { ...found, source: "device" };
     return null; // The model ran and saw no one: a fallback guess would be worse than "retake".
   } catch (e) {
     console.warn("pose: on-device detection failed", e);
     if (!sample) throw new Error("Pose detection couldn't start on this phone. Try again in your phone's browser, or update it.");
     const body = await byClaude(img, sample);
-    return body ? { body, source: "claude" } : null;
+    return body ? { body, source: "claude", world: null } : null;
   }
 }

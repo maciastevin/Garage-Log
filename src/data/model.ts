@@ -167,6 +167,8 @@ export interface LogEntry {
     view: "front" | "back" | "side";
     source: "device" | "claude";
     findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string }[];
+    /** 3D joints from the photo (33 × x, y, z in metres, MediaPipe world space). Drives the 3D body view. */
+    world?: number[];
   };
 }
 

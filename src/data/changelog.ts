@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-body-3d",
+    date: "2026-12-04",
+    title: "Muscles and skeleton in 3D",
+    items: [
+      "After a posture check, tap \"See muscles and skeleton in 3D\": a figure posed on your measured joints that you can turn and zoom.",
+      "Muscles your posture points to show as likely tight (red) or likely weak (blue); tap one to see what it is and why.",
+      "Switch between muscles, skeleton or both, and jump to the front, side or back.",
+      "Front and side checks combine: the figure shows what both found. Past checks open in 3D from the posture history.",
+    ],
+  },
+  {
     id: "2026-12-04-posture-2",
     date: "2026-12-04",
     title: "Posture check: stricter, with how to stand",

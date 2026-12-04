@@ -4,6 +4,8 @@ import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
 import { analyzePosture, DRILLS, limitText, priorities, type Body, type Finding, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
+import { packWorld, type FindingInput } from "../engine/anatomy";
+import { Body3D } from "./Body3D";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
 import { PoseOutline } from "./PoseOutline";
@@ -55,7 +57,7 @@ type Stage =
   | { at: "ready"; view: View }
   | { at: "camera"; view: View }
   | { at: "working"; view: View }
-  | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource }
+  | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null }
   | { at: "error"; view: View; message: string };
 
 /** Posture check: photo → joints → lines over the photo → what's off → exercises. Only the numbers are saved. */
@@ -75,7 +77,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         setStage({ at: "error", view, message: "No full body found in that photo. Step back so you're head to feet in the frame, in good light, and try again." });
         return;
       }
-      setStage({ at: "result", view, url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, result: analyzePosture(found.body, view) });
+      setStage({ at: "result", view, url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, result: analyzePosture(found.body, view) });
     } catch (e) {
       setStage({ at: "error", view, message: e instanceof Error ? e.message : "Something went wrong reading the photo." });
     }
@@ -191,8 +193,17 @@ function GetReady({ view, onGo, onBack }: { view: View; onGo: () => void; onBack
 }
 
 function History({ logs }: { logs: LogEntry[] }) {
+  const { state } = useData();
+  const [open, setOpen] = useState<LogEntry | null>(null);
   return (
     <section className="posture-history" aria-label="Past checks">
+      {open?.posture?.world && (
+        <Body3D
+          world={open.posture.world}
+          findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
+          onClose={() => setOpen(null)}
+        />
+      )}
       <h3>Past checks</h3>
       <ul>
         {logs.slice(0, 8).map((l, i) => {
@@ -202,12 +213,26 @@ function History({ logs }: { logs: LogEntry[] }) {
             <li key={l.id}>
               <span className="mono">{formatDay(l.date, false)} · {l.posture!.view}</span>
               <span>{off.length ? off.map((f) => `${f.label} ${f.value}${trend(f, prev?.posture?.findings)}`).join(", ") : "Nothing stood out"}</span>
+              {l.posture!.world && <button className="link-btn posture-3d-link" onClick={() => setOpen(l)}>View in 3D</button>}
             </li>
           );
         })}
       </ul>
     </section>
   );
+}
+
+/** Flagged findings from the latest saved check of each other view, so the 3D figure shows front and side together. */
+function otherViews(logs: LogEntry[], view: View, before?: string): FindingInput[] {
+  const out: FindingInput[] = [];
+  for (const v of ["front", "side", "back"] as View[]) {
+    if (v === view) continue;
+    const last = logs
+      .filter((l) => l.kind === "posture" && l.posture?.view === v && (!before || l.date <= before))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
+    if (last?.posture) out.push(...last.posture.findings.filter((f) => f.severity !== "ok"));
+  }
+  return out;
 }
 
 /** "(was 3.4°)" when the same finding was measured last time. */
@@ -221,8 +246,9 @@ function Result({ stage, onRetake, onNext }: {
   onRetake: () => void;
   onNext: (v: View) => void;
 }) {
-  const { actions } = useData();
+  const { state, actions } = useData();
   const { result, view } = stage;
+  const [show3d, setShow3d] = useState(false);
   const [focus, setFocus] = useState<Finding | null>(null);
   const [saved, setSaved] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -242,7 +268,12 @@ function Result({ stage, onRetake, onNext }: {
       kind: "posture",
       title: `Posture check · ${view}`,
       note: work.length ? work.map((f) => `${f.label}: ${f.detail} (${f.value})`).join(" ") : "Nothing stood out.",
-      posture: { view, source: stage.source, findings: result.findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail })) },
+      posture: {
+        view,
+        source: stage.source,
+        findings: result.findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail })),
+        ...(stage.world ? { world: stage.world } : {}),
+      },
     });
     setSaved(true);
   }
@@ -255,10 +286,16 @@ function Result({ stage, onRetake, onNext }: {
 
   return (
     <>
+      {show3d && stage.world && (
+        <Body3D world={stage.world} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+      )}
       <figure className="posture-figure">
         <img src={stage.url} alt={`Your ${view} photo with alignment lines`} />
         <Overlay w={stage.w} h={stage.h} body={stage.body} result={result} focus={focus} />
       </figure>
+      {stage.world && result.findings.length > 0 && (
+        <button className="posture-3d-btn" onClick={() => setShow3d(true)}>See muscles and skeleton in 3D</button>
+      )}
       {stage.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
 

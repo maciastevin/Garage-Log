@@ -80,7 +80,8 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
   // One next thing per screen: only the first unfinished, single-day session gets the amber action.
   const open = (s: PlanItem) => s.status !== "skipped" && !doneOn(s, date, state.logs);
   const nextId = sessions.find((s) => s.area !== "Morning" && s.start === s.end && open(s))?.id ?? sessions.find(open)?.id;
-  const phaseName = phase?.title.replace(/^Phase \d+ · /, "");
+  // "Starter block · 4 weeks" → "Starter block": the line already says "week 2 of 4".
+  const phaseName = phase?.title.replace(/^Phase \d+ · /, "").replace(/ · \d+ weeks?$/, "");
   const raceDays = nextRace ? daysBetween(date, nextRace.start) : null;
   const [openRow, setOpenRow] = useState<string | null>(null);
 
@@ -95,7 +96,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
           <p className="eyebrow">
             {formatDay(date)}
             {phaseName ? ` · ${phaseName}` : ""}
-            {phase ? ` ${daysBetween(phase.start, date) + 1}/${daysBetween(phase.start, phase.end) + 1}` : ""}
+            {phase ? ` · ${phaseProgress(phase.start, phase.end, date)}` : ""}
           </p>
           <h1>{date === today ? "Today" : date < today ? "Past day" : "Upcoming"}</h1>
         </div>
@@ -154,6 +155,13 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <AskClaude />
     </section>
   );
+}
+
+/** "Week 2 of 4" for a phase made of whole weeks, otherwise "day 10 of 30". */
+function phaseProgress(start: string, end: string, date: string): string {
+  const total = daysBetween(start, end) + 1;
+  const day = daysBetween(start, date) + 1;
+  return total % 7 === 0 ? `week ${Math.ceil(day / 7)} of ${total / 7}` : `day ${day} of ${total}`;
 }
 
 /** Mon–Sun strip: tap a day to see it; the dot shows done / some done / planned / missed / rest. */
@@ -253,7 +261,7 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
         )}
         <button className="tile" onClick={() => onOpenFuel()}>
           <span className="eyebrow">Fuel</span>
-          <span className="tile-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft : `+${-kcalLeft}`) : Math.round(fuel.kcal)}</span>
+          <span className="tile-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft.toLocaleString("en-US") : `+${(-kcalLeft).toLocaleString("en-US")}`) : Math.round(fuel.kcal).toLocaleString("en-US")}</span>
           <span className="mono muted">
             {kcalLeft != null ? (kcalLeft >= 0 ? "kcal left" : "kcal over") : "kcal"} · {Math.round(fuel.proteinG)}
             {targets.proteinG ? `/${targets.proteinG}` : ""} g protein

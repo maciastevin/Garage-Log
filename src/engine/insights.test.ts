@@ -38,7 +38,14 @@ describe("progress insights", () => {
 
   it("gives up to three sentences: week, strength, weight", () => {
     const s = progressInsights({ logs, items, exercises: [hack, pull], today, weightUnit: "lb", distanceUnit: "mi" });
-    expect(s).toEqual(["1 of 2 sessions done this week.", "Pull-ups up 1 rep per set in 2 weeks.", "Weight down 2.3 lb in 2 weeks (7-day average)."]);
+    expect(s).toEqual(["On track: 1 done, 1 still to come this week.", "Pull-ups up 1 rep per set in 2 weeks.", "Weight down 1.4 lb vs a week ago (7-day average)."]);
+  });
+  it("says how far behind, judged on sessions due by today", () => {
+    const behind = [
+      { id: "x", kind: "session", title: "Pull", area: "Strength", start: "2026-12-14", end: "2026-12-14", status: "todo" },
+      { id: "y", kind: "session", title: "Run", area: "Run", start: "2026-12-18", end: "2026-12-18", status: "todo" },
+    ] as unknown as Parameters<typeof progressInsights>[0]["items"];
+    expect(progressInsights({ logs: [], items: behind, exercises: [], today, weightUnit: "lb", distanceUnit: "mi" })[0]).toBe("1 behind: 0 of 1 sessions due so far are done, 1 still to come.");
   });
 
   it("measures the 7-day average change", () => {

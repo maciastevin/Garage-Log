@@ -75,7 +75,11 @@ describe("weekCompletion", () => {
       { id: "rev", kind: "session", status: "todo", start: "2026-12-06", end: "2026-12-06", area: "Review" },
       { id: "sk", kind: "session", status: "skipped", start: "2026-12-03", end: "2026-12-03" },
     ] as PlanItem[];
-    expect(weekCompletion(items, [log({ itemId: "b" })], "2026-12-02")).toEqual({ done: 2, planned: 3 });
+    expect(weekCompletion(items, [log({ itemId: "b" })], "2026-12-02")).toEqual({ done: 2, planned: 3, due: 2 });
+  });
+  it("counts only training days, not meals or weigh-ins", () => {
+    const logs = [log({ date: "2026-12-01", kind: "meal" }), log({ date: "2026-12-01", kind: "weigh-in" }), log({ date: "2026-12-02", kind: "strength" }), log({ date: "2026-12-03", kind: "readiness" })];
+    expect([...activeDays(logs, [])]).toEqual(["2026-12-02"]);
   });
 });
 

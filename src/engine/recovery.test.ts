@@ -61,3 +61,17 @@ describe("movement (steps and calories)", () => {
     expect(burnLine(1900, undefined, 600, true)).toBeNull();
   });
 });
+
+describe("recovery verdict", () => {
+  const day = (date: string, x: Partial<RecoveryDay>) => ({ id: date, date, ...x });
+  it("says normal when nothing is off", () => {
+    expect(recoveryNote([day("2026-12-09", { sleepH: 7.4, hrvAvg: 37, hrvWeeklyAvg: 33, hrvStatus: "BALANCED", restingHr: 56 })], "2026-12-09")!.verdict).toBe("Recovery looks normal: train as planned.");
+  });
+  it("flags HRV well under the week and short sleep", () => {
+    const n = recoveryNote([day("2026-12-07", { sleepH: 5.4, hrvAvg: 26, hrvWeeklyAvg: 33, hrvStatus: "BALANCED", restingHr: 57 })], "2026-12-07")!;
+    expect(n.flags).toHaveLength(2);
+    expect(n.flags[0]).toMatch(/HRV 26 is well under your 7-day 33/);
+    expect(n.flags[1]).toMatch(/Under 6 hours/);
+    expect(n.verdict).toBe("Recovery looks low today. Go a little easier.");
+  });
+});

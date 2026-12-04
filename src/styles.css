@@ -310,8 +310,8 @@ button.danger { color: var(--danger); }
 .chart .target-line { stroke: var(--q-endurance); stroke-width: 1.5; stroke-dasharray: 6 6; }
 .headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 .headline-num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-3xl); line-height: 1; font-variant-numeric: tabular-nums; }
-.headline-unit { font-family: var(--font-mono); font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-.projection { font-family: var(--font-mono); font-size: var(--fs-sm); letter-spacing: 0.04em; text-transform: uppercase; color: var(--q-endurance); }
+.headline-unit { font-family: var(--font-mono); font-size: var(--fs-sm); letter-spacing: 0.02em; color: var(--muted); }
+.projection { font-family: var(--font-mono); font-size: var(--fs-sm); letter-spacing: 0.02em; color: var(--q-endurance); }
 .card.link { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; display: block; }
 .card.link .chev { color: var(--muted); }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

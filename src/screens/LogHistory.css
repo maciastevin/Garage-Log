@@ -25,3 +25,10 @@
 .week-grid .grid-week { font-size: var(--fs-xs); letter-spacing: 0.02em; }
 .week-grid .grid-note { font-size: var(--fs-xs); letter-spacing: 0.04em; }
 .week-grid .grid-total { font-size: var(--fs-xs); letter-spacing: 0.02em; }
+
+/* "All": meals and readiness as one quiet summary under the day's training */
+.day-summary { margin: 8px 0 0; display: grid; gap: 4px; }
+.day-summary-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; background: transparent; border: 1px dashed var(--line); border-radius: var(--radius-md); text-align: left; font-weight: 600; }
+.day-summary-row .mono { font-size: var(--fs-sm); }
+.day-summary-row .chev { color: var(--muted); font-size: var(--fs-lg); }
+.day-summary-line { margin: 0; padding: 0 14px; font-size: var(--fs-sm); }

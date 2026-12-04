@@ -64,3 +64,5 @@ A title containing "test" or "re-test" prescribes a max test for Bodyweight Meth
 (`src/engine/session.ts`, tested in `session.test.ts`.)
 
 - Weekly check-in (app rule, not from the program): shows on Sunday, and Monday if missed, only when the week had something logged in it (a brand-new user gets none until there is a week to review).
+- Garmin recovery (app rule, not from the program): the readiness card leads with one verdict. Flags: HRV status low/poor/unbalanced, or HRV under 85% of its 7-day average; resting HR 5+ above the previous week; under 6 hours of sleep. No flags → "Recovery looks normal: train as planned"; one → "train, but don't push extra"; two or more → "go a little easier". Advice only; the check's answers still set the day.
+- Progress "How it's going" (app rule): judged on sessions due so far (past days, and today's once done), not the whole week. Training days count lifts, runs, mobility and benchmarks only. Weight change = 7-day average now vs a week ago, the same number Fuel shows.

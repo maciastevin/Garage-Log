@@ -74,7 +74,9 @@ export function ReadinessCard({ date }: { date: string }) {
     try {
       const readiness: Readiness = { feel: r.feel, pain: r.pain ?? "none", sleepH: r.sleepH, painWhere: r.pain !== "none" ? r.painWhere?.trim() || undefined : undefined };
       const a = adviceFor(readiness);
-      const title = `Readiness ${a.intensity}%${readiness.sleepH ? ` · ${readiness.sleepH} h sleep` : ""}${readiness.pain !== "none" ? ` · pain: ${readiness.pain}` : ""}`;
+      // Say what the check decided ("full session"), not a bare percentage.
+      const plan = a.intensity === 100 && !a.kgOff ? "full session" : a.intensity === 60 ? "easy day (about 60%)" : a.intensity === 85 ? "a bit lighter (about 85%)" : "a bit lighter";
+      const title = `Readiness: ${plan}${readiness.sleepH ? ` · ${readiness.sleepH} h sleep` : ""}${readiness.pain !== "none" ? ` · pain: ${readiness.pain}` : ""}`;
       if (saved) await actions.updateLog(saved.id, { readiness, title });
       else await actions.addLog({ date, kind: "readiness", title, readiness });
       setEditing(false);
@@ -101,7 +103,7 @@ export function ReadinessCard({ date }: { date: string }) {
       <p className="eyebrow">Before you train</p>
       <h3 className="coach-title">How are you today?</h3>
       {garmin && <GarminLine note={garmin} />}
-      <Chips label="Sleep" options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
+      <Chips label={garmin?.day.sleepH != null && r.sleepH === sleepChip(garmin.day.sleepH) ? "Sleep · filled from Garmin" : "Sleep"} options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
       <Chips label="Energy" options={FEEL} value={r.feel} onPick={(v) => setR({ ...r, feel: v })} />
       <Chips label="Pain or a weird feeling" options={PAIN} value={r.pain} onPick={(v) => setR({ ...r, pain: v })} />
       {r.pain && r.pain !== "none" && (
@@ -118,6 +120,7 @@ export function ReadinessCard({ date }: { date: string }) {
 function GarminLine({ note }: { note: NonNullable<ReturnType<typeof recoveryNote>> }) {
   return (
     <div className="garmin-line">
+      <p className={note.flags.length ? "garmin-verdict warn-text" : "garmin-verdict"}>{note.verdict}</p>
       <p className="mono muted">{note.line}</p>
       {note.flags.map((f) => <p key={f} className="coach-why warn-text">{f}</p>)}
     </div>

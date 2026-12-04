@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-anatomy-walk",
+    date: "2026-12-04",
+    title: "Watch your posture walk",
+    items: [
+      "Walking: the 3D figure walks in place with your standing posture, plus the changes your findings are linked with: a hip that drops, a knee that caves in, knees that snap back. The strip under it says what's happening in each step. Slow and Exaggerate help you see it.",
+      "Bone offsets: how many centimetres your head, shoulders, hips and knees sit from the textbook stack, with amber lines on the figure. Add your height in Settings for true centimetres.",
+      "Pain and causes: where each pattern commonly causes pain (red markers on the figure) and the usual reasons it develops.",
+      "More accurate body: shoulder blades and collarbones follow each shoulder, and the lower back and neck bend smoothly instead of moving as blocks.",
+    ],
+  },
+  {
     id: "2026-12-04-anatomy-fused",
     date: "2026-12-04",
     title: "3D figure built from your front and side checks",

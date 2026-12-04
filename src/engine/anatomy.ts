@@ -295,7 +295,8 @@ function frameOf(primary: Vec3, secondary: Vec3): [Vec3, Vec3, Vec3] {
 /**
  * One rigid move + uniform scale per body segment that carries the anatomy model onto your joints:
  * x' = to + k·R·(x − from), as a column-major 4×4 (three.js Matrix4.fromArray order).
- * Trunk, pelvis and legs follow your joints. Neck and head pivot on the seventh neck vertebra so they stay attached;
+ * Trunk, pelvis and legs follow your joints. Each shoulder girdle turns on its collarbone joint to reach your shoulder.
+ * Neck and head pivot on the seventh neck vertebra so they stay attached;
  * feet hang flat from the ankles; arms hang relaxed from your shoulder points (arm position in a photo says nothing
  * about posture and is the least reliable part).
  */
@@ -341,12 +342,95 @@ export function segmentTransforms(model: Record<string, Vec3>, measured: Vec3[])
     out[`shank-${s}`] = limb(`knee-${s}`, `ankle-${s}`, footM, footP);
     const shankK = len(sub(P(`ankle-${s}`), P(`knee-${s}`))) / len(sub(M(`ankle-${s}`), M(`knee-${s}`)));
     out[`foot-${s}`] = make(M(`ankle-${s}`), P(`ankle-${s}`), frameOf(footM, UP), frameOf(footP, UP), shankK);
+    // Shoulder girdle (collarbone, shoulder blade, rotator cuff, pec minor): turns about the sternoclavicular joint
+    // so the model's shoulder points where yours is. That's what shows a dropped or rounded shoulder.
+    const scP = transformPoint(out.trunk, M(`sc-${s}`));
+    const dm = apply(trunkR, sub(M(`shoulder-${s}`), M(`sc-${s}`)));
+    const dp = sub(P(`shoulder-${s}`), scP);
+    const gk = Math.min(1.25, Math.max(0.8, len(dp) / (len(dm) * trunkK || 1))) * trunkK;
+    out[`girdle-${s}`] = pack(mulR(rotBetween(dm, dp), trunkR), M(`sc-${s}`), scP, gk);
     const arm = pack(trunkR, M(`shoulder-${s}`), P(`shoulder-${s}`), trunkK);
     out[`upperArm-${s}`] = arm;
     out[`forearm-${s}`] = arm;
     out[`pelvis-${s}`] = out.pelvis;
   }
   return out;
+}
+
+const mulR = (A: number[][], B: number[][]) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]));
+
+/** Shortest rotation taking direction a onto direction b (3×3, rows). */
+function rotBetween(a: Vec3, b: Vec3): number[][] {
+  const u = norm(a), v = norm(b);
+  const c = dot(u, v), ax = cross(u, v), sn = len(ax);
+  if (sn < 1e-9) return c > 0 ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : rotAxis(norm(cross(u, Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), 180);
+  return rotAxis(mul(ax, 1 / sn), (Math.atan2(sn, c) * 180) / Math.PI);
+}
+
+/** Rotation about a unit axis by deg degrees (right-hand rule), 3×3 rows. */
+export function rotAxis(k: Vec3, deg: number): number[][] {
+  const r = (deg * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), t = 1 - c;
+  const [x, y, z] = k;
+  return [
+    [t * x * x + c, t * x * y - s * z, t * x * z + s * y],
+    [t * x * y + s * z, t * y * y + c, t * y * z - s * x],
+    [t * x * z - s * y, t * y * z + s * x, t * z * z + c],
+  ];
+}
+
+/** Column-major 4×4 for a rotation of deg about `axis` through `point`. */
+export function rotateAbout(axis: Vec3, deg: number, point: Vec3): number[] {
+  const R = rotAxis(norm(axis), deg);
+  const t = sub(point, apply(R, point));
+  return [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, t[0], t[1], t[2], 1];
+}
+
+/** a·b for column-major 4×4s. */
+export function mat4Mul(a: number[], b: number[]): number[] {
+  const o = new Array(16).fill(0);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let v = 0;
+    for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k];
+    o[c * 4 + r] = v;
+  }
+  return o;
+}
+
+export const translate = (t: Vec3): number[] => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, t[0], t[1], t[2], 1];
+
+/** The segment a part moves with: the build file's, except the shoulder girdle, which turns on its own. */
+export function segmentFor(id: string, seg: string): string {
+  const [g, side] = id.split("-");
+  return side && ["clavicle", "scapula", "rotatorCuff", "pecMinor"].includes(g) ? `girdle-${side}` : seg;
+}
+
+/**
+ * Soft tissue that spans two segments bends between them instead of breaking at the seam: each vertex mixes two
+ * segment moves by its position. Lower back (spine, abs, obliques, erectors, QL, lats) mixes pelvis → trunk between
+ * the hip joints and the first lumbar vertebra; upper traps, levator scapulae and splenius mix neck → trunk/girdle
+ * around C7; the chest mixes trunk → girdle from the breastbone out. Returns null for parts that move as one piece.
+ * The weight is the share of segment `b`.
+ */
+export function skinWeights(id: string, seg: string, pos: ArrayLike<number>, joints: Record<string, Vec3>): { a: string; b: string; w: Float32Array } | null {
+  const [g, side] = id.split("-");
+  const n = pos.length / 3;
+  const w = new Float32Array(n);
+  const ramp = (v: number, lo: number, hi: number) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
+  const hipY = (joints["hip-left"][1] + joints["hip-right"][1]) / 2;
+  const l1 = joints.l1[1], c7 = joints.c7[1];
+  if (["spine", "abs", "oblique", "erector", "ql", "lat"].includes(g)) {
+    for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], hipY + 0.02, l1 + 0.02);
+    return { a: g === "ql" && side ? `pelvis-${side}` : "pelvis", b: "trunk", w };
+  }
+  if (["upperTrap", "levatorScap", "splenius"].includes(g) && side) {
+    for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], c7 + 0.06, c7 - 0.03);
+    return { a: "neck", b: g === "splenius" ? "trunk" : `girdle-${side}`, w };
+  }
+  if (g === "pec" && side) {
+    for (let i = 0; i < n; i++) w[i] = ramp(Math.abs(pos[i * 3]), 0.05, 0.14);
+    return { a: seg, b: `girdle-${side}`, w };
+  }
+  return null;
 }
 
 /** Multiplies a point by a column-major 4×4 (for tests and pickers). */

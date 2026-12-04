@@ -200,6 +200,7 @@ function History({ logs }: { logs: LogEntry[] }) {
       {open?.posture?.world && (
         <Body3D
           views={{ ...latestWorlds(state.logs, open.date), [open.posture.view]: open.posture.world }}
+          heightIn={state.settings.heightIn}
           findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
           onClose={() => setOpen(null)}
         />
@@ -297,7 +298,7 @@ function Result({ stage, onRetake, onNext }: {
   return (
     <>
       {show3d && stage.world && (
-        <Body3D views={{ ...latestWorlds(state.logs), [view]: stage.world }} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+        <Body3D views={{ ...latestWorlds(state.logs), [view]: stage.world }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
       )}
       <figure className="posture-figure">
         <img src={stage.url} alt={`Your ${view} photo with alignment lines`} />

@@ -134,6 +134,10 @@ for s in ("left", "right"):
     J[f"ear-{s}"] = centroid(joints_src[f"{s} temporal bone"])
 J["nose"] = (centroid(joints_src["left nasal bone"]) + centroid(joints_src["right nasal bone"])) / 2
 J["c7"] = centroid(joints_src["seventh cervical vertebra"])
+J["l1"] = centroid(joints_src["first lumbar vertebra"])
+for s in ("left", "right"):
+    cl = joints_src[f"{s} clavicle"]
+    J[f"sc-{s}"] = centroid(cl[np.abs(cl[:, 0]) <= np.abs(cl[:, 0]).min() + 0.012])  # medial end = sternoclavicular joint
 
 origin = (J["hip-left"] + J["hip-right"]) / 2
 Q = 1 / 30000.0  # int16 step: ~0.03 mm, range ±1.09 m around the hips

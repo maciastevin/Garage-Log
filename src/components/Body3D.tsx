@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fuseViews, muscleName, muscleStates, segmentTransforms, toScene, type FindingInput, type Vec3 } from "../engine/anatomy";
+import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
+import { activeDeviations, gaitDeviations, gaitPose, walkTransforms, type Deviation } from "../engine/gait";
+import { boneOffsets, cmPerUnit, effectsFor, painAnchor, painSpots, type PainSpot } from "../engine/postureEffects";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
 
 type Layer = "both" | "muscles" | "skeleton";
 type ViewName = "front" | "side" | "back";
+type Panel = "muscles" | "bones" | "pain";
 
-const COLORS = { bone: 0xe8e0d0, neutral: 0xb3705f, tight: 0xe0714f, weak: 0x6fa8e6 };
+const COLORS = { bone: 0xe8e0d0, neutral: 0xb3705f, tight: 0xe0714f, weak: 0x6fa8e6, pain: 0xff5a4a, offset: 0xf5b642 };
+const CYCLE_S = 1.15;
 
 /** public/anatomy/bp3d.json: BodyParts3D meshes, simplified and grouped (scripts/build-anatomy.py). */
 interface AnatomyFile {
@@ -25,27 +29,46 @@ function loadAnatomy(): Promise<AnatomyFile> {
   return anatomyFile;
 }
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+const spotId = (p: PainSpot) => `${p.area}-${p.side ?? "mid"}`;
 
-/**
- * 3D body view: a simplified skeleton and the main postural muscles placed on the joints MediaPipe estimated from the
- * photo, muscles coloured by what the posture findings suggest. three.js loads only when this opens.
- */
 /** Saved 3D joints per view (each 99 numbers). */
 export interface ViewWorlds { front?: number[]; back?: number[]; side?: number[] }
 
-export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findings: FindingInput[]; onClose: () => void }) {
+interface Api {
+  setLayer: (l: Layer) => void;
+  view: (v: ViewName) => void;
+  select: (id: string | null) => void;
+  setPanel: (p: Panel) => void;
+  setWalk: (w: { on: boolean; playing: boolean; slow: boolean; amp: number }) => void;
+  pickSpot: (id: string | null) => void;
+}
+
+/**
+ * 3D body view: a real anatomy model posed on your joints, muscles coloured by what the findings suggest. It can
+ * walk (carrying your posture and the gait changes your findings point to), show how far each bone sits from the
+ * reference body, and mark where these patterns commonly cause pain. three.js loads only when this opens.
+ */
+export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const api = useRef<{ setLayer: (l: Layer) => void; view: (v: ViewName) => void; select: (id: string | null) => void } | null>(null);
+  const api = useRef<Api | null>(null);
   const [layer, setLayer] = useState<Layer>("both");
+  const [panel, setPanel] = useState<Panel>("muscles");
   const [selected, setSelected] = useState<string | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
+  const [walk, setWalk] = useState({ on: false, playing: true, slow: false, amp: 1 });
+  const [caption, setCaption] = useState<Deviation[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "nogl">("loading");
   const states = useMemo(() => muscleStates(findings), [findings]);
+  const devs = useMemo(() => gaitDeviations(findings, states), [findings, states]);
+  const effects = useMemo(() => effectsFor(findings), [findings]);
+  const spots = useMemo(() => painSpots(effects), [effects]);
   const [model, setModel] = useState<AnatomyFile | null>(null);
   useEffect(() => { loadAnatomy().then(setModel).catch(() => setStatus("nogl")); }, []);
   // Each direction from the photo that sees it: left–right from the front, forward–back from the side.
   const fused = useMemo(() => model && fuseViews({
     front: views.front && toScene(views.front), back: views.back && toScene(views.back), side: views.side && toScene(views.side),
   }, model.joints), [model, views]);
+  const offsets = useMemo(() => (model && fused ? boneOffsets(fused.points, model.joints, fused.from, findings, cmPerUnit(model.joints, heightIn)) : []), [model, fused, findings, heightIn]);
   const flagged = Object.entries(states);
 
   useEffect(() => {
@@ -79,13 +102,15 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
       const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
       const file = model;
       const pts = fused.points;
-      const moves = segmentTransforms(file.joints, pts);
+      const standing = segmentTransforms(file.joints, pts);
       const hipMid = v3(pts[23]).add(v3(pts[24])).multiplyScalar(0.5);
       const shMid = v3(pts[11]).add(v3(pts[12])).multiplyScalar(0.5);
       const rightFlat = v3(pts[11]).sub(v3(pts[12])).setY(0).normalize();
       const fwdFlat = new THREE.Vector3().crossVectors(rightFlat, new THREE.Vector3(0, 1, 0)).normalize().negate();
       if (v3(pts[0]).sub(v3(pts[7]).add(v3(pts[8])).multiplyScalar(0.5)).dot(fwdFlat) < 0) fwdFlat.negate();
 
+      // Rigid parts take their segment's matrix on the GPU; parts that span two segments are blended per vertex.
+      interface Skinned { base: Float32Array; a: string; b: string; w: Float32Array }
       const meshes: InstanceType<typeof THREE.Mesh>[] = [];
       for (const part of file.parts) {
         const note = part.kind === "muscle" ? states[part.id] : undefined;
@@ -93,7 +118,9 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
         const pos = new Float32Array(q.length);
         for (let n = 0; n < q.length; n++) pos[n] = q[n] * file.q;
         const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        const seg = segmentFor(part.id, part.seg);
+        const skin = skinWeights(part.id, seg, pos, file.joints);
+        g.setAttribute("position", new THREE.BufferAttribute(skin ? pos.slice() : pos, 3));
         g.setIndex(new THREE.BufferAttribute(part.i32 ? new Uint32Array(bytes(part.idx)) : new Uint16Array(bytes(part.idx)), 1));
         g.computeVertexNormals();
         const mat = new THREE.MeshStandardMaterial({
@@ -101,35 +128,90 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
           roughness: part.kind === "bone" ? 0.5 : 0.62,
           metalness: 0,
           transparent: part.kind === "muscle",
-          emissive: note ? COLORS[note.state] : 0x000000,
-          emissiveIntensity: note ? 0.2 : 0,
         });
         const mesh = new THREE.Mesh(g, mat);
-        const m = moves[part.seg] ?? moves.trunk;
         mesh.matrixAutoUpdate = false;
-        mesh.matrix.fromArray(m);
-        mesh.userData = { id: part.id, kind: part.kind };
+        mesh.userData = { id: part.id, kind: part.kind, seg, skin: skin ? ({ base: pos, ...skin } as Skinned) : null };
         scene.add(mesh);
         meshes.push(mesh);
       }
 
+      // Pain markers: soft red spheres that ride on their segment.
+      const markerGeo = new THREE.SphereGeometry(0.028, 20, 14);
+      const markers = spots.map((p) => {
+        const a = painAnchor(p.area, p.side, file.joints);
+        const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: COLORS.pain, transparent: true, opacity: 0.75, depthTest: false }));
+        m.renderOrder = 10;
+        m.userData = { id: spotId(p), seg: a.seg, p: a.p };
+        m.visible = false;
+        scene.add(m);
+        return m;
+      });
+
+      // Bone offsets: amber line from where the bone would sit on the reference body to where yours sits.
+      const offsetGroup = new THREE.Group();
+      for (const o of offsets) {
+        if (o.unit !== "cm" || o.value < 0.5) continue;
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(o.from), v3(o.to)]), new THREE.LineBasicMaterial({ color: COLORS.offset, depthTest: false }));
+        line.renderOrder = 11;
+        const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: COLORS.offset, transparent: true, opacity: 0.45, depthTest: false }));
+        ghost.position.copy(v3(o.from));
+        ghost.renderOrder = 11;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: COLORS.offset, depthTest: false }));
+        dot.position.copy(v3(o.to));
+        dot.renderOrder = 11;
+        offsetGroup.add(line, ghost, dot);
+      }
+      offsetGroup.visible = false;
+      scene.add(offsetGroup);
+
       // Guides: a plumb line from between the ankles, and level lines at the shoulders and hips.
+      const guides = new THREE.Group();
       const ankle = v3(pts[27]).add(v3(pts[28])).multiplyScalar(0.5);
       const top = Math.max(...pts.map((p) => p[1])) + 0.12;
       const guide = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>) => {
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0.75 }));
         line.computeLineDistances();
-        scene.add(line);
+        guides.add(line);
       };
       guide(ankle.clone().setY(ankle.y - 0.05), ankle.clone().setY(top));
       for (const y of [shMid.y, hipMid.y]) {
         const c = new THREE.Vector3(ankle.x, y, ankle.z);
         guide(c.clone().addScaledVector(rightFlat, -0.32), c.clone().addScaledVector(rightFlat, 0.32));
       }
+      scene.add(guides);
+      const floorY = Math.min(...pts.map((p) => p[1])) - 0.02;
       const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 48), new THREE.MeshBasicMaterial({ color: 0x2a2d33, transparent: true, opacity: 0.8 }));
       floor.rotation.x = -Math.PI / 2;
-      floor.position.set(ankle.x, Math.min(...pts.map((p) => p[1])) - 0.02, ankle.z);
+      floor.position.set(ankle.x, floorY, ankle.z);
       scene.add(floor);
+
+      const tmp = new THREE.Vector3();
+      const pose = (moves: Record<string, number[]>) => {
+        const m = (seg: string) => moves[seg] ?? moves.trunk;
+        for (const mesh of meshes) {
+          const { seg, skin } = mesh.userData as { seg: string; skin: Skinned | null };
+          if (!skin) { mesh.matrix.fromArray(m(seg)); continue; }
+          mesh.matrix.identity();
+          const A = m(skin.a), B = m(skin.b);
+          const attr = mesh.geometry.getAttribute("position") as InstanceType<typeof THREE.BufferAttribute>;
+          const out = attr.array as Float32Array, base = skin.base;
+          for (let i = 0, n = skin.w.length; i < n; i++) {
+            const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2], w = skin.w[i], u = 1 - w;
+            out[i * 3] = u * (A[0] * x + A[4] * y + A[8] * z + A[12]) + w * (B[0] * x + B[4] * y + B[8] * z + B[12]);
+            out[i * 3 + 1] = u * (A[1] * x + A[5] * y + A[9] * z + A[13]) + w * (B[1] * x + B[5] * y + B[9] * z + B[13]);
+            out[i * 3 + 2] = u * (A[2] * x + A[6] * y + A[10] * z + A[14]) + w * (B[2] * x + B[6] * y + B[10] * z + B[14]);
+          }
+          attr.needsUpdate = true;
+          mesh.geometry.computeVertexNormals();
+          mesh.geometry.computeBoundingSphere();
+        }
+        for (const mk of markers) {
+          const { seg, p } = mk.userData as { seg: string; p: Vec3 };
+          mk.position.copy(tmp.fromArray(transformPoint(m(seg), p)));
+        }
+      };
+      pose(standing);
 
       const target = hipMid.clone().add(new THREE.Vector3(0, -0.05, 0));
       const controls = new OrbitControls(camera, renderer.domElement);
@@ -158,25 +240,67 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
 
       let current: Layer = "both";
       let picked: string | null = null;
+      let pickedSpot: string | null = null;
+      let curPanel: Panel = "muscles";
+      let walkState = { on: false, playing: true, slow: false, amp: 1 };
       const paint = () => {
         for (const m of meshes) {
           const { id, kind } = m.userData as { id: string; kind: string };
           m.visible = current === "both" || (current === "muscles" ? kind === "muscle" : kind === "bone");
           const mm = m.material as InstanceType<typeof THREE.MeshStandardMaterial>;
           if (kind === "muscle") {
-            mm.opacity = current === "both" ? (states[id] ? 0.95 : 0.5) : 1;
+            const dim = curPanel !== "muscles";
+            mm.opacity = current === "both" ? (states[id] && !dim ? 0.95 : dim ? 0.35 : 0.5) : 1;
             mm.depthWrite = mm.opacity === 1;
           }
           const sel = picked != null && id === picked;
-          mm.emissive.setHex(sel ? 0xffffff : states[id] ? COLORS[states[id].state] : 0x000000);
+          mm.emissive.setHex(sel ? 0xffffff : states[id] && curPanel === "muscles" ? COLORS[states[id].state] : 0x000000);
           mm.emissiveIntensity = sel ? 0.35 : states[id] ? 0.18 : 0;
         }
+        for (const mk of markers) {
+          mk.visible = curPanel === "pain";
+          const on = pickedSpot === (mk.userData as { id: string }).id;
+          mk.scale.setScalar(on ? 1.6 : 1);
+          (mk.material as InstanceType<typeof THREE.MeshBasicMaterial>).opacity = pickedSpot && !on ? 0.35 : 0.8;
+        }
+        offsetGroup.visible = curPanel === "bones" && !walkState.on;
+        guides.visible = !walkState.on;
         render();
+      };
+
+      // Walking: in place, like a treadmill.
+      let raf = 0, t = 0, last = 0, lastCap = "";
+      const frame = (now: number) => {
+        raf = 0;
+        if (!walkState.on) return;
+        const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+        last = now;
+        if (walkState.playing) t = (t + dt / (CYCLE_S * (walkState.slow ? 2.4 : 1))) % 1;
+        pose(walkTransforms(standing, file.joints, pts, gaitPose(t, devs, walkState.amp)));
+        const act = activeDeviations(t, devs);
+        const key = act.map((d) => d.text).join("|");
+        if (key !== lastCap) { lastCap = key; setCaption(act); }
+        // Markers pulse while walking.
+        const pulse = 1 + 0.18 * Math.sin(now / 160);
+        for (const mk of markers) if (mk.visible) mk.scale.setScalar((pickedSpot === (mk.userData as { id: string }).id ? 1.6 : 1) * pulse);
+        render();
+        if (walkState.playing) raf = requestAnimationFrame(frame);
+      };
+      const setWalkApi = (w: typeof walkState) => {
+        const was = walkState.on;
+        walkState = w;
+        if (raf) cancelAnimationFrame(raf), (raf = 0);
+        if (w.on) { last = 0; raf = requestAnimationFrame(frame); }
+        else if (was) { pose(standing); setCaption([]); lastCap = ""; t = 0; }
+        paint();
       };
       api.current = {
         setLayer: (l) => { current = l; paint(); },
         view,
         select: (id) => { picked = id; paint(); },
+        setPanel: (p) => { curPanel = p; paint(); },
+        setWalk: setWalkApi,
+        pickSpot: (id) => { pickedSpot = id; paint(); },
       };
 
       // Tap a muscle or bone to name it (ignore drags).
@@ -187,6 +311,8 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
         if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
         const r = renderer.domElement.getBoundingClientRect();
         ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+        const spotHit = ray.intersectObjects(markers.filter((m) => m.visible), false)[0];
+        if (spotHit) { setSpot((spotHit.object.userData as { id: string }).id); return; }
         const hit = ray.intersectObjects(meshes.filter((m) => m.visible), false)[0];
         const id = hit ? (hit.object.userData as { id: string }).id : null;
         setSelected(id);
@@ -199,36 +325,46 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
       paint();
       setStatus("ready");
       cleanup = () => {
+        if (raf) cancelAnimationFrame(raf);
         ro.disconnect();
         controls.dispose();
         renderer.domElement.removeEventListener("pointerdown", onDown);
         renderer.domElement.removeEventListener("pointerup", onUp);
-        for (const m of meshes) { m.geometry.dispose(); (m.material as InstanceType<typeof THREE.Material>).dispose(); }
+        scene.traverse((o) => {
+          const m = o as InstanceType<typeof THREE.Mesh>;
+          m.geometry?.dispose();
+          (m.material as InstanceType<typeof THREE.Material> | undefined)?.dispose?.();
+        });
         renderer.dispose();
         renderer.domElement.remove();
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [model, fused, states]);
+  }, [model, fused, states, devs, spots, offsets]);
 
-  useEffect(() => { api.current?.setLayer(layer); }, [layer]);
-  useEffect(() => { api.current?.select(selected); }, [selected]);
+  useEffect(() => { api.current?.setLayer(layer); }, [layer, status]);
+  useEffect(() => { api.current?.select(selected); }, [selected, status]);
+  useEffect(() => { api.current?.setPanel(panel); }, [panel, status]);
+  useEffect(() => { api.current?.setWalk(walk); }, [walk, status]);
+  useEffect(() => { api.current?.pickSpot(spot); }, [spot, status]);
 
   const info = selected ? { name: selected.startsWith("vertebra") ? "Spine (vertebra)" : selected.startsWith("rib") ? "Rib cage" : muscleName(selected), note: states[selected] } : null;
+  const spotInfo = spot ? spots.find((p) => spotId(p) === spot) : null;
+  const depthNote = fused?.from.depth !== "side";
 
   return (
     <div className="overlay body3d" role="dialog" aria-modal="true" aria-label="Muscles and skeleton in 3D">
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Posture check · 3D</p>
-          <h2>Muscles and skeleton</h2>
+          <h2>{walk.on ? "Walking" : "Muscles and skeleton"}</h2>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="body3d-stage" ref={host}>
         {status === "loading" && <p className="body3d-msg muted">Building your figure…</p>}
         {status === "nogl" && <p className="body3d-msg">3D can't run in this browser (WebGL is off). Open the app in your phone's browser to see it.</p>}
-        {info && (
+        {info && !walk.on && (
           <div className="body3d-info" role="status">
             <strong>{info.name}</strong>
             {info.note ? <span className={`body3d-tag ${info.note.state}`}>{info.note.state === "tight" ? "Likely tight" : "Likely weak"}</span> : null}
@@ -236,27 +372,49 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
             <button className="link-btn" onClick={() => setSelected(null)}>Clear</button>
           </div>
         )}
+        {spotInfo && panel === "pain" && !walk.on && (
+          <div className="body3d-info" role="status">
+            <strong>{spotInfo.name}</strong>
+            <span className="muted">{spotInfo.why}</span>
+            <button className="link-btn" onClick={() => setSpot(null)}>Clear</button>
+          </div>
+        )}
       </div>
+      {walk.on && status === "ready" && (
+        <div className="body3d-gait" aria-live="polite">
+          {devs.length ? devs.map((d) => (
+            <p key={d.text} className={caption.includes(d) ? "on" : ""}>{d.text}</p>
+          )) : <p className="on">Nothing in your checks changes how you walk: this is a typical step, carrying your standing posture.</p>}
+        </div>
+      )}
       <div className="body3d-controls">
+        <div className="body3d-row" role="group" aria-label="Pose">
+          <button className={!walk.on ? "chip on" : "chip"} aria-pressed={!walk.on} onClick={() => setWalk({ ...walk, on: false })}>Standing</button>
+          <button className={walk.on ? "chip on" : "chip"} aria-pressed={walk.on} onClick={() => setWalk({ ...walk, on: true, playing: true })}>Walking</button>
+          {walk.on && <>
+            <button className="chip" onClick={() => setWalk({ ...walk, playing: !walk.playing })}>{walk.playing ? "Pause" : "Play"}</button>
+            <button className={walk.slow ? "chip on" : "chip"} aria-pressed={walk.slow} onClick={() => setWalk({ ...walk, slow: !walk.slow })}>Slow</button>
+            {devs.length > 0 && <button className={walk.amp > 1 ? "chip on" : "chip"} aria-pressed={walk.amp > 1} onClick={() => setWalk({ ...walk, amp: walk.amp > 1 ? 1 : 2.5 })}>Exaggerate</button>}
+          </>}
+        </div>
         <div className="body3d-row" role="group" aria-label="Turn to">
           {(["front", "side", "back"] as ViewName[]).map((v) => (
             <button key={v} className="chip" onClick={() => api.current?.view(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
           ))}
-        </div>
-        <div className="body3d-row" role="group" aria-label="Show">
+          <span className="body3d-sep" aria-hidden="true" />
           {(["both", "muscles", "skeleton"] as Layer[]).map((l) => (
             <button key={l} className={layer === l ? "chip on" : "chip"} aria-pressed={layer === l} onClick={() => setLayer(l)}>
               {l === "both" ? "Both" : l === "muscles" ? "Muscles" : "Skeleton"}
             </button>
           ))}
         </div>
-        <p className="muted body3d-note">
-          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
-          {" "}{fused ? `left–right from your ${fused.from.lateral === "model" ? "(no front check yet)" : `${fused.from.lateral} check`}, forward–back from ${fused.from.depth === "side" ? "your side check" : "a neutral stance (add a side check to see it)"}` : "loading"}
-          {fused && fused.tilt > 0 ? `, ${fused.tilt}° of phone tilt levelled out` : ""}. Arms are shown relaxed.
-          Colours show likely patterns, not a diagnosis.
-        </p>
-        {flagged.length > 0 ? (
+        <div className="body3d-tabs" role="tablist" aria-label="Details">
+          {([["muscles", "Muscles"], ["bones", "Bone offsets"], ["pain", "Pain and causes"]] as [Panel, string][]).map(([p, label]) => (
+            <button key={p} role="tab" aria-selected={panel === p} className={panel === p ? "body3d-tab on" : "body3d-tab"} onClick={() => setPanel(p)}>{label}</button>
+          ))}
+        </div>
+
+        {panel === "muscles" && (flagged.length > 0 ? (
           (["tight", "weak"] as const).filter((st) => flagged.some(([, n]) => n.state === st)).map((st) => (
             <section key={st} aria-label={st === "tight" ? "Likely tight" : "Likely weak"}>
               <h3 className="body3d-h"><span className={`body3d-dot ${st}`} aria-hidden="true" /> {st === "tight" ? "Likely tight: stretch and release" : "Likely weak: strengthen"}</h3>
@@ -273,7 +431,56 @@ export function Body3D({ views, findings, onClose }: { views: ViewWorlds; findin
           ))
         ) : (
           <p className="muted">Nothing flagged in this check, so every muscle shows neutral.</p>
+        ))}
+
+        {panel === "bones" && (
+          <section aria-label="Bone offsets">
+            <p className="muted body3d-note">Where your bones sit compared with the reference body scaled to your size{heightIn ? "" : " (add your height in Settings for true centimetres)"}. Amber lines in the standing view run from where the bone would sit to where yours does.</p>
+            <ul className="body3d-offsets">
+              {offsets.map((o) => (
+                <li key={o.id} className={o.severity && o.severity !== "ok" ? `flag ${o.severity}` : ""}>
+                  <span>{o.label}</span>
+                  <strong className="mono">{o.value === 0 ? "0" : o.value} {o.unit}</strong>
+                  <span className="muted">{o.text}</span>
+                </li>
+              ))}
+            </ul>
+            {depthNote && <p className="muted body3d-note">Add a side check to measure head, shoulder and hip position front to back.</p>}
+            {fused?.from.lateral === "model" && <p className="muted body3d-note">Add a front or back check to measure left–right offsets.</p>}
+          </section>
         )}
+
+        {panel === "pain" && (effects.length > 0 ? (
+          <>
+            {effects.map((e) => (
+              <section key={e.key + e.label} className="body3d-effect" aria-label={e.label}>
+                <h3 className="body3d-h"><span className={`body3d-dot sev-${e.severity}`} aria-hidden="true" /> {e.label}</h3>
+                <p className="body3d-sub">Can lead to pain at</p>
+                <ul className="body3d-legend">
+                  {e.spots.map((p) => (
+                    <li key={spotId(p)}>
+                      <button className={spot === spotId(p) ? "body3d-item on" : "body3d-item"} aria-pressed={spot === spotId(p)} onClick={() => setSpot(spot === spotId(p) ? null : spotId(p))}>
+                        <span className="body3d-pain-dot" aria-hidden="true" /> {p.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <p className="body3d-sub">Common causes</p>
+                <ul className="body3d-causes">{e.causes.map((c) => <li key={c}>{c}</li>)}</ul>
+              </section>
+            ))}
+            <p className="muted body3d-note">These are places this pattern often shows up, not a diagnosis. Sharp pain, pain that spreads down an arm or leg, or numbness or tingling: see a physio or doctor.</p>
+          </>
+        ) : (
+          <p className="muted">Nothing flagged, so no pain areas to watch for from this check.</p>
+        ))}
+
+        <p className="muted body3d-note">
+          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
+          {" "}{fused ? `left–right from your ${fused.from.lateral === "model" ? "(no front check yet)" : `${fused.from.lateral} check`}, forward–back from ${fused.from.depth === "side" ? "your side check" : "a neutral stance (add a side check to see it)"}` : "loading"}
+          {fused && fused.tilt > 0 ? `, ${fused.tilt}° of phone tilt levelled out` : ""}. Arms are shown relaxed when standing.
+          {walk.on ? " Walking is a simulation: a typical step, plus the changes your findings are commonly linked with." : ""} Colours show likely patterns, not a diagnosis.
+        </p>
         <p className="muted body3d-credit">Anatomy: BodyParts3D, © 2008 Life Science Integrated Database Center, CC BY-SA 2.1 Japan.</p>
       </div>
     </div>

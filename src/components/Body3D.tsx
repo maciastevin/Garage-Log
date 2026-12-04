@@ -223,19 +223,47 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
       offsetGroup.visible = false;
       scene.add(offsetGroup);
 
-      // Guides: a plumb line from between the ankles, and level lines at the shoulders and hips.
+      // Guides, drawn over the body like the lines on the photo: a plumb line straight up from between the ankles,
+      // level lines at shoulder and hip height, and your own shoulder and hip lines in amber beside them, so a tilt
+      // or a lean reads against the reference instead of hiding behind the figure.
       const guides = new THREE.Group();
       const ankle = v3(pts[27]).add(v3(pts[28])).multiplyScalar(0.5);
       const top = Math.max(...pts.map((p) => p[1])) + 0.12;
-      const guide = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>) => {
-        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0.75 }));
-        line.computeLineDistances();
-        guides.add(line);
+      // Real thickness (thin rods), since WebGL lines are one pixel wide on a phone.
+      const white = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false });
+      const amber = new THREE.MeshBasicMaterial({ color: COLORS.offset, depthTest: false });
+      const rod = new THREE.CylinderGeometry(1, 1, 1, 8, 1);
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      const bar = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>, r: number, mat: InstanceType<typeof THREE.Material>) => {
+        const m = new THREE.Mesh(rod, mat);
+        const d = b.clone().sub(a);
+        m.scale.set(r, d.length(), r);
+        m.position.copy(a).addScaledVector(d, 0.5);
+        m.quaternion.setFromUnitVectors(yAxis, d.normalize());
+        m.renderOrder = 12;
+        guides.add(m);
       };
-      guide(ankle.clone().setY(ankle.y - 0.05), ankle.clone().setY(top));
-      for (const y of [shMid.y, hipMid.y]) {
-        const c = new THREE.Vector3(ankle.x, y, ankle.z);
-        guide(c.clone().addScaledVector(rightFlat, -0.32), c.clone().addScaledVector(rightFlat, 0.32));
+      const dashedBar = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>) => {
+        const len = a.distanceTo(b), n = Math.max(1, Math.round(len / 0.05));
+        for (let i = 0; i < n; i++) bar(a.clone().lerp(b, i / n), a.clone().lerp(b, (i + 0.6) / n), 0.0035, white);
+      };
+      dashedBar(ankle.clone().setY(ankle.y - 0.05), ankle.clone().setY(top));
+      for (const [l, r] of [[11, 12], [23, 24]] as const) {
+        const a = v3(pts[l]), b = v3(pts[r]);
+        const c = a.clone().add(b).multiplyScalar(0.5);
+        const half = a.distanceTo(b) / 2 + 0.08;
+        dashedBar(c.clone().addScaledVector(rightFlat, -half), c.clone().addScaledVector(rightFlat, half));
+        const d = b.clone().sub(a).normalize();
+        bar(a.clone().addScaledVector(d, -0.05), b.clone().addScaledVector(d, 0.05), 0.005, amber);
+      }
+      // Midline marks: the head (on the model, between the ears), between the shoulders, between the hips.
+      const headMid = v3(transformPoint(standing.head, file.joints["ear-left"])).add(v3(transformPoint(standing.head, file.joints["ear-right"]))).multiplyScalar(0.5);
+      const dotGeo = new THREE.SphereGeometry(0.014, 12, 8);
+      for (const p of [headMid, shMid, hipMid]) {
+        const m = new THREE.Mesh(dotGeo, amber);
+        m.position.copy(p);
+        m.renderOrder = 13;
+        guides.add(m);
       }
       scene.add(guides);
       // The floor sits under the posed feet (toe points from a front photo read low, so they can't set it).
@@ -595,7 +623,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
         ))}
 
         <p className="muted body3d-note">
-          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
+          White dashed lines: a plumb line straight up from between your ankles, and level lines at shoulder and hip height. Amber: your own shoulder and hip lines, and dots at the middle of your head, shoulders and hips. Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
           {" "}{fused ? `left–right from your ${fused.from.lateral === "model" ? "(no front check yet)" : `${fused.from.lateral} check`}, forward–back from ${fused.from.depth === "side" ? "your side check" : "a neutral stance (add a side check to see it)"}` : "loading"}
           {fused && fused.tilt > 0 ? `, ${fused.tilt}° of phone tilt levelled out` : ""}. Arms are shown relaxed when standing.
           {walk.on ? " Walking is a simulation: a typical step, plus the changes your findings are commonly linked with. Muscles glow orange while they work in a typical step; ones flagged weak glow less." : ""} Colours show likely patterns, not a diagnosis.

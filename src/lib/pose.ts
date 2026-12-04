@@ -1,3 +1,4 @@
+import { packImage } from "../engine/anatomy";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { bodyFromLandmarks, type Body } from "../engine/posture";
 import type { SampleLike } from "../data/backend";
@@ -70,7 +71,7 @@ function pixels(img: HTMLImageElement): ImageData {
   return ctx.getImageData(0, 0, c.width, c.height);
 }
 
-async function onDevice(img: HTMLImageElement): Promise<{ body: Body; world: { x: number; y: number; z: number }[] | null } | null> {
+async function onDevice(img: HTMLImageElement): Promise<{ body: Body; world: { x: number; y: number; z: number }[] | null; image: number[] } | null> {
   warmPose();
   const lm = await landmarker!;
   const res = lm.detect(pixels(img));
@@ -83,7 +84,7 @@ async function onDevice(img: HTMLImageElement): Promise<{ body: Body; world: { x
   if (!order.length) return null;
   const i = order[0][1];
   const body = bodyFromLandmarks(res.landmarks[i], img.naturalWidth, img.naturalHeight);
-  return body ? { body, world: res.worldLandmarks?.[i] ?? null } : null;
+  return body ? { body, world: res.worldLandmarks?.[i] ?? null, image: packImage(res.landmarks[i], img.naturalWidth, img.naturalHeight) } : null;
 }
 
 const POINTS = ["nose", "left_ear", "right_ear", "left_shoulder", "right_shoulder", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"] as const;
@@ -117,6 +118,8 @@ export interface Found {
   source: PoseSource;
   /** 3D joints in metres (MediaPipe world landmarks), on-device only. Drives the 3D body view. */
   world: { x: number; y: number; z: number }[] | null;
+  /** Photo landmarks (packImage), on-device only: what the 3D figure's left–right and height come from. */
+  image?: number[] | null;
 }
 
 export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<Found | null> {

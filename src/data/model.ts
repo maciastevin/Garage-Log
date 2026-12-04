@@ -172,6 +172,8 @@ export interface LogEntry {
     findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string }[];
     /** 3D joints from the photo (33 × x, y, z in metres, MediaPipe world space). Drives the 3D body view. */
     world?: number[];
+    /** Photo landmarks (33 × x, y in image-height units). Poses the 3D figure's left–right and height. */
+    image?: number[];
   };
 }
 

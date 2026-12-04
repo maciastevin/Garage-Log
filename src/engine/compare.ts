@@ -7,6 +7,7 @@
  * Rules: docs/barseagle-rules.md, "Before and after".
  */
 import type { LogEntry } from "../data/model";
+import { planeSource } from "./anatomy";
 
 export type CheckView = "front" | "side" | "back" | "feet";
 type Posture = NonNullable<LogEntry["posture"]>;
@@ -40,7 +41,10 @@ export function momentAt(logs: LogEntry[], date: string): Moment {
 /** Saved 3D joints per standing view in a moment (feet has none). */
 export function momentWorlds(m: Moment): { front?: number[]; back?: number[]; side?: number[] } {
   const out: { front?: number[]; back?: number[]; side?: number[] } = {};
-  for (const v of ["front", "back", "side"] as const) if (m.views[v]?.posture.world) out[v] = m.views[v]!.posture.world;
+  for (const v of ["front", "back", "side"] as const) {
+    const p = m.views[v] && planeSource(m.views[v]!.posture);
+    if (p) out[v] = p;
+  }
   return out;
 }
 

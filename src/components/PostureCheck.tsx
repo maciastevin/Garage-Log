@@ -6,7 +6,7 @@ import { analyzePosture, DRILLS, feetFindings, limitText, priorities, type ArchS
 import { suggestFeet } from "../lib/feetLook";
 import { checkDays, compareMoments, compareSummary, compareText, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
-import { packWorld, type FindingInput } from "../engine/anatomy";
+import { packWorld, planeSource, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
@@ -59,7 +59,7 @@ type Stage =
   | { at: "ready"; view: View }
   | { at: "camera"; view: View }
   | { at: "working"; view: View }
-  | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null }
+  | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null }
   | { at: "error"; view: View; message: string }
   | { at: "feet-ready" }
   | { at: "feet-camera" }
@@ -96,7 +96,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         setStage({ at: "error", view, message: "No full body found in that photo. Step back so you're head to feet in the frame, in good light, and try again." });
         return;
       }
-      setStage({ at: "result", view, url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, result: analyzePosture(found.body, view) });
+      setStage({ at: "result", view, url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, image: found.image ?? null, result: analyzePosture(found.body, view) });
     } catch (e) {
       setStage({ at: "error", view, message: e instanceof Error ? e.message : "Something went wrong reading the photo." });
     }
@@ -243,7 +243,7 @@ function History({ logs }: { logs: LogEntry[] }) {
       {open?.posture && (
         <Body3D
           start={open.posture.view === "feet" ? "feet" : "front"}
-          views={{ ...latestWorlds(state.logs, open.date), ...(open.posture.world && open.posture.view !== "feet" ? { [open.posture.view]: open.posture.world } : {}) }}
+          views={{ ...latestWorlds(state.logs, open.date), ...(planeSource(open.posture) && open.posture.view !== "feet" ? { [open.posture.view]: planeSource(open.posture) } : {}) }}
           heightIn={state.settings.heightIn}
           findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
           onClose={() => setOpen(null)}
@@ -368,11 +368,11 @@ function otherViews(logs: LogEntry[], view: AnyView, before?: string): FindingIn
 function latestWorlds(logs: LogEntry[], before?: string): ViewWorlds {
   const out: ViewWorlds = {};
   const sorted = logs
-    .filter((l) => l.kind === "posture" && l.posture?.world && (!before || l.date <= before))
+    .filter((l) => l.kind === "posture" && l.posture && planeSource(l.posture) && (!before || l.date <= before))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   for (const l of sorted) {
     const v = l.posture!.view;
-    if (v !== "feet" && !out[v]) out[v] = l.posture!.world;
+    if (v !== "feet" && !out[v]) out[v] = planeSource(l.posture!);
   }
   return out;
 }
@@ -415,6 +415,7 @@ function Result({ stage, onRetake, onNext }: {
         source: stage.source,
         findings: result.findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail })),
         ...(stage.world ? { world: stage.world } : {}),
+        ...(stage.image ? { image: stage.image } : {}),
       },
     });
     setSaved(true);
@@ -429,7 +430,7 @@ function Result({ stage, onRetake, onNext }: {
   return (
     <>
       {show3d && stage.world && (
-        <Body3D views={{ ...latestWorlds(state.logs), [view]: stage.world }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+        <Body3D views={{ ...latestWorlds(state.logs), [view]: planeSource({ world: stage.world, image: stage.image ?? undefined }) }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
       )}
       <figure className="posture-figure">
         <img src={stage.url} alt={`Your ${view} photo with alignment lines`} />

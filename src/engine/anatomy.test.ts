@@ -153,3 +153,33 @@ describe("anatomy: geometry", () => {
     near(dir(got), dir(want), 1e-6);
   });
 });
+
+describe("photo points pose the figure", () => {
+  it("packs photo landmarks in image-height units and prefers them over the 3D estimate", async () => {
+    const { packImage, planeSource } = await import("./anatomy");
+    const lm = Array.from({ length: 33 }, (_, i) => ({ x: i / 33, y: 0.5 }));
+    const img = packImage(lm, 1080, 1920);
+    expect(img).toHaveLength(66);
+    expect(img[2]).toBeCloseTo((1 / 33) * (1080 / 1920), 4);
+    const src = planeSource({ world: Array(99).fill(1), image: img })!;
+    expect(src).toHaveLength(99);
+    expect(src[3]).toBeCloseTo(img[2], 6);
+    expect(src[5]).toBe(0);
+    expect(planeSource({ world: [9] })).toEqual([9]);
+  });
+  it("a figure from photo points matches the photo's left–right, whatever the 3D estimate said", async () => {
+    const { fuseViews, toScene, planeSource, LM: lm } = await import("./anatomy");
+    // Photo: shoulders and hips shifted 4 units toward the person's left (image right in a front photo), feet even.
+    const img: number[] = [];
+    for (let i = 0; i < 33; i++) {
+      const has = (xs: number[]) => xs.includes(i);
+      const upper = has([lm.nose, lm.lEar, lm.rEar, lm.lShoulder, lm.rShoulder, lm.lHip, lm.rHip]);
+      const side = has([lm.lShoulder, lm.lHip, lm.lKnee, lm.lAnkle, lm.lHeel, lm.lFoot, lm.lEar]) ? 1 : has([lm.rShoulder, lm.rHip, lm.rKnee, lm.rAnkle, lm.rHeel, lm.rFoot, lm.rEar]) ? -1 : 0;
+      const y = i === lm.nose ? 0.1 : has([lm.lEar, lm.rEar]) ? 0.1 : has([lm.lShoulder, lm.rShoulder]) ? 0.2 : has([lm.lHip, lm.rHip]) ? 0.5 : has([lm.lKnee, lm.rKnee]) ? 0.72 : 0.95;
+      img.push(0.5 + side * 0.08 + (upper ? 0.04 : 0), y);
+    }
+    const f = fuseViews({ front: toScene(planeSource({ image: img })!) }, (bp3d as unknown as { joints: Record<string, Vec3> }).joints);
+    const shoulders = (f.points[lm.lShoulder][0] + f.points[lm.rShoulder][0]) / 2, ankles = (f.points[lm.lAnkle][0] + f.points[lm.rAnkle][0]) / 2;
+    expect(shoulders - ankles).toBeGreaterThan(0.01); // toward the person's left, as in the photo
+  });
+});

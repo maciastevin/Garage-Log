@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-plumb",
+    date: "2026-12-04",
+    title: "Reference lines you can trust",
+    items: [
+      "The 3D figure now stands where your photo shows you, using the same points as the measurements. Before, a 3D estimate of your feet could tip the figure the other way. Checks from now on use this; retake front and side to update yours.",
+      "Reference lines are thicker and drawn over the body: a plumb line up from between your ankles, level lines at shoulders and hips, and your own shoulder and hip lines in amber.",
+    ],
+  },
+  {
     id: "2026-12-04-compare",
     date: "2026-12-04",
     title: "Before and after",

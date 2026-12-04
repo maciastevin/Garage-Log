@@ -233,6 +233,26 @@ export function toScene(world: { x: number; y: number; z: number }[] | number[])
   return (world as { x: number; y: number; z: number }[]).map((p) => [p.x, -p.y, -p.z] as Vec3);
 }
 
+/**
+ * Saved photo landmarks: 66 numbers (x, y per landmark) in units of the image height, origin top-left, so
+ * left–right and up–down are on the same scale. These are what the 2D measurements use.
+ */
+export function packImage(lm: { x: number; y: number }[], width: number, height: number): number[] {
+  const k = width / (height || 1);
+  return lm.slice(0, 33).flatMap((p) => [Math.round(p.x * k * 10000) / 10000, Math.round(p.y * 10000) / 10000]);
+}
+
+/**
+ * The points the 3D figure is posed from for one photo. Left–right and height come from the photo itself (the same
+ * points the measurements use) when saved; MediaPipe's estimated 3D joints are the fallback for older checks. The
+ * 3D estimate guesses foot positions badly enough to tip the figure against what the photo shows.
+ * Returns the saved 3D layout (99 numbers, y down), with z = 0 for photo points: only x and y are used.
+ */
+export function planeSource(p: { world?: number[]; image?: number[] }): number[] | undefined {
+  if (p.image && p.image.length >= 66) return Array.from({ length: 33 }, (_, i) => [p.image![i * 2], p.image![i * 2 + 1], 0]).flat();
+  return p.world;
+}
+
 /** Saved form: 99 numbers (x, y, z per landmark), metres to the millimetre. */
 export function packWorld(world: { x: number; y: number; z: number }[]): number[] {
   return world.slice(0, 33).flatMap((p) => [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, Math.round(p.z * 1000) / 1000]);

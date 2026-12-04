@@ -33,11 +33,13 @@ async function loadLandmarker(): Promise<PoseLandmarker> {
     runningMode: "IMAGE" as const,
     numPoses: 3,
   });
-  try {
-    return await PoseLandmarker.createFromOptions(files, opts("GPU"));
-  } catch {
-    return await PoseLandmarker.createFromOptions(files, opts("CPU"));
+  const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
+  if (gl) {
+    try {
+      return await PoseLandmarker.createFromOptions(files, opts("GPU"));
+    } catch { /* fall through to CPU */ }
   }
+  return await PoseLandmarker.createFromOptions(files, opts("CPU"));
 }
 
 /** Starts loading the model early (e.g. when the posture check opens), so the first photo is quick. */
@@ -57,10 +59,21 @@ export async function decodePhoto(blob: Blob): Promise<HTMLImageElement> {
   return img;
 }
 
+/** Raw pixels: MediaPipe reads these without WebGL, so detection also works where WebGL is blocked. */
+function pixels(img: HTMLImageElement): ImageData {
+  const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale);
+  c.height = Math.round(img.naturalHeight * scale);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return ctx.getImageData(0, 0, c.width, c.height);
+}
+
 async function onDevice(img: HTMLImageElement): Promise<Body | null> {
   warmPose();
   const lm = await landmarker!;
-  const res = lm.detect(img);
+  const res = lm.detect(pixels(img));
   // Several people in the photo: the one standing nearest the camera fills the most height.
   const size = (p: { x: number; y: number; visibility?: number }[]) => {
     const seen = p.filter((q) => (q.visibility ?? 1) > 0.5);
@@ -101,8 +114,9 @@ export async function findBody(img: HTMLImageElement, sample: SampleLike | null)
     const body = await onDevice(img);
     if (body) return { body, source: "device" };
     return null; // The model ran and saw no one: a fallback guess would be worse than "retake".
-  } catch {
-    if (!sample) throw new Error("Pose detection couldn't start on this phone.");
+  } catch (e) {
+    console.warn("pose: on-device detection failed", e);
+    if (!sample) throw new Error("Pose detection couldn't start on this phone. Try again in your phone's browser, or update it.");
     const body = await byClaude(img, sample);
     return body ? { body, source: "claude" } : null;
   }

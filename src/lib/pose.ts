@@ -15,11 +15,21 @@ function base(): string {
   return new URL("pose", document.baseURI).href;
 }
 
+/** The model ships as base64 text (the host doesn't serve .task files); decode it back to bytes. */
+async function loadModel(): Promise<Uint8Array> {
+  const res = await fetch(`${base()}/pose_landmarker_full.b64.txt`);
+  if (!res.ok) throw new Error(`Pose model didn't load (${res.status})`);
+  const bin = atob((await res.text()).trim());
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 async function loadLandmarker(): Promise<PoseLandmarker> {
   const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
-  const files = await FilesetResolver.forVisionTasks(base());
+  const [files, model] = await Promise.all([FilesetResolver.forVisionTasks(base()), loadModel()]);
   const opts = (delegate: "GPU" | "CPU") => ({
-    baseOptions: { modelAssetPath: `${base()}/pose_landmarker_full.task`, delegate },
+    baseOptions: { modelAssetBuffer: model, delegate },
     runningMode: "IMAGE" as const,
     numPoses: 3,
   });

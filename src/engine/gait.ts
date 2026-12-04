@@ -23,6 +23,40 @@ export const CURVES = {
 /** Normal pelvic drop on the swing side, peak in single support (deg). */
 export const NORMAL_DROP = 4;
 const YAW = 4, TRUNK_YAW = 3, ARM_SWING = 16;
+/** Sideways travel of the pelvis toward the standing leg (m). */
+export const WEIGHT_SHIFT = 0.02;
+/** Share of the trunk's tilt and turn the neck takes back out, so the eyes stay level and forward. */
+export const HEAD_STEADY = 0.8;
+
+/**
+ * When each muscle group works in a normal step, as % of that leg's cycle (0 = its heel strike), from typical
+ * walking EMG (after Perry). [start, end] windows; a window may wrap past 100.
+ */
+export const ACTIVITY: Record<string, [number, number][]> = {
+  tibAnt: [[56, 112]], toeExtensors: [[56, 112]], footDorsal: [[56, 100]],
+  quad: [[90, 118]], hamstring: [[78, 108]], gluteMax: [[95, 125]], gluteMed: [[96, 140]], gluteMin: [[96, 140]],
+  itBand: [[20, 45]], adductor: [[46, 70]], hipFlexor: [[50, 72]], sartorius: [[55, 70]],
+  calf: [[8, 50]], achilles: [[20, 54]], tibPost: [[5, 50]], peroneal: [[15, 50]], toeFlexors: [[25, 54]], footIntrinsic: [[20, 58]],
+  erector: [[94, 110], [44, 60]], ql: [[60, 100]],
+};
+
+/**
+ * How hard each muscle is working at time t (0–1): ids as in the model ("calf-left"). Rises and falls smoothly
+ * inside each window. A muscle your checks flag as weak works at 60 %, which is the point of the flag.
+ */
+export function muscleActivity(t: number, weak: Record<string, MuscleNote> = {}): Record<string, number> {
+  const ph: Record<Side, number> = { right: (t * 100) % 100, left: (t * 100 + 50) % 100 };
+  const out: Record<string, number> = {};
+  for (const [g, wins] of Object.entries(ACTIVITY)) for (const s of ["left", "right"] as Side[]) {
+    let a = 0;
+    for (const [from, to] of wins) for (const x of [ph[s], ph[s] + 100]) {
+      if (x > from && x < to) a = Math.max(a, Math.min(1, Math.sin((Math.PI * (x - from)) / (to - from)) * 1.6));
+    }
+    const id = `${g}-${s}`;
+    if (a > 0) out[id] = weak[id]?.state === "weak" ? a * 0.6 : a;
+  }
+  return out;
+}
 
 /** Periodic Catmull-Rom through the keyframes (x in %, wraps at 100). */
 export function curve(keys: Key[], pct: number): number {
@@ -116,6 +150,8 @@ export interface GaitPose {
   armFlex: Record<Side, number>; elbowFlex: Record<Side, number>;
   /** Foot rolling in (+, arch dropping) or out (−), about the foot's long axis. */
   footRoll: Record<Side, number>;
+  /** Pelvis shift toward the standing leg, metres (+ = toward the person's left). */
+  shift: number;
   /** Each leg's % of its cycle. */
   phase: Record<Side, number>;
 }
@@ -126,7 +162,7 @@ export function gaitPose(t: number, devs: Deviation[], amp = 1): GaitPose {
   const p: GaitPose = {
     hipFlex: { left: 0, right: 0 }, hipAdd: { left: 0, right: 0 }, kneeFlex: { left: 0, right: 0 }, kneeIn: { left: 0, right: 0 },
     ankleDorsi: { left: 0, right: 0 }, pelvisDrop: 0, pelvisYaw: 0, trunkLean: 0, trunkYaw: 0, trunkBack: 0,
-    armFlex: { left: 0, right: 0 }, elbowFlex: { left: 0, right: 0 }, footRoll: { left: 0, right: 0 }, phase: ph,
+    armFlex: { left: 0, right: 0 }, elbowFlex: { left: 0, right: 0 }, footRoll: { left: 0, right: 0 }, shift: 0, phase: ph,
   };
   let swing = 1;
   for (const d of devs) if (d.kind === "armSwing") swing = Math.min(swing, 1 - (1 - d.deg) * amp);
@@ -137,7 +173,7 @@ export function gaitPose(t: number, devs: Deviation[], amp = 1): GaitPose {
     p.kneeFlex[s] = curve(CURVES.kneeFlex, x);
     p.ankleDorsi[s] = curve(CURVES.ankleDorsi, x);
     // Arms swing opposite their leg: the left arm comes forward with the right leg.
-    p.armFlex[s] = 4 - ARM_SWING * swing * Math.cos((2 * Math.PI * x) / 100);
+    p.armFlex[s] = -4 - ARM_SWING * swing * Math.cos((2 * Math.PI * x) / 100); // swings further back than forward
     p.elbowFlex[s] = 14 + 8 * swing * Math.max(0, -Math.cos((2 * Math.PI * x) / 100));
     // In single support on side s, the other side of the pelvis drops a little.
     const drop = NORMAL_DROP * bump(x, 12, 50);
@@ -145,6 +181,8 @@ export function gaitPose(t: number, devs: Deviation[], amp = 1): GaitPose {
     p.hipAdd[s] += drop * 0.8;
     p.hipAdd[other(s)] -= drop * 0.5;
   }
+  // The body's weight moves over whichever foot is on the ground: about 2 cm each way.
+  p.shift = WEIGHT_SHIFT * (bump(ph.left, 0, 62) - bump(ph.right, 0, 62));
   // Pelvis turns forward on the side of the leading leg; trunk and shoulders counter-rotate.
   p.pelvisYaw = YAW * Math.cos((2 * Math.PI * ph.left) / 100);
   p.trunkYaw = -TRUNK_YAW * Math.cos((2 * Math.PI * ph.left) / 100) - p.pelvisYaw;
@@ -196,12 +234,16 @@ export function walkTransforms(standing: Record<string, number[]>, model: Record
   const lumbar = at("trunk", "l1");
 
   // Pelvis (root): drop about the forward axis, yaw about up.
-  const root = mat4Mul(rotateAbout(yawAxis, pose.pelvisYaw, hipC), rotateAbout(FW, -pose.pelvisDrop, hipC));
+  const root = mat4Mul(translate([L[0] * pose.shift, 0, L[2] * pose.shift]), mat4Mul(rotateAbout(yawAxis, pose.pelvisYaw, hipC), rotateAbout(FW, -pose.pelvisDrop, hipC)));
   const trunk = mat4Mul(root, mat4Mul(rotateAbout(yawAxis, pose.trunkYaw, lumbar), mat4Mul(rotateAbout(FW, -pose.trunkLean, lumbar), rotateAbout(flexAxis, pose.trunkBack, lumbar))));
   const out: Record<string, number[]> = {};
   const apply = (m: number[], seg: string) => mat4Mul(m, standing[seg]);
   out.pelvis = apply(root, "pelvis");
-  for (const seg of ["trunk", "neck", "head"]) out[seg] = apply(trunk, seg);
+  out.trunk = apply(trunk, "trunk");
+  // The neck takes most of the trunk's tilt and turn back out: the head stays level, eyes forward.
+  const c7 = at("trunk", "c7");
+  const head = mat4Mul(trunk, mat4Mul(rotateAbout(yawAxis, -HEAD_STEADY * (pose.pelvisYaw + pose.trunkYaw), c7), mat4Mul(rotateAbout(FW, HEAD_STEADY * (pose.pelvisDrop + pose.trunkLean), c7), rotateAbout(flexAxis, -HEAD_STEADY * pose.trunkBack, c7))));
+  for (const seg of ["neck", "head"]) out[seg] = apply(head, seg);
   const leg = (s: Side, extraHip: number) => {
     const hip = measured[s === "left" ? LM.lHip : LM.rHip], knee = measured[s === "left" ? LM.lKnee : LM.rKnee], ankle = measured[s === "left" ? LM.lAnkle : LM.rAnkle];
     const abd = crs([0, -1, 0], out_(s)); // turns "down" toward that side's outside

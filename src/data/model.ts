@@ -164,8 +164,11 @@ export interface LogEntry {
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
   /** Posture check: measurements only. The photo itself is never saved or uploaded. */
   posture?: {
-    view: "front" | "back" | "side";
-    source: "device" | "claude";
+    view: "front" | "back" | "side" | "feet";
+    /** device = measured on the phone; claude = read by Claude from the photo; you = rated by hand (feet check). */
+    source: "device" | "claude" | "you";
+    /** Feet check: the arch and heel rating behind the findings. */
+    feet?: { left: { arch: "flat" | "low" | "neutral" | "high"; heel: "in" | "straight" | "out" }; right: { arch: "flat" | "low" | "neutral" | "high"; heel: "in" | "straight" | "out" } };
     findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string }[];
     /** 3D joints from the photo (33 × x, y, z in metres, MediaPipe world space). Drives the 3D body view. */
     world?: number[];

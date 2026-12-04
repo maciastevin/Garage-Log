@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
 import { LM, muscleStates, segmentTransforms, transformPoint, type FindingInput, type Vec3 } from "./anatomy";
-import { activeDeviations, CURVES, curve, gaitDeviations, gaitPose, walkTransforms } from "./gait";
+import { activeDeviations, ARCH_ROLL, CURVES, curve, gaitDeviations, gaitPose, walkTransforms, withFootPosture } from "./gait";
 
 const model = (bp3d as unknown as { joints: Record<string, Vec3> }).joints;
 const onModel = (): Vec3[] => {
@@ -62,7 +62,7 @@ describe("gait: posing the figure", () => {
   const pts = onModel();
   const standing = segmentTransforms(model, pts);
   const footY = (m: Record<string, number[]>, s: "left" | "right") =>
-    Math.min(transformPoint(m[`foot-${s}`], model[`heel-${s}`])[1], transformPoint(m[`foot-${s}`], model[`toe-${s}`])[1]);
+    Math.min(transformPoint(m[`foot-${s}`], model[`heel-${s}`])[1], transformPoint(m[`foot-${s}`], model[`mtp-${s}`])[1], transformPoint(m[`toes-${s}`], model[`toe-${s}`])[1]);
   const floor = Math.min(footY(standing, "left"), footY(standing, "right"));
 
   it("the lowest foot is always on the floor and the swing foot clears it", () => {
@@ -86,5 +86,45 @@ describe("gait: posing the figure", () => {
       return transformPoint(m["pelvis-right"], model["hip-right"])[1] - transformPoint(m["pelvis-left"], model["hip-left"])[1];
     };
     expect(hipGap(devs)).toBeGreaterThan(hipGap([]) + 0.01);
+  });
+});
+
+describe("gait: feet", () => {
+  const pts = onModel();
+  const standing = segmentTransforms(model, pts);
+  const flatLeft: FindingInput[] = [{ key: "archLow", severity: "notable", detail: "Your left arch sits flat and the foot rolls in (pronates).", label: "Left arch" }];
+
+  it("a flat left arch rolls the foot in during left stance and takes the knee with it", () => {
+    const devs = gaitDeviations(flatLeft, muscleStates(flatLeft));
+    expect(devs.some((d) => d.kind === "pronate" && d.side === "left")).toBe(true);
+    const p = gaitPose(0.8, devs); // left stance
+    expect(p.footRoll.left).toBeGreaterThan(8);
+    expect(p.kneeIn.left).toBeGreaterThan(3);
+    expect(gaitPose(0.3, devs).footRoll.left).toBe(0); // left swing
+    // The weak left glute med it names also shows as a hip drop.
+    expect(devs.some((d) => d.kind === "hipDrop" && d.side === "left")).toBe(true);
+  });
+  it("standing: the flat foot's arch sits lower and its heel stays on the floor", () => {
+    const m = withFootPosture(standing, model, flatLeft);
+    const arch = (x: Record<string, number[]>) => transformPoint(x["foot-left"], model["arch-left"]);
+    expect(arch(standing)[1] - arch(m)[1]).toBeGreaterThan(0.001);
+    expect(transformPoint(m["foot-left"], model["heel-left"])[1]).toBeCloseTo(transformPoint(standing["foot-left"], model["heel-left"])[1], 6);
+    expect(m["foot-right"]).toBe(standing["foot-right"]);
+    expect(ARCH_ROLL.notable).toBeGreaterThan(ARCH_ROLL.mild);
+  });
+  it("a high arch rolls the other way; a turned-out foot rolls off the big toe at push-off", () => {
+    const hi: FindingInput[] = [{ key: "archHigh", severity: "mild", detail: "Your right arch sits high and the foot stays rolled out (supinated).", label: "Right arch" }];
+    expect(gaitPose(0.25, gaitDeviations(hi, muscleStates(hi))).footRoll.right).toBeLessThan(-3);
+    const out: FindingInput[] = [{ key: "footOut", severity: "mild", detail: "Your right foot turns out.", label: "Right foot" }];
+    const devs = gaitDeviations(out, muscleStates(out));
+    expect(gaitPose(0.5, devs).footRoll.right).toBeGreaterThan(2);
+    expect(gaitPose(0.2, devs).footRoll.right).toBe(0);
+  });
+  it("toes bend at push-off so they stay down while the heel lifts", () => {
+    const m = walkTransforms(standing, model, pts, gaitPose(0.58, [])); // right foot, late stance
+    const heel = transformPoint(m["foot-right"], model["heel-right"])[1], ball = transformPoint(m["foot-right"], model["mtp-right"])[1];
+    const tipBent = transformPoint(m["toes-right"], model["toe-right"])[1], tipRigid = transformPoint(m["foot-right"], model["toe-right"])[1];
+    expect(heel - ball).toBeGreaterThan(0.02);
+    expect(tipBent).toBeGreaterThan(tipRigid + 0.005);
   });
 });

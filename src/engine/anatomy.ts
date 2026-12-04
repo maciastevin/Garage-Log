@@ -48,14 +48,26 @@ export const MUSCLES = {
   erector: { name: "Spinal erectors", paired: true },
   sartorius: { name: "Sartorius", paired: true },
   itBand: { name: "TFL and IT band", paired: true },
-  shin: { name: "Shin and peroneals", paired: true },
+  tibAnt: { name: "Tibialis anterior (front of shin)", paired: true },
+  tibPost: { name: "Tibialis posterior (holds the arch up)", paired: true },
+  peroneal: { name: "Peroneals (outside of shin)", paired: true },
+  toeFlexors: { name: "Long toe flexors (deep calf)", paired: true },
+  toeExtensors: { name: "Toe extensors (front of shin)", paired: true },
+  footIntrinsic: { name: "Arch muscles (sole of the foot)", paired: true },
+  footDorsal: { name: "Short toe extensors (top of foot)", paired: true },
+  achilles: { name: "Achilles tendon", paired: true },
+  gluteMin: { name: "Glute min (deep side of hip)", paired: true },
+  deepRotators: { name: "Deep hip rotators (piriformis group)", paired: true },
+  scalenes: { name: "Scalenes (side of neck)", paired: true },
+  suboccipitals: { name: "Suboccipitals (base of skull)", paired: true },
+  jawMuscles: { name: "Jaw muscles (masseter, temporalis)", paired: true },
   brachialis: { name: "Brachialis", paired: true },
   forearm: { name: "Forearm", paired: true },
 } as const;
 export type MuscleKey = keyof typeof MUSCLES;
 
 export interface MuscleNote { state: Exclude<MuscleState, "neutral">; why: string }
-export interface FindingInput { key: FindingKey | string; severity: "ok" | "mild" | "notable"; detail: string; label: string }
+export interface FindingInput { key: FindingKey | string; severity: "ok" | "mild" | "notable"; detail: string; label: string; value?: string }
 
 const other = (s: Side): Side => (s === "left" ? "right" : "left");
 const sideIn = (text: string): Side | null => (/\bleft\b/i.test(text) ? "left" : /\bright\b/i.test(text) ? "right" : null);
@@ -79,6 +91,7 @@ export function musclesFor(f: FindingInput): Record<string, MuscleNote> {
       both("scm", "tight", "Shortens as the chin pokes forward.");
       both("deepNeckFlexors", "weak", "These tuck the chin and keep the head stacked; a forward head means they're underworked.");
       both("midBack", "weak", "A forward head usually rides with a rounded upper back and long, weak mid-back muscles.");
+      both("suboccipitals", "tight", "With the head forward, these tip the face back up to keep the eyes level, so they stay short.");
       break;
     case "roundedShoulders":
       both("pec", "tight", "Short chest muscles pull the shoulders forward.");
@@ -94,6 +107,7 @@ export function musclesFor(f: FindingInput): Record<string, MuscleNote> {
     case "kneeHyperextension":
       both("quad", "tight", "Locking the knees back lets the quads hold you up with the joint instead of muscle.");
       both("calf", "tight", "Tight calves push the knees back.");
+      both("achilles", "tight", "A short calf and Achilles pull the shin back over the foot.");
       both("hamstring", "weak", "Hamstrings control the back of the knee; locked knees mean they're not doing it.");
       break;
     case "shoulderTilt":
@@ -126,6 +140,43 @@ export function musclesFor(f: FindingInput): Record<string, MuscleNote> {
         one("gluteMed", s, "weak", `A weak ${s} glute med lets the knee fall in.`);
         one("gluteMax", s, "weak", `Glute max turns the thigh out; weak, the ${s} knee drifts in.`);
         one("adductor", s, "tight", `Tight inner thigh pulls the ${s} knee toward the midline.`);
+        one("tibPost", s, "weak", `The knee follows the foot: when this arch support gives, the ${s} shin turns in and the knee goes with it.`);
+        one("footIntrinsic", s, "weak", `Weak arch muscles let the ${s} foot roll in under the knee.`);
+      }
+      break;
+    case "archLow":
+      if (s) {
+        one("tibPost", s, "weak", `Tibialis posterior is the main sling under the ${s} arch; a low arch means it's losing.`);
+        one("footIntrinsic", s, "weak", `The small muscles in the sole hold the ${s} arch's shape; they're underworked.`);
+        one("toeFlexors", s, "weak", `The long toe flexors help lift the ${s} arch at push-off.`);
+        one("peroneal", s, "tight", `Peroneals pull the ${s} foot out and flat when the arch muscles don't balance them.`);
+        one("calf", s, "tight", `A tight ${s} calf steals ankle bend, and the foot finds it by collapsing the arch.`);
+        one("achilles", s, "tight", `A short ${s} Achilles limits ankle bend.`);
+        one("gluteMed", s, "weak", `A flat ${s} foot turns the shin and thigh in; glute med is what resists that from above.`);
+      }
+      break;
+    case "archHigh":
+      if (s) {
+        one("footIntrinsic", s, "tight", `A high, stiff ${s} arch keeps the sole muscles and plantar fascia short.`);
+        one("tibPost", s, "tight", `Holds the ${s} foot rolled out.`);
+        one("calf", s, "tight", `High arches usually come with a tight ${s} calf.`);
+        one("peroneal", s, "weak", `Weak peroneals let the ${s} ankle roll out; that's the usual sprain.`);
+      }
+      break;
+    case "footOut":
+      if (s) {
+        one("deepRotators", s, "tight", `Tight deep hip rotators turn the whole ${s} leg out.`);
+        one("calf", s, "tight", `With a tight ${s} calf, turning the foot out is the way around a stiff ankle.`);
+        one("gluteMed", s, "weak", `The front of glute med turns the ${s} thigh in; weak, the leg rests turned out.`);
+        one("tibPost", s, "weak", `A turned-out ${s} foot rolls over its inner edge, loading the arch support.`);
+      }
+      break;
+    case "footIn":
+      if (s) {
+        one("itBand", s, "tight", `A tight TFL turns the ${s} thigh in.`);
+        one("adductor", s, "tight", `Tight inner thigh turns the ${s} leg in.`);
+        one("deepRotators", s, "weak", `Weak outward rotators let the ${s} leg rest turned in.`);
+        one("gluteMax", s, "weak", `Glute max turns the thigh out; weak, the ${s} foot points in.`);
       }
       break;
     case "kneeOut":
@@ -148,7 +199,8 @@ export function muscleStates(findings: FindingInput[]): Record<string, MuscleNot
 const BONES: Record<string, string> = {
   skull: "Skull", jaw: "Jaw", spine: "Spine", ribs: "Ribs", sternum: "Sternum", clavicle: "Collarbone", scapula: "Shoulder blade",
   pelvis: "Pelvis", humerus: "Upper arm bone", forearmBones: "Radius and ulna", hand: "Hand", femur: "Thigh bone (femur)",
-  patella: "Kneecap", shinBones: "Tibia and fibula", foot: "Foot bones",
+  patella: "Kneecap", shinBones: "Tibia and fibula", foot: "Foot bones (heel, arch and metatarsals)", toes: "Toe bones",
+  neck: "Neck vertebrae", ribCartilage: "Rib cartilage", plantarLigament: "Long plantar ligament (under the arch)", inguinal: "Inguinal ligament",
 };
 
 export function muscleName(id: string): string {
@@ -342,6 +394,7 @@ export function segmentTransforms(model: Record<string, Vec3>, measured: Vec3[])
     out[`shank-${s}`] = limb(`knee-${s}`, `ankle-${s}`, footM, footP);
     const shankK = len(sub(P(`ankle-${s}`), P(`knee-${s}`))) / len(sub(M(`ankle-${s}`), M(`knee-${s}`)));
     out[`foot-${s}`] = make(M(`ankle-${s}`), P(`ankle-${s}`), frameOf(footM, UP), frameOf(footP, UP), shankK);
+    out[`toes-${s}`] = out[`foot-${s}`];
     // Shoulder girdle (collarbone, shoulder blade, rotator cuff, pec minor): turns about the sternoclavicular joint
     // so the model's shoulder points where yours is. That's what shows a dropped or rounded shoulder.
     const scP = transformPoint(out.trunk, M(`sc-${s}`));
@@ -425,6 +478,23 @@ export function skinWeights(id: string, seg: string, pos: ArrayLike<number>, joi
   if (["upperTrap", "levatorScap", "splenius"].includes(g) && side) {
     for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], c7 + 0.06, c7 - 0.03);
     return { a: "neck", b: g === "splenius" ? "trunk" : `girdle-${side}`, w };
+  }
+  if (!side) return null;
+  const ankleY = joints[`ankle-${side}`][1], kneeY = joints[`knee-${side}`][1], hipJ = joints[`hip-${side}`][1];
+  // Lower-leg muscles end in tendons that run into the foot: they bend at the ankle.
+  if (["calf", "achilles", "tibAnt", "tibPost", "peroneal", "toeFlexors", "toeExtensors"].includes(g)) {
+    for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], ankleY + 0.035, ankleY - 0.015);
+    return { a: `shank-${side}`, b: `foot-${side}`, w };
+  }
+  // Thigh muscles that cross the knee bend there.
+  if (["hamstring", "sartorius", "itBand", "quad"].includes(g) && seg.startsWith("thigh")) {
+    for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], kneeY + 0.02, kneeY - 0.05);
+    return { a: seg, b: `shank-${side}`, w };
+  }
+  // Hip muscles run from the pelvis onto the thigh bone.
+  if (["gluteMax", "gluteMed", "gluteMin", "deepRotators", "hipFlexor"].includes(g) || (g === "itBand" && seg.startsWith("pelvis"))) {
+    for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], hipJ + 0.03, hipJ - 0.07);
+    return { a: seg, b: `thigh-${side}`, w };
   }
   if (g === "pec" && side) {
     for (let i = 0; i < n; i++) w[i] = ramp(Math.abs(pos[i * 3]), 0.05, 0.14);

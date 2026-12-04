@@ -8,7 +8,8 @@ import { LM, type FindingInput, type Side, type Vec3 } from "./anatomy";
 
 export type PainArea =
   | "skullBase" | "jaw" | "neck" | "shoulderTop" | "shoulderFront" | "betweenBlades" | "lowBack" | "siJoint"
-  | "hipSide" | "hipFront" | "hamstring" | "itBand" | "kneeFront" | "kneeInside" | "kneeOutside" | "kneeBack" | "shin" | "arch";
+  | "hipSide" | "hipFront" | "hamstring" | "itBand" | "kneeFront" | "kneeInside" | "kneeOutside" | "kneeBack" | "shin" | "arch"
+  | "heelUnder" | "achilles" | "ankleInside" | "ankleOutside" | "bigToe" | "ballOfFoot";
 
 export const AREA_NAMES: Record<PainArea, string> = {
   skullBase: "Base of the skull (tension headaches)", jaw: "Jaw", neck: "Neck", shoulderTop: "Top of the shoulder",
@@ -17,6 +18,8 @@ export const AREA_NAMES: Record<PainArea, string> = {
   hamstring: "Back of the thigh", itBand: "Outside of the thigh (IT band)", kneeFront: "Front of the knee (kneecap)",
   kneeInside: "Inside of the knee", kneeOutside: "Outside of the knee", kneeBack: "Back of the knee", shin: "Shin",
   arch: "Arch of the foot",
+  heelUnder: "Under the heel (plantar fascia)", achilles: "Achilles tendon", ankleInside: "Inside of the ankle",
+  ankleOutside: "Outside of the ankle", bigToe: "Big-toe joint", ballOfFoot: "Ball of the foot",
 };
 
 /** side: "s" = the side the finding names, "o" = the other side, undefined = both / middle. */
@@ -97,6 +100,49 @@ export const EFFECTS: Record<string, Effect> = {
     ],
     causes: ["Weak glute med and glute max", "Flat arches or feet rolling in", "Tight adductors and calves"],
   },
+  archLow: {
+    areas: [
+      { area: "arch", side: "s", why: "The arch muscles and the tissue under them work on a stretch every step." },
+      { area: "heelUnder", side: "s", why: "A dropping arch pulls on the plantar fascia where it joins the heel (plantar fasciitis)." },
+      { area: "ankleInside", side: "s", why: "The tibialis posterior tendon runs behind the inner ankle bone and is overworked holding the arch." },
+      { area: "shin", side: "s", why: "The muscles that slow the foot rolling in attach along the shin (shin splints)." },
+      { area: "bigToe", side: "s", why: "Rolling in pushes off the inner edge of the big toe, the way bunions build." },
+      { area: "kneeInside", side: "s", why: "The shin turns in with the foot, twisting the knee with each step." },
+      { area: "kneeFront", side: "s", why: "With the leg turned in, the kneecap tracks off-centre." },
+      { area: "hipSide", side: "s", why: "The thigh turns in above a flat foot and the outer hip works to hold it." },
+      { area: "lowBack", why: "Legs that turn in tip the pelvis forward and load the low back." },
+    ],
+    causes: ["Weak arch muscles and tibialis posterior", "Tight calves: the foot flattens to find ankle bend", "Years in stiff, supportive or narrow shoes", "Loose ligaments or build", "Extra load or a jump in running volume", "Weak glutes letting the leg turn in from above"],
+  },
+  archHigh: {
+    areas: [
+      { area: "heelUnder", side: "s", why: "A stiff, high arch keeps the plantar fascia tight and takes impact at the heel." },
+      { area: "ballOfFoot", side: "s", why: "Weight sits on the heel and the ball of the foot with little in between." },
+      { area: "ankleOutside", side: "s", why: "Riding the outer edge makes the ankle easy to roll." },
+      { area: "achilles", side: "s", why: "High arches usually come with a tight calf and Achilles." },
+      { area: "shin", side: "s", why: "Less shock is absorbed by the foot, so the shin takes more." },
+      { area: "itBand", side: "s", why: "The leg stays turned out and the outer thigh takes tension." },
+    ],
+    causes: ["Foot build (often runs in families)", "Tight calves and plantar fascia", "Weak peroneals", "Old ankle sprains"],
+  },
+  footOut: {
+    areas: [
+      { area: "bigToe", side: "s", why: "A turned-out foot rolls off the inside of the big toe." },
+      { area: "arch", side: "s", why: "Pushing off across the foot flattens the arch." },
+      { area: "kneeInside", side: "s", why: "The knee bends forward while the foot points out, twisting it." },
+      { area: "hipSide", side: "s", why: "Tight outward hip rotators sit behind the hip." },
+      { area: "achilles", side: "s", why: "Turning out is often a way around a stiff ankle and tight calf." },
+    ],
+    causes: ["Tight deep hip rotators (lots of sitting, knees out)", "A stiff ankle or tight calf", "Flat arches", "Hip or shin bone shape", "Habit from sports or shoes"],
+  },
+  footIn: {
+    areas: [
+      { area: "kneeFront", side: "s", why: "The whole leg turned in pulls the kneecap off its track." },
+      { area: "ankleOutside", side: "s", why: "Landing on the outer edge loads the outer ankle." },
+      { area: "hipFront", side: "s", why: "A hip that rests turned in pinches at the front." },
+    ],
+    causes: ["Thigh or shin bone shape", "Tight TFL and inner thigh", "Weak outward hip rotators and glutes", "Sitting in a W position growing up"],
+  },
   kneeOut: {
     areas: [
       { area: "kneeOutside", side: "s", why: "Bowing out loads the outside of the knee." },
@@ -170,6 +216,12 @@ export function painAnchor(area: PainArea, side: Side | undefined, j: Record<str
     case "kneeOutside": return { seg: `thigh-${s}`, p: off(j[`knee-${s}`], [out * 0.05, 0, 0]) };
     case "kneeBack": return { seg: `shank-${s}`, p: off(j[`knee-${s}`], [0, -0.02, -0.05]) };
     case "shin": return { seg: `shank-${s}`, p: off(mid(j[`knee-${s}`], j[`ankle-${s}`]), [0, 0, 0.04]) };
+    case "heelUnder": return { seg: `foot-${s}`, p: off(j[`heel-${s}`], [0, -0.005, 0.03]) };
+    case "achilles": return { seg: `shank-${s}`, p: off(j[`ankle-${s}`], [0, 0.03, -0.05]) };
+    case "ankleInside": return { seg: `shank-${s}`, p: off(j[`ankle-${s}`], [-out * 0.035, 0, 0]) };
+    case "ankleOutside": return { seg: `shank-${s}`, p: off(j[`ankle-${s}`], [out * 0.04, -0.005, -0.01]) };
+    case "bigToe": return { seg: `foot-${s}`, p: off(j[`mtp-${s}`], [-out * 0.035, 0.005, 0.01]) };
+    case "ballOfFoot": return { seg: `foot-${s}`, p: off(j[`mtp-${s}`], [0, -0.01, 0]) };
     case "arch": return { seg: `foot-${s}`, p: off(mid(j[`heel-${s}`], j[`toe-${s}`], 0.4), [-out * 0.025, 0.015, 0]) };
   }
 }
@@ -182,6 +234,8 @@ export interface BoneOffset {
   text: string;
   /** Severity of the matching finding, when there is one. */
   severity?: FindingInput["severity"];
+  /** Text for the value when it isn't a plain number (e.g. "22° out", "flat arch"). */
+  show?: string;
   /** Scene points: where the bone would sit on the reference body → where yours sits. */
   from: Vec3; to: Vec3;
 }
@@ -244,6 +298,15 @@ export function boneOffsets(points: Vec3[], model: Record<string, Vec3>, from: {
         severity: sev("kneeIn", s) ?? sev("kneeOut", s),
         text: Math.abs(cm(d)) < 0.5 ? "Knee tracks over the foot." : `Knee sits ${Math.abs(cm(d))} cm ${d < 0 ? "inside" : "outside"} the hip–ankle line.`, from: [kp[0] - d * outward, kp[1], kp[2]], to: kp });
     }
+  }
+  // Feet: turn-out measured from the front or back photo; arch and heel as rated in the feet check.
+  for (const f of findings) {
+    if (!["footOut", "footIn", "archLow", "archHigh"].includes(f.key)) continue;
+    const s = sideIn(f.detail) ?? sideIn(f.label);
+    if (!s) continue;
+    const value = f.value ?? "";
+    const heel = P(s === "left" ? LM.lHeel : LM.rHeel), toe = P(s === "left" ? LM.lFoot : LM.rFoot);
+    out.push({ id: `${f.key}-${s}`, key: f.key, label: f.label, value: parseFloat(value) || 0, unit: "°", show: value || f.severity, severity: f.severity, text: f.detail, from: heel, to: f.key.startsWith("foot") ? toe : heel });
   }
   return out;
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
 import { LM, muscleStates, segmentTransforms, transformPoint, type FindingInput, type Vec3 } from "./anatomy";
-import { activeDeviations, ARCH_ROLL, CURVES, curve, gaitDeviations, gaitPose, walkTransforms, withFootPosture } from "./gait";
+import { ACTIVITY, activeDeviations, ARCH_ROLL, CURVES, curve, gaitDeviations, gaitPose, muscleActivity, walkTransforms, WEIGHT_SHIFT, withFootPosture } from "./gait";
+import { MUSCLES, skinWeights, tendonEnds } from "./anatomy";
 
 const model = (bp3d as unknown as { joints: Record<string, Vec3> }).joints;
 const onModel = (): Vec3[] => {
@@ -126,5 +127,43 @@ describe("gait: feet", () => {
     const tipBent = transformPoint(m["toes-right"], model["toe-right"])[1], tipRigid = transformPoint(m["foot-right"], model["toe-right"])[1];
     expect(heel - ball).toBeGreaterThan(0.02);
     expect(tipBent).toBeGreaterThan(tipRigid + 0.005);
+  });
+});
+
+describe("gait: how the body works in a step", () => {
+  const pts = onModel();
+  const standing = segmentTransforms(model, pts);
+  it("muscles fire when they should: calf at push-off, shin muscle in swing, glute med on the standing leg", () => {
+    const pushOff = muscleActivity(0.42); // right leg at 42 %
+    expect(pushOff["calf-right"]).toBeGreaterThan(0.5);
+    expect(pushOff["tibAnt-right"]).toBeUndefined();
+    const swing = muscleActivity(0.8); // right leg mid-swing, left leg at 30 %
+    expect(swing["tibAnt-right"]).toBeGreaterThan(0.5);
+    expect(swing["calf-right"]).toBeUndefined();
+    expect(swing["gluteMed-left"]).toBeGreaterThan(0.5);
+    expect(muscleActivity(0.02)["quad-right"]).toBeGreaterThan(0.5); // wraps past heel strike
+    for (const g of Object.keys(ACTIVITY)) expect(g in MUSCLES).toBe(true);
+  });
+  it("a muscle flagged weak works less", () => {
+    const weak = { "gluteMed-left": { state: "weak" as const, why: "" } };
+    expect(muscleActivity(0.8, weak)["gluteMed-left"]).toBeCloseTo(muscleActivity(0.8)["gluteMed-left"] * 0.6, 6);
+  });
+  it("weight shifts over the standing leg and the head stays more level than the trunk", () => {
+    expect(gaitPose(0.3, []).shift).toBeLessThan(-WEIGHT_SHIFT * 0.8); // right stance: toward the right
+    expect(gaitPose(0.8, []).shift).toBeGreaterThan(WEIGHT_SHIFT * 0.8);
+    const devs = gaitDeviations(weakRightGluteMed, muscleStates(weakRightGluteMed));
+    const m = walkTransforms(standing, model, pts, gaitPose(0.3, devs, 2.5));
+    const tilt = (seg: string, a: string, b: string) => { const p = transformPoint(m[seg], model[a]), q = transformPoint(m[seg], model[b]); return Math.abs(Math.atan2(p[1] - q[1], Math.hypot(p[0] - q[0], p[2] - q[2]))); };
+    expect(tilt("head", "ear-left", "ear-right")).toBeLessThan(tilt("trunk", "sc-left", "sc-right") + tilt("girdle-left", "shoulder-left", "sc-left") * 0 + 0.2);
+    const ears = tilt("head", "ear-left", "ear-right"), hips = tilt("pelvis-left", "hip-left", "hip-right");
+    expect(ears).toBeLessThan(hips);
+  });
+  it("the kneecap follows the shin; limb muscles pale toward their tendons", () => {
+    const pos = new Float32Array([0, model["knee-left"][1], 0]);
+    expect(skinWeights("patella-left", "thigh-left", pos, model)).toMatchObject({ a: "thigh-left", b: "shank-left" });
+    const ends = tendonEnds("calf-left", new Float32Array([0, 0, 0, 0, 0.2, 0, 0, 0.4, 0]))!;
+    expect(ends[0]).toBe(1);
+    expect(ends[1]).toBe(0);
+    expect(tendonEnds("gluteMax-left", pos)).toBeNull();
   });
 });

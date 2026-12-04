@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-realism",
+    date: "2026-12-04",
+    title: "A body that looks and works more like one",
+    items: [
+      "Look: studio lighting, real shadows on the floor and across the body, and limb muscles that pale into tendon at their ends.",
+      "Working muscles: while the figure walks, each muscle glows as it does its job in the step (calves at push-off, shin muscles in swing, glute med on the standing leg). Muscles your checks flag as weak glow less.",
+      "Movement: weight shifts over the standing leg, the head stays level, arms swing naturally and the kneecap tracks with the shin.",
+      "Muscles view keeps the skull, hands and feet so the figure stays whole.",
+    ],
+  },
+  {
     id: "2026-12-04-feet",
     date: "2026-12-04",
     title: "Feet, and a more detailed body",

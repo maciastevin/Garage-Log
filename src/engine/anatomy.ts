@@ -486,6 +486,8 @@ export function skinWeights(id: string, seg: string, pos: ArrayLike<number>, joi
     for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], ankleY + 0.035, ankleY - 0.015);
     return { a: `shank-${side}`, b: `foot-${side}`, w };
   }
+  // The kneecap rides in the thigh bone's groove but is tied to the shin by its ligament: it follows the shin most of the way.
+  if (g === "patella") { w.fill(0.7); return { a: seg, b: `shank-${side}`, w }; }
   // Thigh muscles that cross the knee bend there.
   if (["hamstring", "sartorius", "itBand", "quad"].includes(g) && seg.startsWith("thigh")) {
     for (let i = 0; i < n; i++) w[i] = ramp(pos[i * 3 + 1], kneeY + 0.02, kneeY - 0.05);
@@ -501,6 +503,29 @@ export function skinWeights(id: string, seg: string, pos: ArrayLike<number>, joi
     return { a: seg, b: `girdle-${side}`, w };
   }
   return null;
+}
+
+/**
+ * Per-vertex tint that pales a limb muscle toward its two ends, where the red belly becomes tendon.
+ * Returns one number per vertex: 0 in the belly, 1 at the very end. Null for parts where that doesn't apply
+ * (bones, trunk and hip muscles, the foot's small muscles).
+ */
+export function tendonEnds(id: string, pos: ArrayLike<number>): Float32Array | null {
+  const g = id.split("-")[0];
+  if (!["quad", "hamstring", "calf", "tibAnt", "tibPost", "peroneal", "toeFlexors", "toeExtensors", "biceps", "triceps", "brachialis", "forearm", "sartorius", "adductor"].includes(g)) return null;
+  const n = pos.length / 3;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < n; i++) { const y = pos[i * 3 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; }
+  const out = new Float32Array(n);
+  // Lower-leg and forearm muscles have long tendons at the far end; thigh and upper-arm muscles short ones at both.
+  const far = ["calf", "tibAnt", "tibPost", "peroneal", "toeFlexors", "toeExtensors", "forearm"].includes(g) ? 0.42 : 0.14;
+  const near = 0.08;
+  for (let i = 0; i < n; i++) {
+    const t = (pos[i * 3 + 1] - lo) / ((hi - lo) || 1); // 0 = far (lower) end
+    const a = t < far ? 1 - t / far : t > 1 - near ? (t - (1 - near)) / near : 0;
+    out[i] = a * a * (3 - 2 * a);
+  }
+  return out;
 }
 
 /** Multiplies a point by a column-major 4×4 (for tests and pickers). */

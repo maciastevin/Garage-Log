@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
-import { activeDeviations, gaitDeviations, gaitPose, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
+import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, tendonEnds, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
+import { activeDeviations, gaitDeviations, gaitPose, muscleActivity, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
 import { boneOffsets, cmPerUnit, effectsFor, painAnchor, painSpots, type PainSpot } from "../engine/postureEffects";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
@@ -9,7 +9,7 @@ type Layer = "both" | "muscles" | "skeleton";
 type ViewName = "front" | "side" | "back" | "feet";
 type Panel = "muscles" | "bones" | "pain";
 
-const COLORS = { bone: 0xe8e0d0, soft: 0xcfd6d4, tendon: 0xdccdb8, neutral: 0xa85f52, tight: 0xe0714f, weak: 0x6fa8e6, pain: 0xff5a4a, offset: 0xf5b642 };
+const COLORS = { work: 0xff8a2a, bone: 0xe6dcc8, soft: 0xcfd6d4, tendon: 0xdccdb8, neutral: 0xa85f52, tight: 0xe0714f, weak: 0x6fa8e6, pain: 0xff5a4a, offset: 0xf5b642 };
 const CYCLE_S = 1.15;
 
 /** public/anatomy/bp3d.json: BodyParts3D meshes, simplified and grouped (scripts/build-anatomy.py). */
@@ -34,6 +34,7 @@ const spotId = (p: PainSpot) => `${p.area}-${p.side ?? "mid"}`;
 /** Cartilage and ligaments are drawn paler than bone; tendons paler than muscle. */
 const SOFT = /^(ribCartilage|plantarLigament|inguinal)/;
 const TENDON = /^achilles/;
+const BARE = /^(skull|jaw|hand|foot|toes)/;
 const baseColor = (id: string, kind: string) => (SOFT.test(id) ? COLORS.soft : kind === "bone" ? COLORS.bone : TENDON.test(id) ? COLORS.tendon : COLORS.neutral);
 
 /** Saved 3D joints per view (each 99 numbers). */
@@ -44,7 +45,7 @@ interface Api {
   view: (v: ViewName) => void;
   select: (id: string | null) => void;
   setPanel: (p: Panel) => void;
-  setWalk: (w: { on: boolean; playing: boolean; slow: boolean; amp: number }) => void;
+  setWalk: (w: { on: boolean; playing: boolean; slow: boolean; amp: number; work: boolean }) => void;
   pickSpot: (id: string | null) => void;
 }
 
@@ -60,7 +61,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
   const [panel, setPanel] = useState<Panel>("muscles");
   const [selected, setSelected] = useState<string | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
-  const [walk, setWalk] = useState({ on: false, playing: true, slow: false, amp: 1 });
+  const [walk, setWalk] = useState({ on: false, playing: true, slow: false, amp: 1, work: true });
   const [caption, setCaption] = useState<Deviation[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "nogl">("loading");
   const states = useMemo(() => muscleStates(findings), [findings]);
@@ -93,17 +94,24 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       }
       const el = host.current;
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       el.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 20);
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3226, 1.1));
-      const sun = new THREE.DirectionalLight(0xffffff, 1.4);
-      sun.position.set(1.5, 3, 2.5);
-      scene.add(sun);
-      const back = new THREE.DirectionalLight(0xffffff, 0.5);
-      back.position.set(-1.5, 1, -2.5);
-      scene.add(back);
-
+      // Key light from front-above (casts the shadows), cool fill from the side, warm rim from behind.
+      scene.add(new THREE.HemisphereLight(0xfff4e6, 0x2c2622, 0.75));
+      const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.bias = -0.0004;
+      sun.shadow.normalBias = 0.012;
+      scene.add(sun, sun.target);
+      const fill = new THREE.DirectionalLight(0xcfe0ff, 0.7);
+      const rim = new THREE.DirectionalLight(0xffd9b0, 1.3);
+      scene.add(fill, rim);
       const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
       const file = model;
       const pts = fused.points;
@@ -129,14 +137,24 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         g.setAttribute("position", new THREE.BufferAttribute(skin ? pos.slice() : pos, 3));
         g.setIndex(new THREE.BufferAttribute(part.i32 ? new Uint32Array(bytes(part.idx)) : new Uint16Array(bytes(part.idx)), 1));
         g.computeVertexNormals();
+        // Limb muscles pale toward their ends, where the belly turns to tendon.
+        const ends = part.kind === "muscle" ? tendonEnds(part.id, pos) : null;
+        if (ends) {
+          const col = new Float32Array(ends.length * 3);
+          for (let n = 0; n < ends.length; n++) { col[n * 3] = 1 + 0.28 * ends[n]; col[n * 3 + 1] = 1 + 1.05 * ends[n]; col[n * 3 + 2] = 1 + 1.15 * ends[n]; }
+          g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        }
         const mat = new THREE.MeshStandardMaterial({
+          vertexColors: !!ends,
           color: note ? COLORS[note.state] : baseColor(part.id, part.kind),
-          roughness: part.kind === "bone" ? 0.55 : 0.5,
+          roughness: part.kind === "bone" ? 0.62 : 0.42,
           metalness: 0,
           transparent: part.kind === "muscle",
         });
         const mesh = new THREE.Mesh(g, mat);
         mesh.matrixAutoUpdate = false;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         mesh.userData = { id: part.id, kind: part.kind, seg, skin: skin ? ({ base: pos, ...skin } as Skinned) : null };
         scene.add(mesh);
         meshes.push(mesh);
@@ -188,9 +206,19 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       scene.add(guides);
       // The floor sits under the posed feet (toe points from a front photo read low, so they can't set it).
       const floorY = Math.min(...(["left", "right"] as const).flatMap((sd) => ["heel", "mtp", "toe"].map((j) => transformPoint(standing[j === "toe" ? `toes-${sd}` : `foot-${sd}`], file.joints[`${j}-${sd}`])[1]))) - 0.012;
-      const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 48), new THREE.MeshBasicMaterial({ color: 0x2a2d33, transparent: true, opacity: 0.8 }));
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), new THREE.MeshStandardMaterial({ color: 0x30343b, roughness: 0.95, metalness: 0 }));
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(ankle.x, floorY, ankle.z);
+      floor.receiveShadow = true;
+      // Lights follow the way you face.
+      const up3 = new THREE.Vector3(0, 1, 0);
+      sun.target.position.set(ankle.x, floorY + 0.8, ankle.z);
+      sun.position.copy(sun.target.position).addScaledVector(fwdFlat, 2.2).addScaledVector(rightFlat, 1.1).addScaledVector(up3, 2.6);
+      const sc = sun.shadow.camera;
+      sc.left = -1.1; sc.right = 1.1; sc.top = 1.3; sc.bottom = -1.3; sc.near = 0.5; sc.far = 8;
+      sc.updateProjectionMatrix();
+      fill.position.copy(sun.target.position).addScaledVector(rightFlat, -2.5).addScaledVector(fwdFlat, 0.8).addScaledVector(up3, 0.6);
+      rim.position.copy(sun.target.position).addScaledVector(fwdFlat, -2.6).addScaledVector(rightFlat, -0.6).addScaledVector(up3, 1.8);
       scene.add(floor);
 
       const tmp = new THREE.Vector3();
@@ -261,11 +289,13 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       let picked: string | null = null;
       let pickedSpot: string | null = null;
       let curPanel: Panel = "muscles";
-      let walkState = { on: false, playing: true, slow: false, amp: 1 };
-      const paint = () => {
+      let walkState = { on: false, playing: true, slow: false, amp: 1, work: true };
+      let activity: Record<string, number> = {};
+      const paint = (quiet = false) => {
         for (const m of meshes) {
           const { id, kind } = m.userData as { id: string; kind: string };
-          m.visible = current === "both" || (current === "muscles" ? kind === "muscle" : kind === "bone");
+          // Muscles-only keeps the bones no muscle here covers (skull, jaw, hands, feet), so the figure stays whole.
+          m.visible = current === "both" || (current === "muscles" ? kind === "muscle" || BARE.test(id) : kind === "bone");
           const mm = m.material as InstanceType<typeof THREE.MeshStandardMaterial>;
           if (kind === "muscle") {
             const dim = curPanel !== "muscles";
@@ -273,6 +303,14 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
             mm.depthWrite = mm.opacity === 1;
           }
           const sel = picked != null && id === picked;
+          const act = walkState.on && walkState.work ? activity[id] ?? 0 : 0;
+          if (kind === "muscle" && walkState.on && walkState.work && current !== "skeleton") {
+            // Working muscles glow warm and turn solid; resting ones fade back.
+            mm.emissive.setHex(sel ? 0xffffff : COLORS.work);
+            mm.emissiveIntensity = sel ? 0.35 : 0.3 * act;
+            if (current === "both") { mm.opacity = 0.3 + 0.7 * act; mm.depthWrite = mm.opacity > 0.9; }
+            continue;
+          }
           mm.emissive.setHex(sel ? 0xffffff : states[id] && curPanel === "muscles" ? COLORS[states[id].state] : 0x000000);
           mm.emissiveIntensity = sel ? 0.35 : states[id] ? 0.18 : 0;
         }
@@ -284,7 +322,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         }
         offsetGroup.visible = curPanel === "bones" && !walkState.on;
         guides.visible = !walkState.on;
-        render();
+        if (!quiet) render();
       };
 
       // Walking: in place, like a treadmill.
@@ -296,6 +334,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         last = now;
         if (walkState.playing) t = (t + dt / (CYCLE_S * (walkState.slow ? 2.4 : 1))) % 1;
         pose(walkTransforms(standing, file.joints, pts, gaitPose(t, devs, walkState.amp)));
+        if (walkState.work) { activity = muscleActivity(t, states); paint(true); }
         const act = activeDeviations(t, devs);
         const key = act.map((d) => d.text).join("|");
         if (key !== lastCap) { lastCap = key; setCaption(act); }
@@ -414,6 +453,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
           {walk.on && <>
             <button className="chip" onClick={() => setWalk({ ...walk, playing: !walk.playing })}>{walk.playing ? "Pause" : "Play"}</button>
             <button className={walk.slow ? "chip on" : "chip"} aria-pressed={walk.slow} onClick={() => setWalk({ ...walk, slow: !walk.slow })}>Slow</button>
+            <button className={walk.work ? "chip on" : "chip"} aria-pressed={walk.work} onClick={() => setWalk({ ...walk, work: !walk.work })}>Working muscles</button>
             {devs.length > 0 && <button className={walk.amp > 1 ? "chip on" : "chip"} aria-pressed={walk.amp > 1} onClick={() => setWalk({ ...walk, amp: walk.amp > 1 ? 1 : 2.5 })}>Exaggerate</button>}
           </>}
         </div>
@@ -499,7 +539,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
           Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your joints:
           {" "}{fused ? `left–right from your ${fused.from.lateral === "model" ? "(no front check yet)" : `${fused.from.lateral} check`}, forward–back from ${fused.from.depth === "side" ? "your side check" : "a neutral stance (add a side check to see it)"}` : "loading"}
           {fused && fused.tilt > 0 ? `, ${fused.tilt}° of phone tilt levelled out` : ""}. Arms are shown relaxed when standing.
-          {walk.on ? " Walking is a simulation: a typical step, plus the changes your findings are commonly linked with." : ""} Colours show likely patterns, not a diagnosis.
+          {walk.on ? " Walking is a simulation: a typical step, plus the changes your findings are commonly linked with. Muscles glow orange while they work in a typical step; ones flagged weak glow less." : ""} Colours show likely patterns, not a diagnosis.
         </p>
         <p className="muted body3d-credit">Anatomy: BodyParts3D, © 2008 Life Science Integrated Database Center, CC BY-SA 2.1 Japan.</p>
       </div>

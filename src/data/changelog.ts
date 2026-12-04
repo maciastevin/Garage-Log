@@ -12,6 +12,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-habits",
+    date: "2026-12-03",
+    title: "Built around the week",
+    items: [
+      "Finishing a workout now shows what it did for your week, the session count for the block, and what's up next.",
+      "Consistency counts in weeks, not days: miss one session and the week still counts. \"3 weeks in a row on plan\" shows from 2 weeks up.",
+      "A missed session gets a calm nudge the next morning (\"still open\"), with \"Do it today\" or \"I did it, just didn't log it\".",
+      "The Sunday check-in shows sessions done and asks for one plan for a hard day next week. That plan stays on Today all week.",
+      "Answering the check-in ticks the weekly review, so Today doesn't ask twice.",
+      "The week strip says how many sessions are done; \"Day done\" names the next session.",
+      "Readiness has its own words (\"Rate readiness\"); \"check-in\" now only means the Sunday one. Plan shows \"week 2 of 4\" like Today.",
+      "Log folds weigh-ins into each day's summary too; Delete lives inside Edit.",
+    ],
+  },
+  {
     id: "2026-12-03-makes-sense",
     date: "2026-12-03",
     title: "Clearer numbers and fewer surprises",

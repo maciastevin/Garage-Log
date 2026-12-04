@@ -41,3 +41,10 @@ export function formatDay(iso: string, withDow = true): string {
 export function inRange(iso: string, start: string, end: string): boolean {
   return iso >= start && iso <= end;
 }
+
+/** "week 2 of 4" for a phase made of whole weeks, otherwise "day 10 of 30". */
+export function phaseProgress(start: string, end: string, date: string): string {
+  const total = daysBetween(start, end) + 1;
+  const day = daysBetween(start, date) + 1;
+  return total % 7 === 0 ? `week ${Math.ceil(day / 7)} of ${total / 7}` : `day ${day} of ${total}`;
+}

@@ -102,7 +102,7 @@ export default function LogHistory() {
                 {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
                 <div className="card-foot">
                   {editing !== l.id && l.kind !== "photo-set" ? <button className="link-btn" onClick={() => setEditing(l.id)}>Edit</button> : <span />}
-                  {confirm === l.id ? (
+                  {editing !== l.id ? null : confirm === l.id ? (
                     <span className="actions">
                       <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
                       <button onClick={() => setConfirm(null)}>Keep</button>
@@ -114,33 +114,42 @@ export default function LogHistory() {
               </li>
             ))}
           </ul>
-          {filter === "all" && <DaySummary logs={g.logs} onMeals={() => { setFilter("meal"); setDay(g.date); }} />}
+          {filter === "all" && <DaySummary logs={g.logs} unit={state.settings.weightUnit} onOpen={(k) => { setFilter(k); setDay(g.date); }} />}
         </div>
       ))}
     </section>
   );
 }
 
-/** In "All", meals and readiness checks fold into one quiet line per day so training stays readable. */
-const COMPACT = new Set<LogKind>(["meal", "readiness", "checkin"]);
+/** In "All", body and fuel entries fold into one quiet ledger per day so training stays readable. */
+const COMPACT = new Set<LogKind>(["meal", "readiness", "checkin", "weigh-in"]);
 
-function DaySummary({ logs, onMeals }: { logs: LogEntry[]; onMeals: () => void }) {
+function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg"; onOpen: (k: "meal" | "weigh-in") => void }) {
   const meals = logs.filter((l) => l.kind === "meal");
+  const weigh = logs.find((l) => l.kind === "weigh-in" && l.weightLb);
   const other = logs.filter((l) => l.kind === "readiness" || l.kind === "checkin");
-  if (!meals.length && !other.length) return null;
+  if (!meals.length && !weigh && !other.length) return null;
   const kcal = meals.reduce((t, m) => t + (m.kcal ?? 0), 0);
   const protein = meals.reduce((t, m) => t + (m.proteinG ?? 0), 0);
+  const weight = weigh?.weightLb != null ? (unit === "kg" ? `${(weigh.weightLb * 0.4536).toFixed(1)} kg` : `${weigh.weightLb} lb`) : "";
   return (
     <div className="day-summary">
+      {weigh && (
+        <button className="day-summary-row" onClick={() => onOpen("weigh-in")}>
+          <span>Weigh-in</span>
+          <span className="mono muted">{weight}{weigh.bodyFatPct != null ? ` · ${weigh.bodyFatPct}% fat` : ""}</span>
+          <span className="chev" aria-hidden="true">›</span>
+        </button>
+      )}
       {meals.length > 0 && (
-        <button className="day-summary-row" onClick={onMeals}>
+        <button className="day-summary-row" onClick={() => onOpen("meal")}>
           <span>{meals.length} {meals.length === 1 ? "meal" : "meals"}</span>
           <span className="mono muted">{kcal.toLocaleString("en-US")} kcal · {Math.round(protein)} g protein</span>
           <span className="chev" aria-hidden="true">›</span>
         </button>
       )}
       {other.map((l) => (
-        <p key={l.id} className="day-summary-line mono muted">{l.title ?? l.kind}</p>
+        <p key={l.id} className="day-summary-line muted">{l.title ?? l.kind}</p>
       ))}
     </div>
   );

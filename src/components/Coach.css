@@ -14,6 +14,7 @@
 .coach-banner .link-btn { min-height: 44px; }
 
 .checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.checkin-stats:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .coach-stat { display: grid; gap: 2px; padding: 10px; background: var(--bg); border-radius: var(--radius-md); min-width: 0; }
 .coach-stat-num { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .coach-stat .mono { font-size: var(--fs-xs); }
@@ -57,3 +58,9 @@
 .garmin-mini { margin: 4px 0 0; font-size: var(--fs-xs); }
 
 .garmin-verdict { margin: 4px 0 0; font-weight: 600; }
+
+/* Habit: the week's if-then plan (set at the Sunday check-in). */
+.checkin-ifthen { display: grid; gap: 6px; margin: 12px 0 0; }
+.checkin-ifthen span { font-size: var(--fs-sm); color: var(--text-2); }
+.if-then-line { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; font-size: var(--fs-body-sm); }
+.if-then-line .tile-label { display: block; margin-bottom: 2px; }

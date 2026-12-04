@@ -40,3 +40,17 @@
 /* Pain mid-lift */
 .lift-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pain-btn { color: var(--danger); }
+
+/* Finish moment: one quiet celebration, then the week and what's next. */
+.finish-hero { display: grid; gap: 12px; padding: 18px; border-radius: var(--radius-lg); background: var(--good-bg); }
+.finish-tick { width: 48px; height: 48px; border-radius: 50%; background: var(--good); color: var(--bg); display: flex; align-items: center; justify-content: center; animation: finish-pop 420ms cubic-bezier(.2, 1.4, .4, 1) both; }
+.finish-tick svg { width: 26px; height: 26px; }
+.finish-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.finish-stats div { display: grid; gap: 2px; }
+.finish-stats dt { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); letter-spacing: 0.04em; }
+.finish-stats dd { margin: 0; font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 800; line-height: 1; }
+.finish-week { margin: 0; font-weight: 600; }
+.finish-next { margin: 0; color: var(--muted); }
+@keyframes finish-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .finish-tick { animation: none; } }
+.finish-block { margin: 0; color: var(--text-2); }

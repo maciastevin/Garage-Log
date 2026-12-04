@@ -473,6 +473,8 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 
 .day-done { display: flex; gap: 14px; align-items: center; }
 .day-done h2 { font-size: var(--fs-xl); margin: 0; }
+.day-done p { margin: 4px 0 0; }
+.day-done-next { font-weight: 600; }
 .collapse-link { float: right; margin-top: -2px; }
 
 .session-rows { margin: 14px 0; display: flex; flex-direction: column; gap: 8px; }

@@ -16,10 +16,13 @@ export interface Body {
   nose: Pt; lEar: Pt; rEar: Pt;
   lShoulder: Pt; rShoulder: Pt; lHip: Pt; rHip: Pt;
   lKnee: Pt; rKnee: Pt; lAnkle: Pt; rAnkle: Pt;
+  /** Heel and toe tip: the floor line, used to correct for a tilted phone. Missing when Claude placed the joints. */
+  lHeel?: Pt; rHeel?: Pt; lFoot?: Pt; rFoot?: Pt;
 }
 
 const IDX: Record<keyof Body, number> = {
   nose: 0, lEar: 7, rEar: 8, lShoulder: 11, rShoulder: 12, lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnkle: 27, rAnkle: 28,
+  lHeel: 29, rHeel: 30, lFoot: 31, rFoot: 32,
 };
 
 /** MediaPipe's 33 normalized landmarks → named pixel points. */
@@ -55,6 +58,8 @@ export interface PostureResult {
   guides: { a: Pt; b: Pt; kind: "plumb" | "level" }[];
   /** Problems with the photo itself, said plainly. Empty when it's usable. */
   warnings: string[];
+  /** Degrees of phone tilt taken out using the floor line (0 when level or not measurable). */
+  cameraTilt: number;
 }
 
 /** Thresholds, shared with the rules doc. Degrees unless marked. */
@@ -122,13 +127,10 @@ function analyzeFront(b: Body, view: View): PostureResult {
   const shoulderMid = mid(b.lShoulder, b.rShoulder);
   const top = Math.min(b.lEar.y, b.rEar.y, b.nose.y);
 
-  if (seen(b.lAnkle, b.rAnkle)) {
-    const a = tilt(b.lAnkle, b.rAnkle);
-    if (a.deg > 3) warnings.push("Your feet aren't level in the photo. Hold the phone upright, or stand with weight on both feet, and retake.");
-  } else warnings.push("Your feet are cut off or hidden. Step back so the whole body, head to feet, is in the frame.");
+  if (!seen(b.lAnkle, b.rAnkle)) warnings.push("Your feet are cut off or hidden. Step back so the whole body, head to feet, is in the frame.");
   if (!seen(b.lShoulder, b.rShoulder, b.lHip, b.rHip)) warnings.push("Shoulders or hips are hard to see. Fitted clothes and a plain background help.");
   if (!standingFront(b)) {
-    return { view, findings: [], guides: [], warnings: [NOT_STANDING] };
+    return { view, findings: [], guides: [], warnings: [NOT_STANDING], cameraTilt: 0 };
   }
 
   if (seen(b.lShoulder, b.rShoulder)) {
@@ -190,7 +192,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
   for (const y of [shoulderMid.y, mid(b.lHip, b.rHip).y]) {
     guides.push({ a: { x: Math.min(b.lShoulder.x, b.rShoulder.x) - shoulderW * 0.35, y }, b: { x: Math.max(b.lShoulder.x, b.rShoulder.x) + shoulderW * 0.35, y }, kind: "level" });
   }
-  return { view, findings, guides, warnings };
+  return { view, findings, guides, warnings, cameraTilt: 0 };
 }
 
 function analyzeSide(b: Body): PostureResult {
@@ -208,7 +210,7 @@ function analyzeSide(b: Body): PostureResult {
   const dir = b.nose.x >= ear.x ? 1 : -1;
   const height = Math.abs(ankle.y - Math.min(ear.y, b.nose.y)) || 1;
 
-  if (seen(hip, knee, ankle) && 180 - angleAt(hip, knee, ankle) > 25) return { view: "side", findings: [], guides: [], warnings: [NOT_STANDING] };
+  if (seen(hip, knee, ankle) && 180 - angleAt(hip, knee, ankle) > 25) return { view: "side", findings: [], guides: [], warnings: [NOT_STANDING], cameraTilt: 0 };
   if (!seen(ankle)) warnings.push("Your feet are cut off or hidden. Step back so the whole body, head to feet, is in the frame.");
   if (!seen(ear, sh, hip)) warnings.push("Your ear, shoulder or hip is hard to see. Stand side-on, arms relaxed by your sides, hair off the ear.");
   if (Math.abs(b.lShoulder.x - b.rShoulder.x) > Math.abs(b.lHip.y - b.lShoulder.y) * 0.35) {
@@ -250,11 +252,56 @@ function analyzeSide(b: Body): PostureResult {
     });
   }
   const guides: PostureResult["guides"] = seen(ankle) ? [{ a: { x: ankle.x, y: ankle.y }, b: { x: ankle.x, y: Math.min(ear.y, b.nose.y) - height * 0.05 }, kind: "plumb" }] : [];
-  return { view: "side", findings, guides, warnings };
+  return { view: "side", findings, guides, warnings, cameraTilt: 0 };
 }
 
-export function analyzePosture(b: Body, view: View): PostureResult {
-  return view === "side" ? analyzeSide(b) : analyzeFront(b, view);
+/** How far the phone can be tilted and still be corrected, by view. Beyond it, retake. */
+export const MAX_CAMERA_TILT = { front: 6, back: 6, side: 8 } as const;
+
+/**
+ * The floor is level, so the line along your feet should be too. Its angle in the photo is the phone's tilt.
+ * Front/back: heel to heel (or ankle to ankle). Side: heel to toe of the foot nearer the camera.
+ */
+export function floorTilt(b: Body, view: View): number | null {
+  const ok = (...p: (Pt | undefined)[]) => p.every((q) => q && (q.v ?? 1) >= MIN_VIS);
+  let a: Pt | undefined, c: Pt | undefined;
+  if (view === "side") {
+    const left = (b.lHeel?.v ?? 0) + (b.lFoot?.v ?? 0) >= (b.rHeel?.v ?? 0) + (b.rFoot?.v ?? 0);
+    [a, c] = left ? [b.lHeel, b.lFoot] : [b.rHeel, b.rFoot];
+  } else {
+    [a, c] = ok(b.lHeel, b.rHeel) ? [b.rHeel, b.lHeel] : [b.rAnkle, b.lAnkle];
+  }
+  if (!a || !c || !ok(a, c)) return null;
+  // Point the line left-to-right in the image so the angle reads the same either way.
+  const [p, q] = a.x <= c.x ? [a, c] : [c, a];
+  return deg(Math.atan2(q.y - p.y, q.x - p.x));
+}
+
+/** Rotates every point about the feet by -angle (image degrees, y down). */
+export function rotateBody(b: Body, angle: number): Body {
+  const r = (-angle * Math.PI) / 180;
+  const cx = (b.lAnkle.x + b.rAnkle.x) / 2;
+  const cy = (b.lAnkle.y + b.rAnkle.y) / 2;
+  const out = {} as Body;
+  for (const [k, p] of Object.entries(b) as [keyof Body, Pt | undefined][]) {
+    if (!p) continue;
+    const dx = p.x - cx, dy = p.y - cy;
+    out[k] = { x: cx + dx * Math.cos(r) - dy * Math.sin(r), y: cy + dx * Math.sin(r) + dy * Math.cos(r), v: p.v };
+  }
+  return out;
+}
+
+export function analyzePosture(raw: Body, view: View): PostureResult {
+  const tilt = floorTilt(raw, view);
+  const max = MAX_CAMERA_TILT[view];
+  const fix = tilt != null && Math.abs(tilt) <= max ? tilt : 0;
+  const b = fix ? rotateBody(raw, fix) : raw;
+  const r = view === "side" ? analyzeSide(b) : analyzeFront(b, view);
+  r.cameraTilt = round1(Math.abs(fix));
+  if (tilt != null && Math.abs(tilt) > max) {
+    r.warnings.unshift(`The phone was tilted about ${Math.round(Math.abs(tilt))}°, too much to correct. Hold it upright (a door frame in the shot should look vertical) and retake.`);
+  }
+  return r;
 }
 
 export interface Drill { name: string; dose: string; cue: string }

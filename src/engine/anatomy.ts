@@ -40,6 +40,17 @@ export const MUSCLES = {
   calf: { name: "Calves", paired: true },
   biceps: { name: "Biceps", paired: true },
   triceps: { name: "Triceps", paired: true },
+  pecMinor: { name: "Pectoralis minor", paired: true },
+  serratus: { name: "Serratus anterior", paired: true },
+  rotatorCuff: { name: "Rotator cuff and teres", paired: true },
+  levatorScap: { name: "Levator scapulae", paired: true },
+  splenius: { name: "Splenius (back of neck)", paired: true },
+  erector: { name: "Spinal erectors", paired: true },
+  sartorius: { name: "Sartorius", paired: true },
+  itBand: { name: "TFL and IT band", paired: true },
+  shin: { name: "Shin and peroneals", paired: true },
+  brachialis: { name: "Brachialis", paired: true },
+  forearm: { name: "Forearm", paired: true },
 } as const;
 export type MuscleKey = keyof typeof MUSCLES;
 
@@ -134,9 +145,15 @@ export function muscleStates(findings: FindingInput[]): Record<string, MuscleNot
   return out;
 }
 
+const BONES: Record<string, string> = {
+  skull: "Skull", jaw: "Jaw", spine: "Spine", ribs: "Ribs", sternum: "Sternum", clavicle: "Collarbone", scapula: "Shoulder blade",
+  pelvis: "Pelvis", humerus: "Upper arm bone", forearmBones: "Radius and ulna", hand: "Hand", femur: "Thigh bone (femur)",
+  patella: "Kneecap", shinBones: "Tibia and fibula", foot: "Foot bones",
+};
+
 export function muscleName(id: string): string {
-  const [key, side] = id.split("-") as [MuscleKey, Side | undefined];
-  const name = MUSCLES[key]?.name ?? id;
+  const [key, side] = id.split("-") as [string, Side | undefined];
+  const name = (MUSCLES as Record<string, { name: string }>)[key]?.name ?? BONES[key] ?? id;
   return side ? `${name}, ${side}` : name;
 }
 
@@ -170,103 +187,115 @@ export function packWorld(world: { x: number; y: number; z: number }[]): number[
 }
 
 /** The body's own axes: right = toward the person's left side, up = hips→shoulders, fwd = the way they face. */
-export interface Frame { right: Vec3; up: Vec3; fwd: Vec3; hip: Vec3; shoulder: Vec3; neck: Vec3; head: Vec3; headR: number; scale: number }
+export interface Frame { right: Vec3; up: Vec3; fwd: Vec3; hip: Vec3; shoulder: Vec3 }
 
 export function bodyFrame(p: Vec3[]): Frame {
   const hip = mid(p[LM.lHip], p[LM.rHip]);
   const shoulder = mid(p[LM.lShoulder], p[LM.rShoulder]);
   const up = norm(sub(shoulder, hip));
   let right = norm(sub(mid(p[LM.lShoulder], p[LM.lHip]), mid(p[LM.rShoulder], p[LM.rHip])));
-  right = norm(sub(right, mul(up, dot(right, up)))); // square to up
+  right = norm(sub(right, mul(up, dot(right, up))));
   let fwd = norm(cross(up, right));
   const ears = mid(p[LM.lEar], p[LM.rEar]);
   if (dot(fwd, sub(p[LM.nose], ears)) < 0) fwd = mul(fwd, -1);
-  const scale = len(sub(shoulder, hip)) / 0.5; // ~1 for an average adult torso
-  const headR = Math.max(0.075, len(sub(p[LM.lEar], p[LM.rEar])) * 0.62) ;
-  const head = add(ears, mul(fwd, headR * 0.15));
-  const neck = lerp(shoulder, ears, 0.45);
-  return { right, up, fwd, hip, shoulder, neck, head, headR, scale };
+  return { right, up, fwd, hip, shoulder };
 }
 
-export type Shape =
-  | { type: "capsule"; a: Vec3; b: Vec3; r: number; flat?: number } // flat: squash across the body's fwd axis (0–1)
-  | { type: "ellipsoid"; c: Vec3; r: Vec3; axes: [Vec3, Vec3, Vec3] }
-  | { type: "ring"; c: Vec3; rx: number; rz: number; axes: [Vec3, Vec3]; tube: number; /** open at the front (ribs), 0–1 of the circle */ gap?: number };
+/** Rotation (3×3, rows) that turns unit vector a onto unit vector b. */
+function rotationBetween(a: Vec3, b: Vec3): number[][] {
+  const v = cross(a, b), c = dot(a, b), s2 = dot(v, v);
+  const I = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  if (s2 < 1e-12) return I;
+  const K = [[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]];
+  const K2 = K.map((r, i) => r.map((_, j) => K[i][0] * K[0][j] + K[i][1] * K[1][j] + K[i][2] * K[2][j]));
+  const f = (1 - c) / s2;
+  return I.map((r, i) => r.map((x, j) => x + K[i][j] + K2[i][j] * f));
+}
+const apply = (R: number[][], v: Vec3): Vec3 => [dot(R[0] as Vec3, v), dot(R[1] as Vec3, v), dot(R[2] as Vec3, v)];
+const UP: Vec3 = [0, 1, 0];
 
-export interface Part { id: string; kind: "bone" | "muscle"; shape: Shape }
+/**
+ * Takes out the camera angle. MediaPipe's 3D joints are in the camera's frame, so a phone pointed down tips the
+ * whole body. The floor is level: the plane through both heels and toes gives the true "up". If the feet are
+ * unreliable (the floor disagrees with the body's own axis by more than 20°), it uses the ankles→shoulders line,
+ * and it never corrects more than 35°.
+ */
+export function levelToFloor(p: Vec3[]): { points: Vec3[]; tiltDeg: number; by: "floor" | "body" | "none" } {
+  const ankle = mid(p[LM.lAnkle], p[LM.rAnkle]);
+  const body = norm(sub(mid(p[LM.lShoulder], p[LM.rShoulder]), ankle));
+  const along = sub(mid(p[LM.lFoot], p[LM.rFoot]), mid(p[LM.lHeel], p[LM.rHeel]));
+  const across = sub(mid(p[LM.lHeel], p[LM.lFoot]), mid(p[LM.rHeel], p[LM.rFoot]));
+  let n = norm(cross(across, along));
+  if (dot(n, body) < 0) n = mul(n, -1);
+  const angle = (a: Vec3) => (Math.acos(Math.max(-1, Math.min(1, dot(a, UP)))) * 180) / Math.PI;
+  const floorOk = len(along) > 0.05 && len(across) > 0.05 && (Math.acos(Math.max(-1, Math.min(1, dot(n, body)))) * 180) / Math.PI <= 20;
+  const up = floorOk ? n : body;
+  const tilt = angle(up);
+  if (tilt > 35 || tilt < 0.5) return { points: p, tiltDeg: tilt < 0.5 ? 0 : 0, by: "none" };
+  const R = rotationBetween(up, UP);
+  return { points: p.map((q) => add(ankle, apply(R, sub(q, ankle)))), tiltDeg: Math.round(tilt * 10) / 10, by: floorOk ? "floor" : "body" };
+}
 
-/** Builds the skeleton and muscles from the 33 scene points. Pure geometry; the viewer only draws it. */
-export function buildAnatomy(p: Vec3[]): { parts: Part[]; frame: Frame } {
-  const F = bodyFrame(p);
-  const { right, up, fwd, hip, shoulder, neck, head, headR, scale: k } = F;
-  const at = (base: Vec3, r = 0, u = 0, f = 0): Vec3 => add(base, add(add(mul(right, r * k), mul(up, u * k)), mul(fwd, f * k)));
-  const parts: Part[] = [];
-  const bone = (id: string, shape: Shape) => parts.push({ id, kind: "bone", shape });
-  const muscle = (id: string, shape: Shape) => parts.push({ id, kind: "muscle", shape });
-  const cap = (a: Vec3, b: Vec3, r: number, flat?: number): Shape => ({ type: "capsule", a, b, r: r * k, flat });
+/** Model joint names (from public/anatomy/bp3d.json) → MediaPipe landmark index. */
+const JOINT_LM: Record<string, number> = {
+  "hip-left": LM.lHip, "hip-right": LM.rHip, "knee-left": LM.lKnee, "knee-right": LM.rKnee, "ankle-left": LM.lAnkle, "ankle-right": LM.rAnkle,
+  "heel-left": LM.lHeel, "heel-right": LM.rHeel, "toe-left": LM.lFoot, "toe-right": LM.rFoot, "shoulder-left": LM.lShoulder, "shoulder-right": LM.rShoulder,
+  "elbow-left": LM.lElbow, "elbow-right": LM.rElbow, "wrist-left": LM.lWrist, "wrist-right": LM.rWrist, "ear-left": LM.lEar, "ear-right": LM.rEar, nose: LM.nose,
+};
 
-  // --- skeleton ---
-  bone("skull", { type: "ellipsoid", c: head, r: [headR * 0.95, headR * 1.12, headR * 1.05], axes: [right, up, fwd] });
-  bone("jaw", { type: "ellipsoid", c: add(head, add(mul(up, -headR * 0.75), mul(fwd, headR * 0.45))), r: [headR * 0.6, headR * 0.3, headR * 0.45], axes: [right, up, fwd] });
-  // Spine: a gentle S through the back of the trunk, drawn as vertebrae.
-  const spinePts = [at(hip, 0, -0.04, -0.07), at(hip, 0, 0.12, -0.04), at(hip, 0, 0.3, -0.07), at(shoulder, 0, -0.08, -0.09), at(shoulder, 0, 0.02, -0.06), lerp(neck, head, 0.35)];
-  const sp = (t: number): Vec3 => {
-    const n = spinePts.length - 1;
-    const i = Math.min(n - 1, Math.floor(t * n));
-    return lerp(spinePts[i], spinePts[i + 1], t * n - i);
+/** Orthonormal frame with x along `primary` and y as close to `secondary` as possible (columns as rows here). */
+function frameOf(primary: Vec3, secondary: Vec3): [Vec3, Vec3, Vec3] {
+  const x = norm(primary);
+  const y = norm(sub(secondary, mul(x, dot(secondary, x))));
+  return [x, y, cross(x, y)];
+}
+
+/**
+ * One rigid move + uniform scale per body segment that carries the anatomy model's segment onto the measured one:
+ * x' = to + k·R·(x − from). Returned as a column-major 4×4 (three.js Matrix4.fromArray order).
+ */
+export function segmentTransforms(model: Record<string, Vec3>, measured: Vec3[]): Record<string, number[]> {
+  const P = (name: string) => measured[JOINT_LM[name]];
+  const M = (name: string) => model[name];
+  const midM = (a: string, b: string) => mid(M(a), M(b));
+  const midP = (a: string, b: string) => mid(P(a), P(b));
+  const F = bodyFrame(measured);
+  // The model's own body frame, worked out the same way as yours, so a stance like the model's maps to itself.
+  const asLandmarks: Vec3[] = Array.from({ length: 33 }, () => [0, 0, 0] as Vec3);
+  for (const [name, i] of Object.entries(JOINT_LM)) asLandmarks[i] = model[name];
+  const G = bodyFrame(asLandmarks);
+  const modelFwd = G.fwd, modelUp = G.up, modelRight = G.right;
+  const trunkK = len(sub(midP("shoulder-left", "shoulder-right"), midP("hip-left", "hip-right"))) / len(sub(midM("shoulder-left", "shoulder-right"), midM("hip-left", "hip-right")));
+
+  const make = (from: Vec3, to: Vec3, mFrame: [Vec3, Vec3, Vec3], pFrame: [Vec3, Vec3, Vec3], k: number) => {
+    // R = P·Mᵀ (frames as rows of basis vectors)
+    const R = [0, 1, 2].map((i) => [0, 1, 2].map((j) => pFrame[0][i] * mFrame[0][j] + pFrame[1][i] * mFrame[1][j] + pFrame[2][i] * mFrame[2][j]));
+    const t = sub(to, mul(apply(R, from), k));
+    return [R[0][0] * k, R[1][0] * k, R[2][0] * k, 0, R[0][1] * k, R[1][1] * k, R[2][1] * k, 0, R[0][2] * k, R[1][2] * k, R[2][2] * k, 0, t[0], t[1], t[2], 1];
   };
-  for (let i = 0; i < 24; i++) bone(`vertebra-${i}`, cap(sp(i / 24 + 0.004), sp((i + 0.7) / 24), i > 18 ? 0.012 : 0.018));
-  // Rib cage: rings from the sternum down.
-  for (let i = 0; i < 9; i++) {
-    const t = i / 8;
-    const c = at(shoulder, 0, -0.04 - t * 0.24, -0.01 + Math.sin(t * Math.PI) * 0.005);
-    const w = (0.11 + Math.sin(Math.min(1, t * 1.3) * Math.PI * 0.6) * 0.05) * k;
-    bone(`rib-${i}`, { type: "ring", c, rx: w, rz: w * 0.72, axes: [right, fwd], tube: 0.006 * k, gap: i < 7 ? 0.1 : 0.28 });
-  }
-  bone("sternum", cap(at(shoulder, 0, -0.04, 0.1), at(shoulder, 0, -0.2, 0.12), 0.012, 0.5));
-  const hipW = len(sub(p[LM.lHip], p[LM.rHip])) / 2;
-  bone("pelvis", { type: "ring", c: at(hip, 0, 0.04, 0), rx: hipW * 1.25, rz: hipW * 0.85, axes: [right, fwd], tube: 0.022 * k });
-  bone("sacrum", cap(at(hip, 0, 0.02, -0.07), at(hip, 0, -0.07, -0.06), 0.025));
-  for (const s of ["left", "right"] as Side[]) {
-    const L = s === "left";
-    const sh = p[L ? LM.lShoulder : LM.rShoulder], el = p[L ? LM.lElbow : LM.rElbow], wr = p[L ? LM.lWrist : LM.rWrist];
-    const hp = p[L ? LM.lHip : LM.rHip], kn = p[L ? LM.lKnee : LM.rKnee], an = p[L ? LM.lAnkle : LM.rAnkle];
-    const he = p[L ? LM.lHeel : LM.rHeel], ft = p[L ? LM.lFoot : LM.rFoot];
-    const sgn = L ? 1 : -1;
-    bone(`clavicle-${s}`, cap(at(shoulder, sgn * 0.02, -0.01, 0.04), at(sh, 0, 0.01, 0.02), 0.009));
-    bone(`scapula-${s}`, { type: "ellipsoid", c: at(lerp(shoulder, sh, 0.55), 0, -0.07, -0.08), r: [0.055 * k, 0.07 * k, 0.012 * k], axes: [right, up, fwd] });
-    bone(`humerus-${s}`, cap(sh, el, 0.017));
-    bone(`radius-${s}`, cap(el, wr, 0.011));
-    bone(`ulna-${s}`, cap(add(el, mul(fwd, -0.012 * k)), add(wr, mul(fwd, -0.012 * k)), 0.009));
-    bone(`femur-${s}`, cap(hp, kn, 0.022));
-    bone(`patella-${s}`, { type: "ellipsoid", c: add(kn, mul(fwd, 0.045 * k)), r: [0.022 * k, 0.026 * k, 0.012 * k], axes: [right, up, fwd] });
-    bone(`tibia-${s}`, cap(kn, an, 0.017));
-    bone(`fibula-${s}`, cap(add(kn, mul(right, sgn * 0.03 * k)), add(an, mul(right, sgn * 0.03 * k)), 0.008));
-    bone(`foot-${s}`, cap(he, ft, 0.022, 0.5));
+  const limb = (a: string, b: string, secM: Vec3, secP: Vec3) =>
+    make(M(a), P(a), frameOf(sub(M(b), M(a)), secM), frameOf(sub(P(b), P(a)), secP), len(sub(P(b), P(a))) / len(sub(M(b), M(a))));
 
-    // --- muscles ---
-    const shB = at(sh, 0, 0, -0.02);
-    muscle(`upperTrap-${s}`, cap(at(neck, sgn * 0.02, 0, -0.04), at(shB, -sgn * 0.02, 0.02, -0.02), 0.03, 0.4));
-    muscle(`scm-${s}`, cap(at(head, sgn * 0.05, -0.06, -0.02), at(shoulder, sgn * 0.02, 0.02, 0.05), 0.013));
-    muscle(`pec-${s}`, cap(at(shoulder, sgn * 0.03, -0.1, 0.08), at(sh, -sgn * 0.02, -0.03, 0.05), 0.055, 0.35));
-    muscle(`deltoid-${s}`, cap(at(sh, sgn * 0.015, 0.01, 0), lerp(sh, el, 0.38), 0.042));
-    muscle(`biceps-${s}`, cap(add(lerp(sh, el, 0.25), mul(fwd, 0.02 * k)), add(lerp(sh, el, 0.9), mul(fwd, 0.02 * k)), 0.026));
-    muscle(`triceps-${s}`, cap(add(lerp(sh, el, 0.25), mul(fwd, -0.025 * k)), add(lerp(sh, el, 0.9), mul(fwd, -0.02 * k)), 0.028));
-    muscle(`lat-${s}`, cap(at(sh, -sgn * 0.03, -0.07, -0.05), at(hp, -sgn * 0.02, 0.12, -0.06), 0.05, 0.35));
-    muscle(`midBack-${s}`, cap(at(shoulder, sgn * 0.02, -0.04, -0.1), at(shoulder, sgn * 0.08, -0.14, -0.1), 0.04, 0.3));
-    muscle(`oblique-${s}`, cap(at(shoulder, sgn * 0.12, -0.22, 0.03), at(hp, sgn * 0.02, 0.1, 0.03), 0.04, 0.4));
-    muscle(`ql-${s}`, cap(at(hip, sgn * 0.05, 0.22, -0.06), at(hp, -sgn * 0.02, 0.06, -0.05), 0.025));
-    muscle(`gluteMax-${s}`, { type: "ellipsoid", c: at(hp, -sgn * 0.02, -0.03, -0.08), r: [0.07 * k, 0.085 * k, 0.05 * k], axes: [right, up, fwd] });
-    muscle(`gluteMed-${s}`, { type: "ellipsoid", c: at(hp, sgn * 0.035, 0.07, -0.02), r: [0.035 * k, 0.055 * k, 0.05 * k], axes: [right, up, fwd] });
-    muscle(`hipFlexor-${s}`, cap(at(hip, sgn * 0.03, 0.12, 0.0), at(lerp(hp, kn, 0.12), -sgn * 0.02, 0, 0.04), 0.022));
-    const thigh = (t: number, f: number, r = 0) => add(add(lerp(hp, kn, t), mul(fwd, f * k)), mul(right, r * k));
-    muscle(`quad-${s}`, cap(thigh(0.15, 0.04), thigh(0.88, 0.04), 0.052));
-    muscle(`hamstring-${s}`, cap(thigh(0.12, -0.04), thigh(0.9, -0.04), 0.047));
-    muscle(`adductor-${s}`, cap(thigh(0.08, 0, -sgn * 0.05), thigh(0.65, 0, -sgn * 0.035), 0.036));
-    const shin = (t: number, f: number) => add(lerp(kn, an, t), mul(fwd, f * k));
-    muscle(`calf-${s}`, cap(shin(0.1, -0.035), shin(0.62, -0.03), 0.042));
+  const out: Record<string, number[]> = {};
+  const hipM = midM("hip-left", "hip-right"), hipP = midP("hip-left", "hip-right");
+  out.trunk = make(hipM, hipP, frameOf(sub(midM("shoulder-left", "shoulder-right"), hipM), modelRight), frameOf(sub(midP("shoulder-left", "shoulder-right"), hipP), F.right), trunkK);
+  out.pelvis = make(hipM, hipP, frameOf(sub(M("hip-left"), M("hip-right")), modelUp), frameOf(sub(P("hip-left"), P("hip-right")), F.up), trunkK);
+  const earM = midM("ear-left", "ear-right"), earP = midP("ear-left", "ear-right");
+  out.head = make(earM, earP, frameOf(sub(M("ear-left"), M("ear-right")), sub(M("nose"), earM)), frameOf(sub(P("ear-left"), P("ear-right")), sub(P("nose"), earP)), trunkK);
+  for (const s of ["left", "right"] as Side[]) {
+    const footP = sub(P(`toe-${s}`), P(`heel-${s}`));
+    const footM = sub(M(`toe-${s}`), M(`heel-${s}`));
+    out[`upperArm-${s}`] = limb(`shoulder-${s}`, `elbow-${s}`, modelFwd, F.fwd);
+    out[`forearm-${s}`] = limb(`elbow-${s}`, `wrist-${s}`, modelFwd, F.fwd);
+    out[`thigh-${s}`] = limb(`hip-${s}`, `knee-${s}`, footM, footP);
+    out[`shank-${s}`] = limb(`knee-${s}`, `ankle-${s}`, footM, footP);
+    out[`foot-${s}`] = make(M(`heel-${s}`), P(`heel-${s}`), frameOf(footM, sub(M(`ankle-${s}`), M(`heel-${s}`))), frameOf(footP, sub(P(`ankle-${s}`), P(`heel-${s}`))), len(footP) / len(footM));
+    out[`pelvis-${s}`] = out.pelvis;
   }
-  muscle("deepNeckFlexors", cap(at(neck, 0, -0.03, 0.025), at(neck, 0, 0.05, 0.02), 0.014));
-  muscle("abs", cap(at(shoulder, 0, -0.18, 0.1), at(hip, 0, 0.02, 0.09), 0.07, 0.25));
-  return { parts, frame: F };
+  return out;
+}
+
+/** Multiplies a point by a column-major 4×4 (for tests and pickers). */
+export function transformPoint(m: number[], p: Vec3): Vec3 {
+  return [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
 }

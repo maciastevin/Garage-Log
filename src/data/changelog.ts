@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-anatomy-real",
+    date: "2026-12-04",
+    title: "Real anatomy in 3D, and camera angle corrected",
+    items: [
+      "The 3D view now uses a real anatomy model: actual bone shapes and muscles (traps, pecs, lats, glutes, quads, hamstrings, calves and more), posed on your joints segment by segment.",
+      "Camera angle is taken out: the floor under your feet sets what's level, so a phone pointed down no longer tips the figure. The view says how much it corrected.",
+      "The photo measurements correct small phone tilts too (up to 6°, 8° side-on) using the line along your feet, and say so.",
+      "Tap any muscle or bone to name it. Anatomy model: BodyParts3D (CC BY-SA 2.1 JP).",
+    ],
+  },
+  {
     id: "2026-12-04-body-3d",
     date: "2026-12-04",
     title: "Muscles and skeleton in 3D",

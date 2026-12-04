@@ -1,0 +1,15 @@
+# Anatomy model for the 3D body view
+
+- `public/anatomy/bp3d.json` is built by `scripts/build-anatomy.py` from **BodyParts3D**
+  (© 2008 Life Science Integrated Database Center, licensed CC BY-SA 2.1 Japan,
+  https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). STL copies came from
+  https://github.com/Kevin-Mattheus-Moerman/BodyParts3D (`assets/BodyParts3D_data/stl`, FMA ids, labels in `FMA.csv`).
+  The derived file is shared under the same licence; the app credits it in the 3D view.
+- 319 source meshes (major bones; postural, trunk, hip, thigh, calf, shoulder and arm muscles) are simplified
+  (`fast-simplification`), grouped into 84 parts the app colours by (ids match `src/engine/anatomy.ts`),
+  converted to scene metres (x = person's left, y = up, z = forward), centred on the hips and quantised to int16.
+- Each part names the body segment it moves with. The file also stores the model's joint centres (femoral heads,
+  knees, talus, heel, second-toe tip, humeral heads, elbows, wrists, ears, nose); `segmentTransforms` maps them
+  onto the measured MediaPipe joints, one rigid move and scale per segment.
+- Rebuild: `pip install trimesh fast-simplification numpy`, fetch the STLs, write `keep.tsv` (FMAID<TAB>label),
+  then `python3 scripts/build-anatomy.py <stl dir> keep.tsv public/anatomy/bp3d.json`.

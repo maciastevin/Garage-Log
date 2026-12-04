@@ -2,9 +2,10 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { addDays, weekStart } from "./dates";
 
 /** Days that count toward the streak: any log, or any plan session marked done. */
+/** Days with training on them: lifts, runs, mobility, benchmarks or a finished session. Meals, weigh-ins and check-ins don't count. */
 export function activeDays(logs: LogEntry[], items: PlanItem[]): Set<string> {
   const days = new Set<string>();
-  for (const l of logs) days.add(l.date);
+  for (const l of logs) if (TRAINING_KINDS.has(l.kind)) days.add(l.date);
   for (const i of items) {
     if (i.kind === "session" && i.status === "done") days.add((i.doneAt ?? i.end).slice(0, 10));
   }
@@ -73,15 +74,20 @@ export function bodyweightSeries(logs: LogEntry[]): Point[] {
     .map((l) => ({ date: l.date, value: l.weightLb!, label: `${l.weightLb} lb` }));
 }
 
-/** Share of this week's planned sessions that are done (or logged). */
-export function weekCompletion(items: PlanItem[], logs: LogEntry[], today: string): { done: number; planned: number } {
+const TRAINING_KINDS = new Set<LogEntry["kind"]>(["strength", "run", "mobility", "benchmark"]);
+
+/** This week's planned sessions: how many are done, how many were due by today, how many in all. */
+export function weekCompletion(items: PlanItem[], logs: LogEntry[], today: string): { done: number; planned: number; due: number } {
   const start = weekStart(today);
   const end = addDays(start, 6);
   // Training sessions only: not the daily routines (multi-day), not the weekly review, not skipped ones.
   const sessions = items.filter((i) => i.kind === "session" && i.start === i.end && i.start >= start && i.start <= end && i.area !== "Review" && i.status !== "skipped");
   const loggedIds = new Set(logs.map((l) => l.itemId).filter(Boolean));
-  const done = sessions.filter((s) => s.status === "done" || loggedIds.has(s.id)).length;
-  return { done, planned: sessions.length };
+  const isDone = (s: PlanItem) => s.status === "done" || loggedIds.has(s.id);
+  const done = sessions.filter(isDone).length;
+  // Due = days already gone, plus today's only once it's done (today isn't over yet).
+  const due = sessions.filter((s) => s.start < today || (s.start === today && isDone(s))).length;
+  return { done, planned: sessions.length, due };
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { LogEntry, PlanItem } from "../data/model";
 import { KG_PER_LB } from "../data/model";
-import { changeOver, dailyReadings } from "./body";
+import { changeOver, dailyReadings, weekChange } from "./body";
 import { addDays, daysBetween } from "./dates";
 import { strengthSeries, weekCompletion, weeklyMiles } from "./stats";
 import type { Exercise } from "./types";
@@ -51,15 +51,24 @@ export function progressInsights(
   const out: string[] = [];
 
   const wk = weekCompletion(items, logs, today);
-  if (wk.planned > 0) out.push(wk.done >= wk.planned ? `Every session this week is done (${wk.done}).` : `${wk.done} of ${wk.planned} sessions done this week.`);
+  // Midweek, judge against what was due by today, not the whole week.
+  if (wk.planned > 0) {
+    const left = wk.planned - wk.due;
+    if (wk.done >= wk.planned) out.push(`Every session this week is done (${wk.done}).`);
+    else if (wk.done >= wk.due) out.push(`On track: ${wk.done} done${left > 0 ? `, ${left} still to come this week` : ""}.`);
+    else out.push(`${wk.due - wk.done} behind: ${wk.done} of ${wk.due} sessions due so far are done${left > 0 ? `, ${left} still to come` : ""}.`);
+  }
 
   const s = strengthInsight(logs, exercises, today, weightUnit);
   if (s) out.push(s);
 
-  const w = changeOver(dailyReadings(logs.filter((l) => l.date <= today), "weightLb"));
+  // Same number Fuel shows ("vs a week ago"); before there's a week of weigh-ins, the change since the first.
+  const readings = dailyReadings(logs.filter((l) => l.date <= today), "weightLb");
+  const wc = weekChange(readings, today);
+  const w = wc != null ? { delta: wc, days: 7 } : changeOver(readings);
   if (w && w.delta !== 0) {
     const v = weightUnit === "kg" ? Math.round(Math.abs(w.delta) * KG_PER_LB * 10) / 10 : Math.abs(w.delta);
-    out.push(`Weight ${w.delta < 0 ? "down" : "up"} ${v} ${weightUnit} ${span(w.days)} (7-day average).`);
+    out.push(`Weight ${w.delta < 0 ? "down" : "up"} ${v} ${weightUnit} ${wc != null ? "vs a week ago" : span(w.days)} (7-day average).`);
   }
 
   const miles = weeklyMiles(logs, today, 2);

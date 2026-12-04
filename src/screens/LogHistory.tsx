@@ -87,7 +87,7 @@ export default function LogHistory() {
         <div key={g.date} className="day-group">
           <h3 className="day-head">{g.date === today ? "Today" : formatDay(g.date)}</h3>
           <ul className="history">
-            {g.logs.map((l) => (
+            {(filter === "all" ? g.logs.filter((l) => !COMPACT.has(l.kind)) : g.logs).map((l) => (
               <li key={l.id} className="card entry-card">
                 <div className="card-head">
                   <span className="tags">
@@ -114,9 +114,35 @@ export default function LogHistory() {
               </li>
             ))}
           </ul>
+          {filter === "all" && <DaySummary logs={g.logs} onMeals={() => { setFilter("meal"); setDay(g.date); }} />}
         </div>
       ))}
     </section>
+  );
+}
+
+/** In "All", meals and readiness checks fold into one quiet line per day so training stays readable. */
+const COMPACT = new Set<LogKind>(["meal", "readiness", "checkin"]);
+
+function DaySummary({ logs, onMeals }: { logs: LogEntry[]; onMeals: () => void }) {
+  const meals = logs.filter((l) => l.kind === "meal");
+  const other = logs.filter((l) => l.kind === "readiness" || l.kind === "checkin");
+  if (!meals.length && !other.length) return null;
+  const kcal = meals.reduce((t, m) => t + (m.kcal ?? 0), 0);
+  const protein = meals.reduce((t, m) => t + (m.proteinG ?? 0), 0);
+  return (
+    <div className="day-summary">
+      {meals.length > 0 && (
+        <button className="day-summary-row" onClick={onMeals}>
+          <span>{meals.length} {meals.length === 1 ? "meal" : "meals"}</span>
+          <span className="mono muted">{kcal.toLocaleString("en-US")} kcal · {Math.round(protein)} g protein</span>
+          <span className="chev" aria-hidden="true">›</span>
+        </button>
+      )}
+      {other.map((l) => (
+        <p key={l.id} className="day-summary-line mono muted">{l.title ?? l.kind}</p>
+      ))}
+    </div>
   );
 }
 

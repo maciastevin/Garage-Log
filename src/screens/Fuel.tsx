@@ -7,7 +7,7 @@ import { MEAL_PROMPT, mealTextPrompt, parseMealEstimate, type MealEstimate } fro
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, latestAverage } from "../engine/body";
+import { dailyReadings, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
 import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
@@ -54,7 +54,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const avg = useMemo(() => averageIntake(state.logs, today), [state.logs, today]);
   const weights = useMemo(() => dailyReadings(state.logs, "weightLb"), [state.logs]);
   const wNow = latestAverage(weights);
-  const wWeekAgo = latestAverage(weights.filter((r) => r.date <= addDays(today, -7)));
+  const wDelta = weekChange(weights, today);
   const [adding, setAdding] = useState(false);
   const [prefill, setPrefill] = useState<MealEstimate | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -385,7 +385,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           </div>
           <div className="tile">
             <span className="tile-num">
-              {wNow && wWeekAgo ? `${wNow.value - wWeekAgo.value > 0 ? "+" : ""}${showWeight(Math.round((wNow.value - wWeekAgo.value) * 10) / 10, state.settings)}` : "–"}
+              {wDelta != null ? `${wDelta > 0 ? "+" : ""}${showWeight(wDelta, state.settings)}` : "–"}
             </span>
             <span className="tile-label">vs a week ago</span>
           </div>

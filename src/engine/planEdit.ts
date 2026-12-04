@@ -151,9 +151,10 @@ export function starterPlan(programId: string, from: string): PlanItem[] {
   const out: PlanItem[] = [
     { ...base, id: "s0", kind: "phase", area: "Plan", title: "Starter block · 4 weeks", start: mon, end, detail: "Week 1 tests your numbers, weeks 2–3 build, week 4 eases off. Ask Claude to build the next block from your logs." },
   ];
+  // Week 1 is a max test; weeks 2–4 are working sets the app builds from that test. Say which, not "test or work".
   const strength: Record<"legs" | "pull" | "push", { title: string; exercises: string[]; detail: string }> = {
-    legs: { title: "Legs", exercises: ["squats"], detail: "Squats: test or work sets as the app shows. Warm up 5 min first; rest 3–4 min between sets." },
-    pull: { title: "Pull", exercises: ["pullups"], detail: "Pull-ups (band-assisted or negatives if needed): test or work sets as the app shows. Rest 3–4 min." },
+    legs: { title: "Legs", exercises: ["squats"], detail: "Squats. Warm up 5 min first; rest 3–4 min between sets." },
+    pull: { title: "Pull", exercises: ["pullups"], detail: "Pull-ups (band-assisted or negatives if needed). Rest 3–4 min." },
     push: { title: "Push", exercises: ["pushups", "dips"], detail: "Push-ups, then dips once you can do 4 × 15 push-ups. Rest 3–4 min." },
   };
   const runMin = [20, 25, 30, 20];
@@ -180,7 +181,7 @@ export function starterPlan(programId: string, from: string): PlanItem[] {
           start: date,
           end: date,
           exercises: s.exercises,
-          detail: `${week(w)}. ${s.detail}`,
+          detail: `${week(w)}. ${w === 1 ? "One all-out set per lift to find your numbers. " : w === 4 ? "Working sets, a little easier. " : "Working sets built from your Week 1 test. "}${s.detail}`,
           steps: [
             { id: "w1", name: "Easy jog, bike or row", section: "warmup", seconds: 300, target: "5 min" },
             { id: "w2", name: "Dynamic stretches for the muscles you'll train", section: "warmup", target: "3 rounds" },

@@ -12,6 +12,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-makes-sense",
+    date: "2026-12-03",
+    title: "Clearer numbers and fewer surprises",
+    items: [
+      "The readiness card leads with a plain verdict from your Garmin numbers, and now also flags HRV well under your week or under 6 hours of sleep.",
+      "Progress judges the week on what was due so far (\"On track: 1 done, 4 still to come\") instead of \"1 of 5\" on a Tuesday.",
+      "Weight change is the same number on Progress and Fuel: 7-day average vs a week ago.",
+      "\"Training days\" counts training only, not days you just logged meals.",
+      "Log keeps workouts up front; each day's meals fold into one line you can tap.",
+      "Today says \"week 2 of 4\", readiness entries say what they decided (\"full session\"), and sleep shows when it came from Garmin.",
+      "Starter-plan sessions say plainly whether it's a test or working sets.",
+    ],
+  },
+  {
     id: "2026-12-03-polish",
     date: "2026-12-03",
     title: "Tidier type, bigger taps",

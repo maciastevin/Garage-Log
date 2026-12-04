@@ -22,6 +22,8 @@ export interface RecoveryNote {
   line: string;
   /** Reasons to lean easier today, if any. */
   flags: string[];
+  /** One plain sentence: the day in a word, the way a coach would say it. */
+  verdict: string;
 }
 
 /** Today's numbers vs the 7 days before. Resting HR 5+ above its average, or HRV LOW/POOR/UNBALANCED, is a flag. */
@@ -37,12 +39,17 @@ export function recoveryNote(days: RecoveryDay[], date: string): RecoveryNote | 
   const flags: string[] = [];
   const status = day.hrvStatus?.toUpperCase();
   if (status === "LOW" || status === "POOR" || status === "UNBALANCED") flags.push(`HRV is ${status.toLowerCase()} against your baseline: lean toward "Slightly off".`);
+  else if (day.hrvAvg != null && day.hrvWeeklyAvg && day.hrvAvg < day.hrvWeeklyAvg * 0.85) flags.push(`HRV ${day.hrvAvg} is well under your 7-day ${day.hrvWeeklyAvg}: lean toward "Slightly off".`);
+  if (day.sleepH != null && day.sleepH < 6) flags.push(`Under 6 hours of sleep: keep today's sets honest, no grinding.`);
   const before = days.filter((d) => d.date < date && d.date >= shift(date, -7) && d.restingHr != null);
   if (day.restingHr != null && before.length >= 3) {
     const avg = before.reduce((t, d) => t + d.restingHr!, 0) / before.length;
     if (day.restingHr >= avg + 5) flags.push(`Resting HR ${day.restingHr} is ${Math.round(day.restingHr - avg)} above your week: possible fatigue or illness coming on.`);
   }
-  return { day, line: `Garmin: ${parts.join(" · ")}`, flags };
+  const verdict = flags.length
+    ? flags.length > 1 ? "Recovery looks low today. Go a little easier." : "One sign of fatigue today. Train, but don't push extra."
+    : day.hrvAvg != null || day.restingHr != null ? "Recovery looks normal: train as planned." : "Sleep logged; no heart data yet.";
+  return { day, line: `Garmin: ${parts.join(" · ")}`, flags, verdict };
 }
 
 function shift(iso: string, n: number): string {

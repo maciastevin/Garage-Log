@@ -55,3 +55,5 @@
 .readiness-closed { grid-template-columns: 1fr auto; align-items: center; }
 .readiness-closed .eyebrow { margin: 0 0 2px; }
 .garmin-mini { margin: 4px 0 0; font-size: var(--fs-xs); }
+
+.garmin-verdict { margin: 4px 0 0; font-weight: 600; }

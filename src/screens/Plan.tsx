@@ -188,7 +188,11 @@ function Timeline({
 
 function ClaudePanel() {
   const { state } = useData();
-  const requests = [...state.requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // The app's own "Plan changed in the app…" messages are housekeeping for Claude, not notes you wrote.
+  const all = [...state.requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const auto = all.filter((r) => r.text.startsWith("Plan changed in the app"));
+  const requests = all.filter((r) => !r.text.startsWith("Plan changed in the app"));
+  const autoOpen = auto.filter((r) => r.status === "open").length;
   const tasks = state.items.filter((i) => i.kind === "task").sort((a, b) => a.end.localeCompare(b.end));
   const activity = [...state.activity].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
   return (
@@ -196,6 +200,9 @@ function ClaudePanel() {
       <p className="eyebrow">Optional</p>
       <h2>Claude</h2>
       <h3 className="sub">Notes for Claude</h3>
+      {autoOpen > 0 && (
+        <p className="muted">{autoOpen === 1 ? "1 plan change" : `${autoOpen} plan changes`} made here will be copied into your plan doc at Claude's next review.</p>
+      )}
       {requests.length === 0 ? (
         <p className="muted">None yet. Use "Ask Claude" on Today.</p>
       ) : (

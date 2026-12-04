@@ -181,3 +181,11 @@ export function bodyFatCheck(logs: LogEntry[], heightIn?: number): FatCheck | nu
         : `Scale reads ${last.bodyFatPct}%. Add a waist and neck measurement to cross-check it.`;
   return { latest: last.bodyFatPct!, usual, jump, navy, warn: jumpy || off, line };
 }
+
+/** 7-day average now vs the 7-day average a week ago: the one weight change Fuel and Progress both show. */
+export function weekChange(readings: DayValue[], today: string): number | null {
+  const now = latestAverage(readings.filter((r) => r.date <= today));
+  const before = latestAverage(readings.filter((r) => r.date <= addDays(today, -7)));
+  if (!now || !before) return null;
+  return Math.round((now.value - before.value) * 10) / 10;
+}

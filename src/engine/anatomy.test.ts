@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
-import { bodyFrame, levelToFloor, LM, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
+import { bodyFrame, fuseViews, LM, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
 
 /** A standing person facing the camera, MediaPipe world style (metres, hips at origin, y down, z toward camera < 0). */
 function standing(): { x: number; y: number; z: number }[] {
@@ -85,24 +85,57 @@ describe("anatomy: geometry", () => {
     near(transformPoint(t["thigh-left"], model["knee-left"]), p[LM.lKnee], 1e-9);
     near(transformPoint(t["shank-left"], model["ankle-left"]), p[LM.lAnkle], 1e-9);
   });
-  /** The model lies with its toes pointed slightly; a standing person's heel and toe sit on the same floor. */
-  const flatFeet = (): Vec3[] => {
-    const p = onModel();
-    for (const [h, t] of [[LM.lHeel, LM.lFoot], [LM.rHeel, LM.rFoot]]) p[t] = [p[t][0], p[h][1], p[t][2]];
+  /** A photo's scene points (as MediaPipe would give, y up): the model's joints seen from the front, garbage depth. */
+  const frontPhoto = (edit?: (p: Vec3[]) => void): Vec3[] => {
+    const p = onModel().map(([x, y, z]) => [x, y, z * 3 + 0.4] as Vec3); // depth is unreliable: scrambled on purpose
+    edit?.(p);
     return p;
   };
-  it("takes out a phone pointed 15° down, using the floor under the feet", () => {
-    const pts = flatFeet();
-    const a = (15 * Math.PI) / 180;
-    const tipped = pts.map(([x, y, z]) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)] as Vec3);
-    const { points, tiltDeg, by } = levelToFloor(tipped);
-    expect(by).toBe("floor");
-    expect(tiltDeg).toBeGreaterThan(13);
-    expect(tiltDeg).toBeLessThan(17);
-    const sh = points[LM.lShoulder], an = points[LM.lAnkle];
-    expect(Math.abs(sh[2] - an[2])).toBeLessThan(0.06); // shoulder back over the ankle, not tipped forward
+  /** Seen from the side, facing +x: camera x = the person's forward, camera z = their left/right (scrambled). */
+  const sidePhoto = (edit?: (p: Vec3[]) => void): Vec3[] => {
+    const p = onModel().map(([x, y, z]) => [z, y, x * -2 + 0.3] as Vec3);
+    // The model lies with its toes pointed; a standing person's heel and toe sit on the same floor.
+    for (const [h, t] of [[LM.lHeel, LM.lFoot], [LM.rHeel, LM.rFoot]]) p[t] = [p[t][0], p[h][1], p[t][2]];
+    edit?.(p);
+    return p;
+  };
+  const ankleMid = () => { const a = model["ankle-left"], b = model["ankle-right"]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] as Vec3; };
+
+  it("front only: left–right from the photo, forward–back from the neutral model (never the guessed depth)", () => {
+    const f = fuseViews({ front: frontPhoto() }, model);
+    expect(f.from).toEqual({ lateral: "front", depth: "model" });
+    const a = ankleMid();
+    near(f.points[LM.lShoulder], [model["shoulder-left"][0] - a[0], model["shoulder-left"][1] - a[1], model["shoulder-left"][2] - a[2]], 2e-3);
   });
-  it("leaves a level photo alone", () => {
-    expect(levelToFloor(flatFeet()).by).toBe("none");
+  it("side adds forward–back: a forward head shows, without touching left–right", () => {
+    const f = fuseViews({ front: frontPhoto(), side: sidePhoto((p) => { p[LM.lEar][0] += 0.06; p[LM.rEar][0] += 0.06; p[LM.nose][0] += 0.06; }) }, model);
+    expect(f.from.depth).toBe("side");
+    const ear = f.points[LM.lEar], sh = f.points[LM.lShoulder];
+    expect(ear[2] - sh[2]).toBeGreaterThan(model["ear-left"][2] - model["shoulder-left"][2] + 0.05);
+    expect(ear[0]).toBeCloseTo(model["ear-left"][0] - ankleMid()[0], 2);
+  });
+  it("a back photo mirrors left and right back the right way", () => {
+    const back = frontPhoto((p) => { for (const q of p) q[0] = -q[0]; });
+    const f = fuseViews({ back }, model);
+    expect(f.points[LM.lShoulder][0]).toBeGreaterThan(0);
+    expect(f.from.lateral).toBe("back");
+  });
+  it("levels a photo taken with the phone rolled 4°, and says so", () => {
+    const a = (4 * Math.PI) / 180;
+    const rolled = frontPhoto().map(([x, y, z]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z] as Vec3);
+    const f = fuseViews({ front: rolled }, model);
+    expect(f.tilt).toBeCloseTo(4, 0);
+    expect(Math.abs(f.points[LM.lShoulder][1] - f.points[LM.rShoulder][1])).toBeLessThan(0.002);
+  });
+  it("the head stays on the neck: C7 sits where the trunk puts it, ears where you measured them", () => {
+    const f = fuseViews({ front: frontPhoto(), side: sidePhoto((p) => { p[LM.lEar][0] += 0.05; p[LM.rEar][0] += 0.05; p[LM.nose][0] += 0.05; }) }, model);
+    const t = segmentTransforms(model, f.points);
+    near(transformPoint(t.neck, model.c7), transformPoint(t.trunk, model.c7), 1e-9);
+    const earMid: Vec3 = [(model["ear-left"][0] + model["ear-right"][0]) / 2, (model["ear-left"][1] + model["ear-right"][1]) / 2, (model["ear-left"][2] + model["ear-right"][2]) / 2];
+    const got = transformPoint(t.head, earMid);
+    const want: Vec3 = [(f.points[LM.lEar][0] + f.points[LM.rEar][0]) / 2, (f.points[LM.lEar][1] + f.points[LM.rEar][1]) / 2, (f.points[LM.lEar][2] + f.points[LM.rEar][2]) / 2];
+    const c7 = transformPoint(t.trunk, model.c7);
+    const dir = (v: Vec3) => { const d = [v[0] - c7[0], v[1] - c7[1], v[2] - c7[2]]; const l = Math.hypot(d[0], d[1], d[2]); return d.map((n) => n / l) as Vec3; };
+    near(dir(got), dir(want), 1e-6);
   });
 });

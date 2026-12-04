@@ -5,7 +5,7 @@ import { localToday, formatDay } from "../engine/dates";
 import { analyzePosture, DRILLS, limitText, priorities, type Body, type Finding, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
 import { packWorld, type FindingInput } from "../engine/anatomy";
-import { Body3D } from "./Body3D";
+import { Body3D, type ViewWorlds } from "./Body3D";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
 import { PoseOutline } from "./PoseOutline";
@@ -199,7 +199,7 @@ function History({ logs }: { logs: LogEntry[] }) {
     <section className="posture-history" aria-label="Past checks">
       {open?.posture?.world && (
         <Body3D
-          world={open.posture.world}
+          views={{ ...latestWorlds(state.logs, open.date), [open.posture.view]: open.posture.world }}
           findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
           onClose={() => setOpen(null)}
         />
@@ -232,6 +232,16 @@ function otherViews(logs: LogEntry[], view: View, before?: string): FindingInput
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
     if (last?.posture) out.push(...last.posture.findings.filter((f) => f.severity !== "ok"));
   }
+  return out;
+}
+
+/** The latest saved 3D joints for each view (on or before a date), so the figure combines front and side. */
+function latestWorlds(logs: LogEntry[], before?: string): ViewWorlds {
+  const out: ViewWorlds = {};
+  const sorted = logs
+    .filter((l) => l.kind === "posture" && l.posture?.world && (!before || l.date <= before))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  for (const l of sorted) if (!out[l.posture!.view]) out[l.posture!.view] = l.posture!.world;
   return out;
 }
 
@@ -287,7 +297,7 @@ function Result({ stage, onRetake, onNext }: {
   return (
     <>
       {show3d && stage.world && (
-        <Body3D world={stage.world} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+        <Body3D views={{ ...latestWorlds(state.logs), [view]: stage.world }} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
       )}
       <figure className="posture-figure">
         <img src={stage.url} alt={`Your ${view} photo with alignment lines`} />

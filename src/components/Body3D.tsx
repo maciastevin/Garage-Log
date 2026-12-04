@@ -1,12 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildAnatomy, muscleName, muscleStates, toScene, type FindingInput, type MuscleNote, type Part, type Vec3 } from "../engine/anatomy";
+import { levelToFloor, muscleName, muscleStates, segmentTransforms, toScene, type FindingInput, type Vec3 } from "../engine/anatomy";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
 
 type Layer = "both" | "muscles" | "skeleton";
 type ViewName = "front" | "side" | "back";
 
-const COLORS = { bone: 0xe8e0d0, neutral: 0xb07a6c, tight: 0xe0714f, weak: 0x7fb3e3 };
+const COLORS = { bone: 0xe8e0d0, neutral: 0xb3705f, tight: 0xe0714f, weak: 0x6fa8e6 };
+
+/** public/anatomy/bp3d.json: BodyParts3D meshes, simplified and grouped (scripts/build-anatomy.py). */
+interface AnatomyFile {
+  credit: string;
+  q: number;
+  joints: Record<string, Vec3>;
+  parts: { id: string; kind: "bone" | "muscle"; seg: string; pos: string; idx: string; i32: boolean }[];
+}
+let anatomyFile: Promise<AnatomyFile> | null = null;
+function loadAnatomy(): Promise<AnatomyFile> {
+  anatomyFile ??= fetch(new URL("anatomy/bp3d.json", document.baseURI).href).then((r) => {
+    if (!r.ok) throw new Error(`anatomy ${r.status}`);
+    return r.json() as Promise<AnatomyFile>;
+  });
+  anatomyFile.catch(() => { anatomyFile = null; });
+  return anatomyFile;
+}
+const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 
 /**
  * 3D body view: a simplified skeleton and the main postural muscles placed on the joints MediaPipe estimated from the
@@ -19,7 +37,8 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
   const [selected, setSelected] = useState<string | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "nogl">("loading");
   const states = useMemo(() => muscleStates(findings), [findings]);
-  const anatomy = useMemo(() => buildAnatomy(toScene(world)), [world]);
+  // Take out the camera angle first, then pose the model on the levelled joints.
+  const level = useMemo(() => levelToFloor(toScene(world)), [world]);
   const flagged = Object.entries(states);
 
   useEffect(() => {
@@ -50,70 +69,44 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
       scene.add(back);
 
       const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
-      const { frame } = anatomy;
-      const fwdFlat = v3(frame.fwd).setY(0).normalize();
-      const rightFlat = v3(frame.right).setY(0).normalize();
-
-      const mat = (part: Part, note?: MuscleNote) =>
-        new THREE.MeshStandardMaterial({
-          color: part.kind === "bone" ? COLORS.bone : note ? COLORS[note.state] : COLORS.neutral,
-          roughness: part.kind === "bone" ? 0.55 : 0.7,
-          metalness: 0,
-          transparent: part.kind === "muscle",
-          opacity: 1,
-          emissive: note ? COLORS[note.state] : 0x000000,
-          emissiveIntensity: note ? 0.18 : 0,
-        });
+      const file = await loadAnatomy();
+      if (disposed) { renderer.dispose(); renderer.domElement.remove(); return; }
+      const pts = level.points;
+      const moves = segmentTransforms(file.joints, pts);
+      const hipMid = v3(pts[23]).add(v3(pts[24])).multiplyScalar(0.5);
+      const shMid = v3(pts[11]).add(v3(pts[12])).multiplyScalar(0.5);
+      const rightFlat = v3(pts[11]).sub(v3(pts[12])).setY(0).normalize();
+      const fwdFlat = new THREE.Vector3().crossVectors(rightFlat, new THREE.Vector3(0, 1, 0)).normalize().negate();
+      if (v3(pts[0]).sub(v3(pts[7]).add(v3(pts[8])).multiplyScalar(0.5)).dot(fwdFlat) < 0) fwdFlat.negate();
 
       const meshes: InstanceType<typeof THREE.Mesh>[] = [];
-      for (const part of anatomy.parts) {
+      for (const part of file.parts) {
         const note = part.kind === "muscle" ? states[part.id] : undefined;
-        const s = part.shape;
-        let mesh: InstanceType<typeof THREE.Mesh>;
-        if (s.type === "capsule") {
-          const a = v3(s.a), b = v3(s.b);
-          const dir = b.clone().sub(a);
-          const length = Math.max(0.001, dir.length());
-          dir.normalize();
-          mesh = new THREE.Mesh(new THREE.CapsuleGeometry(s.r, length, 4, 12), mat(part, note));
-          // Local Y along the segment, local Z toward the body's front, so "flat" muscles hug the body.
-          const z = v3(frame.fwd).sub(dir.clone().multiplyScalar(v3(frame.fwd).dot(dir)));
-          if (z.lengthSq() < 1e-6) z.set(0, 0, 1);
-          z.normalize();
-          const x = new THREE.Vector3().crossVectors(dir, z).normalize();
-          const m = new THREE.Matrix4().makeBasis(x, dir, z);
-          m.scale(new THREE.Vector3(1, 1, 1 - (s.flat ?? 0)));
-          m.setPosition(a.clone().add(b).multiplyScalar(0.5));
-          mesh.matrixAutoUpdate = false;
-          mesh.matrix.copy(m);
-        } else if (s.type === "ellipsoid") {
-          mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat(part, note));
-          const m = new THREE.Matrix4().makeBasis(v3(s.axes[0]), v3(s.axes[1]), v3(s.axes[2]));
-          m.scale(new THREE.Vector3(s.r[0], s.r[1], s.r[2]));
-          m.setPosition(v3(s.c));
-          mesh.matrixAutoUpdate = false;
-          mesh.matrix.copy(m);
-        } else {
-          const avg = (s.rx + s.rz) / 2;
-          const arc = Math.PI * 2 * (1 - (s.gap ?? 0));
-          mesh = new THREE.Mesh(new THREE.TorusGeometry(1, s.tube / avg, 6, 32, arc), mat(part, note));
-          // Torus arcs start at +X and run counter-clockwise: rotate so the opening faces forward (+Y here = body front).
-          mesh.geometry.rotateZ(Math.PI / 2 + (Math.PI * 2 - arc) / 2);
-          const ax = v3(s.axes[0]), ay = v3(s.axes[1]);
-          const az = new THREE.Vector3().crossVectors(ax, ay).normalize();
-          const m = new THREE.Matrix4().makeBasis(ax, ay, az);
-          m.scale(new THREE.Vector3(s.rx, s.rz, avg));
-          m.setPosition(v3(s.c));
-          mesh.matrixAutoUpdate = false;
-          mesh.matrix.copy(m);
-        }
+        const q = new Int16Array(bytes(part.pos));
+        const pos = new Float32Array(q.length);
+        for (let n = 0; n < q.length; n++) pos[n] = q[n] * file.q;
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        g.setIndex(new THREE.BufferAttribute(part.i32 ? new Uint32Array(bytes(part.idx)) : new Uint16Array(bytes(part.idx)), 1));
+        g.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          color: part.kind === "bone" ? COLORS.bone : note ? COLORS[note.state] : COLORS.neutral,
+          roughness: part.kind === "bone" ? 0.5 : 0.62,
+          metalness: 0,
+          transparent: part.kind === "muscle",
+          emissive: note ? COLORS[note.state] : 0x000000,
+          emissiveIntensity: note ? 0.2 : 0,
+        });
+        const mesh = new THREE.Mesh(g, mat);
+        const m = moves[part.seg] ?? moves.trunk;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.fromArray(m);
         mesh.userData = { id: part.id, kind: part.kind };
         scene.add(mesh);
         meshes.push(mesh);
       }
 
       // Guides: a plumb line from between the ankles, and level lines at the shoulders and hips.
-      const pts = toScene(world);
       const ankle = v3(pts[27]).add(v3(pts[28])).multiplyScalar(0.5);
       const top = Math.max(...pts.map((p) => p[1])) + 0.12;
       const guide = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>) => {
@@ -122,7 +115,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
         scene.add(line);
       };
       guide(ankle.clone().setY(ankle.y - 0.05), ankle.clone().setY(top));
-      for (const y of [frame.shoulder[1], frame.hip[1]]) {
+      for (const y of [shMid.y, hipMid.y]) {
         const c = new THREE.Vector3(ankle.x, y, ankle.z);
         guide(c.clone().addScaledVector(rightFlat, -0.32), c.clone().addScaledVector(rightFlat, 0.32));
       }
@@ -131,7 +124,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
       floor.position.set(ankle.x, Math.min(...pts.map((p) => p[1])) - 0.02, ankle.z);
       scene.add(floor);
 
-      const target = v3(frame.hip).add(new THREE.Vector3(0, -0.05, 0));
+      const target = hipMid.clone().add(new THREE.Vector3(0, -0.05, 0));
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(target);
       controls.enablePan = false;
@@ -164,7 +157,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
           m.visible = current === "both" || (current === "muscles" ? kind === "muscle" : kind === "bone");
           const mm = m.material as InstanceType<typeof THREE.MeshStandardMaterial>;
           if (kind === "muscle") {
-            mm.opacity = current === "both" ? (states[id] ? 0.95 : 0.42) : 1;
+            mm.opacity = current === "both" ? (states[id] ? 0.95 : 0.5) : 1;
             mm.depthWrite = mm.opacity === 1;
           }
           const sel = picked != null && id === picked;
@@ -209,7 +202,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [anatomy, states, world]);
+  }, [level, states]);
 
   useEffect(() => { api.current?.setLayer(layer); }, [layer]);
   useEffect(() => { api.current?.select(selected); }, [selected]);
@@ -250,7 +243,11 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
             </button>
           ))}
         </div>
-        <p className="muted body3d-note">Drag to turn, pinch to zoom, tap a muscle to name it. Posed on your measured joints; depth from one photo is an estimate, and colours show likely patterns, not a diagnosis.</p>
+        <p className="muted body3d-note">
+          Drag to turn, pinch to zoom, tap a muscle to name it. A real anatomy model posed on your measured joints
+          {level.by !== "none" ? `, with ${level.tiltDeg}° of camera angle taken out using ${level.by === "floor" ? "the floor under your feet" : "your standing line"}` : ""}.
+          Depth from one photo is an estimate, and colours show likely patterns, not a diagnosis.
+        </p>
         {flagged.length > 0 ? (
           (["tight", "weak"] as const).filter((st) => flagged.some(([, n]) => n.state === st)).map((st) => (
             <section key={st} aria-label={st === "tight" ? "Likely tight" : "Likely weak"}>
@@ -269,6 +266,7 @@ export function Body3D({ world, findings, onClose }: { world: number[]; findings
         ) : (
           <p className="muted">Nothing flagged in this check, so every muscle shows neutral.</p>
         )}
+        <p className="muted body3d-credit">Anatomy: BodyParts3D, © 2008 Life Science Integrated Database Center, CC BY-SA 2.1 Japan.</p>
       </div>
     </div>
   );

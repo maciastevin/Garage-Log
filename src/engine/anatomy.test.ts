@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildAnatomy, bodyFrame, LM, muscleName, musclesFor, muscleStates, packWorld, toScene } from "./anatomy";
+import bp3d from "../../public/anatomy/bp3d.json";
+import { bodyFrame, levelToFloor, LM, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
 
 /** A standing person facing the camera, MediaPipe world style (metres, hips at origin, y down, z toward camera < 0). */
 function standing(): { x: number; y: number; z: number }[] {
@@ -46,6 +47,16 @@ describe("anatomy: which muscles a finding points to", () => {
 });
 
 describe("anatomy: geometry", () => {
+  const model = (bp3d as unknown as { joints: Record<string, Vec3> }).joints;
+  /** Landmarks placed exactly on the model's own joints (scene space). */
+  const onModel = (): Vec3[] => {
+    const p: Vec3[] = Array.from({ length: 33 }, () => [0, 0, 0] as Vec3);
+    const put: [string, number][] = [["hip-left", LM.lHip], ["hip-right", LM.rHip], ["knee-left", LM.lKnee], ["knee-right", LM.rKnee], ["ankle-left", LM.lAnkle], ["ankle-right", LM.rAnkle], ["heel-left", LM.lHeel], ["heel-right", LM.rHeel], ["toe-left", LM.lFoot], ["toe-right", LM.rFoot], ["shoulder-left", LM.lShoulder], ["shoulder-right", LM.rShoulder], ["elbow-left", LM.lElbow], ["elbow-right", LM.rElbow], ["wrist-left", LM.lWrist], ["wrist-right", LM.rWrist], ["ear-left", LM.lEar], ["ear-right", LM.rEar], ["nose", LM.nose]];
+    for (const [k, i] of put) p[i] = model[k];
+    return p;
+  };
+  const near = (a: Vec3, b: Vec3, tol = 1e-6) => a.forEach((n, i) => expect(Math.abs(n - b[i])).toBeLessThan(tol));
+
   it("flips MediaPipe's y-down world to y-up and round-trips the saved form", () => {
     const w = standing();
     const s = toScene(w);
@@ -58,14 +69,40 @@ describe("anatomy: geometry", () => {
     const f = bodyFrame(toScene(standing()));
     expect(f.up[1]).toBeCloseTo(1, 3);
     expect(f.right[0]).toBeCloseTo(1, 3);
-    expect(f.fwd[2]).toBeGreaterThan(0.99); // nose z was toward the camera
+    expect(f.fwd[2]).toBeGreaterThan(0.99);
   });
-  it("builds every muscle the colours can refer to, plus a skeleton", () => {
-    const { parts } = buildAnatomy(toScene(standing()));
-    const ids = new Set(parts.map((p) => p.id));
-    for (const id of ["upperTrap-left", "deepNeckFlexors", "pec-right", "midBack-left", "abs", "ql-right", "gluteMed-left", "hamstring-right", "calf-left"]) expect(ids.has(id)).toBe(true);
-    for (const id of ["skull", "pelvis", "femur-left", "tibia-right", "vertebra-0", "rib-4"]) expect(ids.has(id)).toBe(true);
-    expect(parts.filter((p) => p.kind === "muscle").length).toBe(36);
-    for (const p of parts) for (const n of JSON.stringify(p.shape).match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []) expect(Number.isFinite(Number(n))).toBe(true);
+  it("when you stand like the model, every segment stays where it is", () => {
+    const t = segmentTransforms(model, onModel());
+    for (const seg of ["trunk", "pelvis", "head", "thigh-left", "shank-right", "upperArm-left", "forearm-right", "foot-left"]) {
+      near(transformPoint(t[seg], [0.03, 0.2, -0.05]), [0.03, 0.2, -0.05], 1e-6);
+    }
+  });
+  it("each limb's model joints land on your measured joints", () => {
+    const p = onModel().map((v) => [v[0] * 1.1, v[1] * 1.1, v[2] * 1.1] as Vec3); // a taller person
+    p[LM.lKnee] = [p[LM.lKnee][0] + 0.06, p[LM.lKnee][1], p[LM.lKnee][2] + 0.03]; // knee off line
+    const t = segmentTransforms(model, p);
+    near(transformPoint(t["thigh-left"], model["hip-left"]), p[LM.lHip], 1e-9);
+    near(transformPoint(t["thigh-left"], model["knee-left"]), p[LM.lKnee], 1e-9);
+    near(transformPoint(t["shank-left"], model["ankle-left"]), p[LM.lAnkle], 1e-9);
+  });
+  /** The model lies with its toes pointed slightly; a standing person's heel and toe sit on the same floor. */
+  const flatFeet = (): Vec3[] => {
+    const p = onModel();
+    for (const [h, t] of [[LM.lHeel, LM.lFoot], [LM.rHeel, LM.rFoot]]) p[t] = [p[t][0], p[h][1], p[t][2]];
+    return p;
+  };
+  it("takes out a phone pointed 15° down, using the floor under the feet", () => {
+    const pts = flatFeet();
+    const a = (15 * Math.PI) / 180;
+    const tipped = pts.map(([x, y, z]) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)] as Vec3);
+    const { points, tiltDeg, by } = levelToFloor(tipped);
+    expect(by).toBe("floor");
+    expect(tiltDeg).toBeGreaterThan(13);
+    expect(tiltDeg).toBeLessThan(17);
+    const sh = points[LM.lShoulder], an = points[LM.lAnkle];
+    expect(Math.abs(sh[2] - an[2])).toBeLessThan(0.06); // shoulder back over the ankle, not tipped forward
+  });
+  it("leaves a level photo alone", () => {
+    expect(levelToFloor(flatFeet()).by).toBe("none");
   });
 });

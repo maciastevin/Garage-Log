@@ -297,6 +297,7 @@ function Result({ stage, onRetake, onNext }: {
         <button className="posture-3d-btn" onClick={() => setShow3d(true)}>See muscles and skeleton in 3D</button>
       )}
       {stage.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
+      {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the floor line under your feet.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
 
       {result.findings.length === 0 ? (

@@ -18,3 +18,4 @@
 .body3d-dot.tight { background: var(--danger); }
 .body3d-dot.weak { background: var(--q-endurance); }
 .body3d-h { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: var(--fs-md); }
+.body3d-credit { margin: 0; font-size: var(--fs-xs); }

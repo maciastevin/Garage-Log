@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, bodyFromLandmarks, DRILLS, limitText, priorities, type Body, type Pt } from "./posture";
+import { analyzePosture, bodyFromLandmarks, DRILLS, floorTilt, limitText, priorities, rotateBody, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -58,8 +58,7 @@ describe("posture: front view", () => {
     expect(find(analyzePosture(front({ lKnee: p(520, 750) }), "front"), "kneeIn")?.label).toBe("Left knee");
     expect(find(analyzePosture(front({ rKnee: p(400, 750) }), "front"), "kneeOut")?.label).toBe("Right knee");
   });
-  it("warns about a tilted phone or hidden feet instead of guessing", () => {
-    expect(analyzePosture(front({ lAnkle: p(560, 1015) }), "front").warnings[0]).toMatch(/feet aren't level/);
+  it("warns about hidden feet instead of guessing", () => {
     expect(analyzePosture(front({ lAnkle: p(560, 1000, 0.1) }), "front").warnings[0]).toMatch(/cut off or hidden/);
   });
   it("back view skips the head tilt (ears hidden behind hair)", () => {
@@ -95,6 +94,33 @@ describe("posture: side view", () => {
   });
   it("turned toward the camera is a warning", () => {
     expect(analyzePosture(side({ rShoulder: p(620, 220) }), "side").warnings.join(" ")).toMatch(/side-on/);
+  });
+});
+
+describe("posture: phone tilt", () => {
+  it("a level body photographed with the phone rolled 3° reads level, and says it corrected", () => {
+    const r = analyzePosture(rotateBody(front(), -3), "front");
+    expect(r.cameraTilt).toBe(3);
+    expect(find(r, "shoulderTilt")?.severity).toBe("ok");
+    expect(find(r, "hipTilt")?.severity).toBe("ok");
+    expect(r.warnings).toEqual([]);
+  });
+  it("a real low shoulder survives the correction", () => {
+    const r = analyzePosture(rotateBody(front({ lShoulder: p(600, 215) }), 4), "front");
+    expect(find(r, "shoulderTilt")?.detail).toBe("Your left shoulder sits lower.");
+    expect(find(r, "shoulderTilt")?.value).toBe("4.3°");
+  });
+  it("too much tilt asks for a retake", () => {
+    const r = analyzePosture(rotateBody(front(), 10), "front");
+    expect(r.cameraTilt).toBe(0);
+    expect(r.warnings[0]).toMatch(/tilted about 10°/);
+  });
+  it("side view levels on the foot (heel to toe)", () => {
+    const level = side({ lHeel: p(470, 1010), lFoot: p(600, 1010) });
+    const r = analyzePosture(rotateBody(level, 5), "side");
+    expect(r.cameraTilt).toBe(5);
+    expect(find(r, "forwardHead")?.severity).toBe("ok");
+    expect(floorTilt(level, "side")).toBeCloseTo(0, 5);
   });
 });
 

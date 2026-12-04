@@ -88,7 +88,7 @@ export interface ActivityEntry {
 }
 
 /** readiness: the morning check (R4) · benchmark: a test result (R2) · checkin: the weekly check-in decision (R5). */
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set" | "readiness" | "benchmark" | "checkin";
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set" | "readiness" | "benchmark" | "checkin" | "posture";
 
 export interface LogEntry {
   id: string;
@@ -162,6 +162,12 @@ export interface LogEntry {
   checkin?: { weekOf: string; proposedKcal: number | null; previousKcal?: number; decision: "accept" | "keep" | "claude"; summary: string; /** Habit: the if-then plan for the week ahead ("If work runs late, I'll do the short version at 6 pm"). */ ifThen?: string };
   /** Set when Claude estimated it (FU-4); pending until confirmed. */
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
+  /** Posture check: measurements only. The photo itself is never saved or uploaded. */
+  posture?: {
+    view: "front" | "back" | "side";
+    source: "device" | "claude";
+    findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string }[];
+  };
 }
 
 export type Pose = "front" | "side" | "back";

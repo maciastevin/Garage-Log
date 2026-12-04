@@ -91,7 +91,7 @@ export default function LogHistory() {
               <li key={l.id} className="card entry-card">
                 <div className="card-head">
                   <span className="tags">
-                    <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
+                    <Tags qualities={logQualities(l, state.exercises, state.items)} area={l.kind === "weigh-in" || l.kind === "photo-set" || l.kind === "posture" ? "Body" : l.kind === "meal" ? "Fuel" : l.kind} />
                     {l.source && l.source !== "app" && <span className="tag plain">{l.source === "garmin" ? "Garmin" : "Claude"}</span>}
                   </span>
                 </div>

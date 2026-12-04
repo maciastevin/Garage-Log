@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-posture",
+    date: "2026-12-04",
+    title: "Posture check",
+    items: [
+      "New in Body: take a front, side or back photo and the app finds your joints and draws level and plumb lines over it.",
+      "It shows what sits off (a low shoulder, a high hip, head or hips forward, knees in or locked back) and how much, in green, amber or red.",
+      "Each finding comes with 2–3 garage exercises. Tap \"Ask Claude to add to my plan\" to fold them into your training.",
+      "The photo is read on your phone and never saved; only the measurements are, so you can compare checks over time.",
+      "The camera has a 10-second timer so you can prop the phone up and step back.",
+    ],
+  },
+  {
     id: "2026-12-03-note-icon",
     date: "2026-12-03",
     title: "Note for Claude moved to the top",

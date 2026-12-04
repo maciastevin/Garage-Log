@@ -1,0 +1,99 @@
+import type { PoseLandmarker } from "@mediapipe/tasks-vision";
+import { bodyFromLandmarks, type Body } from "../engine/posture";
+import type { SampleLike } from "../data/backend";
+
+/**
+ * Finds body landmarks in a photo. First choice: MediaPipe Pose on the phone (the model and its WebAssembly runtime
+ * ship with the app in /pose, nothing leaves the device). If that can't start (old browser, blocked WebAssembly),
+ * Claude estimates the same points from the photo; that's less precise and the result says so.
+ */
+export type PoseSource = "device" | "claude";
+
+let landmarker: Promise<PoseLandmarker> | null = null;
+
+function base(): string {
+  return new URL("pose", document.baseURI).href;
+}
+
+async function loadLandmarker(): Promise<PoseLandmarker> {
+  const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
+  const files = await FilesetResolver.forVisionTasks(base());
+  const opts = (delegate: "GPU" | "CPU") => ({
+    baseOptions: { modelAssetPath: `${base()}/pose_landmarker_full.task`, delegate },
+    runningMode: "IMAGE" as const,
+    numPoses: 3,
+  });
+  try {
+    return await PoseLandmarker.createFromOptions(files, opts("GPU"));
+  } catch {
+    return await PoseLandmarker.createFromOptions(files, opts("CPU"));
+  }
+}
+
+/** Starts loading the model early (e.g. when the posture check opens), so the first photo is quick. */
+export function warmPose(): Promise<unknown> {
+  if (!landmarker) {
+    landmarker = loadLandmarker();
+    landmarker.catch(() => { landmarker = null; });
+  }
+  return landmarker.catch(() => null);
+}
+
+export async function decodePhoto(blob: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
+async function onDevice(img: HTMLImageElement): Promise<Body | null> {
+  warmPose();
+  const lm = await landmarker!;
+  const res = lm.detect(img);
+  // Several people in the photo: the one standing nearest the camera fills the most height.
+  const size = (p: { x: number; y: number; visibility?: number }[]) => {
+    const seen = p.filter((q) => (q.visibility ?? 1) > 0.5);
+    return seen.length < 8 ? 0 : Math.max(...seen.map((q) => q.y)) - Math.min(...seen.map((q) => q.y));
+  };
+  const pose = [...res.landmarks].sort((a, b) => size(b) - size(a))[0];
+  return pose ? bodyFromLandmarks(pose, img.naturalWidth, img.naturalHeight) : null;
+}
+
+const POINTS = ["nose", "left_ear", "right_ear", "left_shoulder", "right_shoulder", "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle"] as const;
+
+async function byClaude(img: HTMLImageElement, sample: SampleLike): Promise<Body | null> {
+  // Downscale: enough detail for joints, small enough to send.
+  const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale);
+  c.height = Math.round(img.naturalHeight * scale);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  const data = await new Promise<Blob>((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error("encode"))), "image/jpeg", 0.85));
+  const prompt =
+    "Find these body landmarks in the photo of a standing person: " + POINTS.join(", ") +
+    ". left/right are the PERSON's own sides. Reply with JSON only: an object mapping each name to {\"x\": number, \"y\": number, \"visible\": boolean}, " +
+    "x and y as fractions of image width and height (0 to 1, origin top-left). Use joint centres: ankle = ankle bone, hip = hip joint, shoulder = shoulder joint.";
+  const out = (await sample.json(prompt, { images: [data], modelTier: "default", cache: false })) as Record<string, { x: number; y: number; visible?: boolean }>;
+  const at = (k: string) => {
+    const q = out?.[k];
+    return q && Number.isFinite(q.x) && Number.isFinite(q.y) ? { x: q.x * img.naturalWidth, y: q.y * img.naturalHeight, v: q.visible === false ? 0 : 0.9 } : { x: 0, y: 0, v: 0 };
+  };
+  const b: Body = {
+    nose: at("nose"), lEar: at("left_ear"), rEar: at("right_ear"), lShoulder: at("left_shoulder"), rShoulder: at("right_shoulder"),
+    lHip: at("left_hip"), rHip: at("right_hip"), lKnee: at("left_knee"), rKnee: at("right_knee"), lAnkle: at("left_ankle"), rAnkle: at("right_ankle"),
+  };
+  return Object.values(b).filter((q) => (q.v ?? 0) > 0).length >= 7 ? b : null;
+}
+
+export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<{ body: Body; source: PoseSource } | null> {
+  try {
+    const body = await onDevice(img);
+    if (body) return { body, source: "device" };
+    return null; // The model ran and saw no one: a fallback guess would be worse than "retake".
+  } catch {
+    if (!sample) throw new Error("Pose detection couldn't start on this phone.");
+    const body = await byClaude(img, sample);
+    return body ? { body, source: "claude" } : null;
+  }
+}

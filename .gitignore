@@ -9,3 +9,6 @@ coverage/
 .vite/
 test-results/
 playwright-report/
+
+# Copied from node_modules at build (scripts/copy-pose-wasm.mjs)
+public/pose/vision_wasm_internal.*

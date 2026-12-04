@@ -3,7 +3,7 @@ Builds public/anatomy/bp3d.json for the 3D body view from BodyParts3D meshes
 (BodyParts3D, (c) 2008 Life Science Integrated Database Center, CC BY-SA 2.1 JP;
 STL copies from github.com/Kevin-Mattheus-Moerman/BodyParts3D).
 
-Usage: python3 scripts/build-anatomy.py <dir with FMA*.stl> <keep.tsv: FMAID<TAB>label>
+Usage: python3 scripts/build-anatomy.py <dir with FMA*.stl> scripts/anatomy-keep.tsv [out.json]
 
 Each part gets: an id the app colours by (muscle groups from src/engine/anatomy.ts), the body segment it moves
 with, and a simplified mesh in scene metres (x = person's left, y = up, z = forward), quantised to int16.
@@ -17,6 +17,36 @@ rows = [l.rstrip("\n").split("\t") for l in open(keep) if l.strip()]
 
 # label → (group id, display name, kind); first match wins. {s} = side.
 RULES = [
+    # foot and lower leg (ahead of the forearm "flexor digitorum" rule)
+    (r"calcaneal tendon", "achilles-{s}", "muscle"),
+    (r"long plantar ligament", "plantarLigament-{s}", "bone"),
+    (r"abductor hallucis|adductor hallucis|flexor hallucis brevis|flexor digitorum brevis|flexor accessorius|lumbrical of (left|right) foot|interosseous of (left|right) foot|digiti minimi (brevis )?of (left|right) foot", "footIntrinsic-{s}", "muscle"),
+    (r"extensor digitorum brevis|extensor hallucis brevis", "footDorsal-{s}", "muscle"),
+    (r"extensor digitorum longus|extensor hallucis longus|fibularis tertius", "toeExtensors-{s}", "muscle"),
+    (r"flexor digitorum longus|flexor hallucis longus", "toeFlexors-{s}", "muscle"),
+    (r"tibialis anterior", "tibAnt-{s}", "muscle"),
+    (r"tibialis posterior", "tibPost-{s}", "muscle"),
+    (r"fibularis (longus|brevis)", "peroneal-{s}", "muscle"),
+    (r"popliteus|plantaris", "calf-{s}", "muscle"),
+    # hip, neck, jaw, forearm
+    (r"gluteus minimus", "gluteMin-{s}", "muscle"),
+    (r"piriformis|gemellus|obturator (internus|externus)|quadratus femoris", "deepRotators-{s}", "muscle"),
+    (r"pectineus", "adductor-{s}", "muscle"),
+    (r"scalenus", "scalenes-{s}", "muscle"),
+    (r"longus capitis", "deepNeckFlexors", "muscle"),
+    (r"rectus capitis|obliquus capitis", "suboccipitals-{s}", "muscle"),
+    (r"masseter|temporalis", "jawMuscles-{s}", "muscle"),
+    (r"multifidus", "erector-{s}", "muscle"),
+    (r"subclavius", "pecMinor-{s}", "muscle"),
+    (r"anconeus", "triceps-{s}", "muscle"),
+    (r"extensor carpi|extensor digitorum$|supinator|pronator quadratus|palmaris", "forearm-{s}", "muscle"),
+    (r"linea alba", "abs", "muscle"),
+    (r"costal cartilage", "ribCartilage-{s}", "bone"),
+    (r"inguinal ligament", "inguinal-{s}", "bone"),
+    (r"xiphoid|manubrium", "sternum", "bone"),
+    (r"phalanx of (left|right) .*(finger|thumb)|scaphoid|lunate|triquetral|pisiform|trapezium|trapezoid|capitate|hamate", "hand-{s}", "bone"),
+    (r"phalanx of (left|right)? ?.*toe", "toes-{s}", "bone"),
+    (r"sesamoid bone of (left|right) foot", "foot-{s}", "bone"),
     (r"descending part of (left|right) trapezius", "upperTrap-{s}", "muscle"),
     (r"(transverse|ascending) part of (left|right) trapezius", "midBack-{s}", "muscle"),
     (r"(left|right) rhomboid", "midBack-{s}", "muscle"),
@@ -75,6 +105,12 @@ def segment(gid, label):
     if g in ("neck", "scm", "splenius", "deepNeckFlexors"): return "neck"
     if g == "spine":
         return "pelvis" if re.search(r"sacrum|fifth lumbar", label, re.I) else "trunk"
+    if g in ("gluteMin", "deepRotators", "inguinal"): return "pelvis" + side
+    if g in ("jawMuscles",): return "head"
+    if g in ("scalenes", "suboccipitals"): return "neck"
+    if g in ("achilles", "tibAnt", "tibPost", "peroneal", "toeFlexors", "toeExtensors"): return "shank" + side
+    if g in ("footIntrinsic", "footDorsal", "plantarLigament"): return "foot" + side
+    if g == "toes": return "toes" + side
     if g in ("pelvis", "gluteMax", "gluteMed", "hipFlexor", "ql", "itBand") and not (g == "itBand" and "tract" in label.lower()): return "pelvis" + side
     if g in ("humerus", "deltoid", "biceps", "triceps", "brachialis"): return "upperArm" + side
     if g in ("forearmBones", "hand", "forearm"): return "forearm" + side
@@ -105,8 +141,8 @@ for fma, label in rows:
     f = np.asarray(m.faces, dtype=np.int64)
     joints_src[label.lower()] = v
     big = re.search(r"femur|tibia|humerus|hip bone|frontal|parietal|occipital|temporal|mandible|maxilla|sphenoid|scapula|gluteus maximus|latissimus|pectoralis major|trapezius|vastus|rectus femoris|gastrocnemius|external oblique|rectus abdominis|deltoid|biceps femoris|semitendinosus|semimembranosus|adductor magnus|soleus|sacrum|serratus anterior|iliacus|psoas", label, re.I)
-    tiny = re.search(r"phalanx|disk|cuneiform|navicular|cuboid|metacarpal|metatarsal|patella|longus colli", label, re.I)
-    target = 900 if big else 60 if tiny else 260
+    tiny = re.search(r"phalanx|disk|cuneiform|navicular|cuboid|metacarpal|metatarsal|patella|longus colli|lumbrical|interosseous|sesamoid|scaphoid|lunate|triquetral|pisiform|trapezium|trapezoid|capitate|hamate|rectus capitis|obliquus capitis", label, re.I)
+    target = 1500 if big else 110 if tiny else 420
     if len(f) > target:
         v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_count=target)
     p = parts.setdefault(gid, {"kind": kind, "seg": segment(gid, label), "labels": [], "v": [], "f": [], "n": 0})
@@ -134,6 +170,14 @@ for s in ("left", "right"):
     J[f"ear-{s}"] = centroid(joints_src[f"{s} temporal bone"])
 J["nose"] = (centroid(joints_src["left nasal bone"]) + centroid(joints_src["right nasal bone"])) / 2
 J["c7"] = centroid(joints_src["seventh cervical vertebra"])
+for s in ("left", "right"):
+    heads = []
+    for k, v in joints_src.items():
+        if "metatarsal" in k and s in k.split():
+            heads.append(v[v[:, 2] >= v[:, 2].max() - 0.008].mean(axis=0))
+    J[f"mtp-{s}"] = np.mean(heads, axis=0)
+    nav = next(v for k, v in joints_src.items() if "navicular" in k and s in k.split())
+    J[f"arch-{s}"] = centroid(nav)
 J["l1"] = centroid(joints_src["first lumbar vertebra"])
 for s in ("left", "right"):
     cl = joints_src[f"{s} clavicle"]

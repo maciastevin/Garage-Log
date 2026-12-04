@@ -45,7 +45,7 @@ export function bump(pct: number, a: number, b: number): number {
   return Math.sin((Math.PI * (t - a)) / (b - a)) ** 2;
 }
 
-export type DeviationKind = "hipDrop" | "valgus" | "varus" | "kneeLock" | "swayWalk" | "armSwing";
+export type DeviationKind = "hipDrop" | "valgus" | "varus" | "kneeLock" | "swayWalk" | "armSwing" | "pronate" | "supinate" | "toeOut" | "toeIn";
 export interface Deviation {
   kind: DeviationKind;
   /** The leg (or arm) whose phase drives it. */
@@ -70,7 +70,7 @@ export function gaitDeviations(findings: FindingInput[], muscles: Record<string,
   const size = (f?: FindingInput) => (f?.severity === "notable" ? 1.75 : 1);
   for (const s of ["left", "right"] as Side[]) {
     if (muscles[`gluteMed-${s}`]?.state === "weak") {
-      const src = findings.find((f) => f.severity !== "ok" && ["hipTilt", "lateralShift", "kneeIn"].includes(f.key));
+      const src = findings.find((f) => f.severity !== "ok" && ["hipTilt", "lateralShift", "kneeIn", "archLow", "footOut"].includes(f.key));
       out.push({ kind: "hipDrop", side: s, deg: 4 * size(src), window: [12, 50],
         text: `${cap(s)} foot on the ground: your ${other(s)} hip drops further than usual (weak ${s} glute med), and the trunk leans over the ${s} leg to make up for it.` });
     }
@@ -81,6 +81,19 @@ export function gaitDeviations(findings: FindingInput[], muscles: Record<string,
     out.push(k === "kneeIn"
       ? { kind: "valgus", side: s, deg: 6 * size(f), window: [4, 50], text: `${cap(s)} foot on the ground: the ${s} knee caves in as it takes your weight.` }
       : { kind: "varus", side: s, deg: 4 * size(f), window: [4, 50], text: `${cap(s)} foot on the ground: the ${s} knee pushes out as it takes your weight.` });
+  }
+  // Feet: the first thing to meet the ground sets up everything above it.
+  for (const f of findings.filter((x) => x.severity !== "ok" && ["archLow", "archHigh", "footOut", "footIn"].includes(x.key))) {
+    const s = sideIn(f.detail) ?? sideIn(f.label);
+    if (!s) continue;
+    if (f.key === "archLow") out.push({ kind: "pronate", side: s, deg: 7 * size(f), window: [4, 56],
+      text: `${cap(s)} foot on the ground: the arch drops and the foot rolls in, the shin turns in with it and the knee follows.` });
+    else if (f.key === "archHigh") out.push({ kind: "supinate", side: s, deg: 5 * size(f), window: [0, 50],
+      text: `${cap(s)} foot lands on its outer edge and stays stiff, so less shock is absorbed and the outer ankle takes the load.` });
+    else if (f.key === "footOut") out.push({ kind: "toeOut", side: s, deg: 4 * size(f), window: [38, 64],
+      text: `End of the ${s} step: with the foot turned out you roll off the inside of the big toe instead of pushing straight through.` });
+    else out.push({ kind: "toeIn", side: s, deg: 3 * size(f), window: [0, 30],
+      text: `${cap(s)} foot lands turned in, on its outer edge, and the knee and hip turn in above it.` });
   }
   const lock = sev("kneeHyperextension");
   if (lock) out.push({ kind: "kneeLock", side: "both", deg: 4 * size(lock) + 8, window: [14, 46], text: "Middle of each step: the standing knee snaps back past straight instead of staying soft." });
@@ -101,6 +114,8 @@ export interface GaitPose {
   /** Trunk on the pelvis: lean toward the left (+); yaw left shoulder forward (+); lean back (+). */
   trunkLean: number; trunkYaw: number; trunkBack: number;
   armFlex: Record<Side, number>; elbowFlex: Record<Side, number>;
+  /** Foot rolling in (+, arch dropping) or out (−), about the foot's long axis. */
+  footRoll: Record<Side, number>;
   /** Each leg's % of its cycle. */
   phase: Record<Side, number>;
 }
@@ -111,7 +126,7 @@ export function gaitPose(t: number, devs: Deviation[], amp = 1): GaitPose {
   const p: GaitPose = {
     hipFlex: { left: 0, right: 0 }, hipAdd: { left: 0, right: 0 }, kneeFlex: { left: 0, right: 0 }, kneeIn: { left: 0, right: 0 },
     ankleDorsi: { left: 0, right: 0 }, pelvisDrop: 0, pelvisYaw: 0, trunkLean: 0, trunkYaw: 0, trunkBack: 0,
-    armFlex: { left: 0, right: 0 }, elbowFlex: { left: 0, right: 0 }, phase: ph,
+    armFlex: { left: 0, right: 0 }, elbowFlex: { left: 0, right: 0 }, footRoll: { left: 0, right: 0 }, phase: ph,
   };
   let swing = 1;
   for (const d of devs) if (d.kind === "armSwing") swing = Math.min(swing, 1 - (1 - d.deg) * amp);
@@ -148,6 +163,10 @@ export function gaitPose(t: number, devs: Deviation[], amp = 1): GaitPose {
       else if (d.kind === "varus") { p.kneeIn[s] -= d.deg * b; p.hipAdd[s] -= d.deg * 0.3 * b; }
       else if (d.kind === "kneeLock") p.kneeFlex[s] -= d.deg * b;
       else if (d.kind === "swayWalk") { p.hipFlex[s] += d.deg * 0.6 * b; p.trunkBack += d.deg * 0.5 * b; }
+      else if (d.kind === "pronate") { p.footRoll[s] += d.deg * b; p.kneeIn[s] += d.deg * 0.45 * b; p.hipAdd[s] += d.deg * 0.2 * b; }
+      else if (d.kind === "supinate") p.footRoll[s] -= d.deg * b;
+      else if (d.kind === "toeOut") p.footRoll[s] += d.deg * b;
+      else if (d.kind === "toeIn") p.footRoll[s] -= d.deg * b;
     }
   }
   return p;
@@ -190,21 +209,31 @@ export function walkTransforms(standing: Record<string, number[]>, model: Record
     const K = mat4Mul(rotateAbout(flexAxis, -(pose.kneeFlex[s] + extraHip * 1.4), knee), rotateAbout(abd, pose.kneeIn[s] * 0.6, knee));
     // The model's foot is slightly pointed (toe below heel); walking starts from a flat foot.
     const pitch = (Math.atan2(model[`heel-${s}`][1] - model[`toe-${s}`][1], Math.hypot(model[`toe-${s}`][0] - model[`heel-${s}`][0], model[`toe-${s}`][2] - model[`heel-${s}`][2])) * 180) / Math.PI;
-    const A = rotateAbout(flexAxis, pose.ankleDorsi[s] + pitch + extraHip * 0.4, ankle);
+    const A = mat4Mul(rotateAbout(flexAxis, pose.ankleDorsi[s] + pitch + extraHip * 0.4, ankle), footRollMatrix(standing, model, s, pose.footRoll[s]));
     const thigh = mat4Mul(root, H), shank = mat4Mul(thigh, K);
-    return { thigh: apply(thigh, `thigh-${s}`), shank: apply(shank, `shank-${s}`), foot: apply(mat4Mul(shank, A), `foot-${s}`) };
+    const chain = mat4Mul(shank, A);
+    // Toes bend at the ball of the foot so they stay on the floor while the heel lifts at push-off.
+    const foot = apply(chain, `foot-${s}`);
+    const h = transformPoint(foot, model[`heel-${s}`]), m = transformPoint(foot, model[`mtp-${s}`]);
+    const lift = (Math.atan2(h[1] - m[1], Math.hypot(h[0] - m[0], h[2] - m[2])) * 180) / Math.PI - (Math.atan2(model[`heel-${s}`][1] - model[`mtp-${s}`][1], Math.hypot(model[`heel-${s}`][0] - model[`mtp-${s}`][0], model[`heel-${s}`][2] - model[`mtp-${s}`][2])) * 180) / Math.PI + pitch;
+    const x = pose.phase[s];
+    const pushOff = x >= 30 && x <= 62 ? 1 : x > 62 && x < 72 ? (72 - x) / 10 : 0;
+    const toeBend = Math.max(0, Math.min(60, lift)) * pushOff;
+    const toes = apply(mat4Mul(chain, rotateAbout(flexAxis, toeBend, at(`foot-${s}`, `mtp-${s}`))), `toes-${s}`);
+    return { thigh: apply(thigh, `thigh-${s}`), shank: apply(shank, `shank-${s}`), foot, toes };
   };
-  const low = (foot: number[], s: Side) => Math.min(transformPoint(foot, model[`heel-${s}`])[1], transformPoint(foot, model[`toe-${s}`])[1]);
+  type Leg = ReturnType<typeof leg>;
+  const lowLeg = (l: Leg, s: Side) => Math.min(transformPoint(l.foot, model[`heel-${s}`])[1], transformPoint(l.foot, model[`mtp-${s}`])[1], transformPoint(l.toes, model[`toe-${s}`])[1]);
   const legs = { left: leg("left", 0), right: leg("right", 0) };
   // Toe clearance: our simplified curves leave the swing toe brushing the floor, so the swing hip and knee bend a
   // little more (search, up to 18°) until the toe is ~2 cm above the standing foot mid-swing.
   for (const s of ["left", "right"] as Side[]) {
     const need = 0.02 * bump(pose.phase[s], 58, 100);
     if (need <= 0) continue;
-    const floorY = low(legs[other(s)].foot, other(s));
-    if (low(legs[s].foot, s) - floorY >= need) continue;
+    const floorY = lowLeg(legs[other(s)], other(s));
+    if (lowLeg(legs[s], s) - floorY >= need) continue;
     let lo = 0, hi = 18;
-    for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (low(leg(s, m).foot, s) - floorY >= need) hi = m; else lo = m; }
+    for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (lowLeg(leg(s, m), s) - floorY >= need) hi = m; else lo = m; }
     legs[s] = leg(s, hi);
   }
   for (const s of ["left", "right"] as Side[]) {
@@ -213,6 +242,7 @@ export function walkTransforms(standing: Record<string, number[]>, model: Record
     out[`thigh-${s}`] = legs[s].thigh;
     out[`shank-${s}`] = legs[s].shank;
     out[`foot-${s}`] = legs[s].foot;
+    out[`toes-${s}`] = legs[s].toes;
     const sh = measured[s === "left" ? LM.lShoulder : LM.rShoulder];
     const elbow = at(`upperArm-${s}`, `elbow-${s}`);
     const arm = mat4Mul(trunk, rotateAbout(flexAxis, pose.armFlex[s], sh));
@@ -220,9 +250,38 @@ export function walkTransforms(standing: Record<string, number[]>, model: Record
     out[`forearm-${s}`] = apply(mat4Mul(arm, rotateAbout(flexAxis, pose.elbowFlex[s], elbow)), `forearm-${s}`);
   }
   // Keep the lowest heel or toe on the standing floor.
-  const lowest = (m: Record<string, number[]>) => Math.min(...(["left", "right"] as Side[]).flatMap((s) => [transformPoint(m[`foot-${s}`], model[`heel-${s}`])[1], transformPoint(m[`foot-${s}`], model[`toe-${s}`])[1]]));
+  const lowest = (m: Record<string, number[]>) => Math.min(...(["left", "right"] as Side[]).flatMap((s) => [transformPoint(m[`foot-${s}`], model[`heel-${s}`])[1], transformPoint(m[`foot-${s}`], model[`mtp-${s}`])[1], transformPoint(m[`toes-${s}`] ?? m[`foot-${s}`], model[`toe-${s}`])[1]]));
   const lift = lowest(standing) - lowest(out);
   const T = translate([0, lift, 0]);
   for (const k of Object.keys(out)) out[k] = mat4Mul(T, out[k]);
+  return out;
+}
+
+/**
+ * Rolls a standing foot about its own long axis (heel → toe), pivoting at the heel on the floor.
+ * + = rolls in (the arch drops, the inner edge goes down), − = rolls out.
+ */
+export function footRollMatrix(standing: Record<string, number[]>, model: Record<string, Vec3>, s: Side, deg: number): number[] {
+  if (!deg) return translate([0, 0, 0]);
+  const heel = transformPoint(standing[`foot-${s}`], model[`heel-${s}`]), toe = transformPoint(standing[`foot-${s}`], model[`toe-${s}`]);
+  const axis: Vec3 = [toe[0] - heel[0], 0, toe[2] - heel[2]];
+  // About a forward axis, a positive turn lifts the person's left side: that's rolling in for the left foot.
+  return rotateAbout(axis, s === "left" ? deg : -deg, heel);
+}
+
+/** Standing roll shown for an arch finding (deg): the feet check rates the arch, it doesn't measure an angle. */
+export const ARCH_ROLL = { mild: 5, notable: 9 } as const;
+
+/** The standing figure with each foot rolled in or out as the feet check found. */
+export function withFootPosture(standing: Record<string, number[]>, model: Record<string, Vec3>, findings: FindingInput[]): Record<string, number[]> {
+  const out = { ...standing };
+  for (const f of findings) {
+    if ((f.key !== "archLow" && f.key !== "archHigh") || f.severity === "ok") continue;
+    const s = sideIn(f.detail) ?? sideIn(f.label);
+    if (!s) continue;
+    const R = footRollMatrix(standing, model, s, (f.key === "archLow" ? 1 : -1) * ARCH_ROLL[f.severity]);
+    out[`foot-${s}`] = mat4Mul(R, standing[`foot-${s}`]);
+    out[`toes-${s}`] = mat4Mul(R, standing[`toes-${s}`] ?? standing[`foot-${s}`]);
+  }
   return out;
 }

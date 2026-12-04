@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
-import { analyzePosture, DRILLS, limitText, priorities, type Body, type Finding, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import { analyzePosture, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import { suggestFeet } from "../lib/feetLook";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
 import { packWorld, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
@@ -58,14 +59,31 @@ type Stage =
   | { at: "camera"; view: View }
   | { at: "working"; view: View }
   | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null }
-  | { at: "error"; view: View; message: string };
+  | { at: "error"; view: View; message: string }
+  | { at: "feet-ready" }
+  | { at: "feet-camera" }
+  | { at: "feet"; url: string | null; reading: boolean; suggested: FeetLook | null; note: string | null };
 
 /** Posture check: photo → joints → lines over the photo → what's off → exercises. Only the numbers are saved. */
 export function PostureCheck({ onClose }: { onClose: () => void }) {
   const { runtime } = useData();
   const [stage, setStage] = useState<Stage>({ at: "intro" });
   useEffect(() => { warmPose(); }, []);
-  useEffect(() => () => { if (stage.at === "result") URL.revokeObjectURL(stage.url); }, [stage]);
+  useEffect(() => () => { if (stage.at === "result" || (stage.at === "feet" && stage.url)) URL.revokeObjectURL(stage.url!); }, [stage]);
+
+  /** Feet photo: shown back to you for rating; if Claude is available it suggests the rating first. */
+  async function readFeet(blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    const sample = runtime?.sample ?? null;
+    if (!sample) { setStage({ at: "feet", url, reading: false, suggested: null, note: null }); return; }
+    setStage({ at: "feet", url, reading: true, suggested: null, note: null });
+    try {
+      const look = await suggestFeet(blob, sample);
+      setStage({ at: "feet", url, reading: false, suggested: look, note: look ? null : "Claude couldn't see both heels clearly, so rate them yourself below (or retake from directly behind, phone on the floor)." });
+    } catch {
+      setStage({ at: "feet", url, reading: false, suggested: null, note: "Claude couldn't read the photo just now. Rate your feet yourself below." });
+    }
+  }
 
   async function analyze(view: View, blob: Blob) {
     setStage({ at: "working", view });
@@ -83,6 +101,18 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
     }
   }
 
+  if (stage.at === "feet-camera") {
+    return (
+      <CameraSheet
+        title="Feet, from behind"
+        eyebrow="Posture check"
+        hint="Phone on the floor behind you. Both heels and calves in the frame."
+        onPhoto={(blob) => readFeet(blob)}
+        onClose={() => setStage({ at: "feet-ready" })}
+        timer={10}
+      />
+    );
+  }
   if (stage.at === "camera") {
     const v = VIEWS.find((x) => x.view === stage.view)!;
     return (
@@ -108,7 +138,9 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll">
-        {stage.at === "intro" && <Intro onPick={(view) => setStage({ at: "ready", view })} />}
+        {stage.at === "intro" && <Intro onPick={(view) => setStage({ at: "ready", view })} onFeet={() => setStage({ at: "feet-ready" })} />}
+        {stage.at === "feet-ready" && <FeetReady onPhoto={() => setStage({ at: "feet-camera" })} onSkip={() => setStage({ at: "feet", url: null, reading: false, suggested: null, note: null })} onBack={() => setStage({ at: "intro" })} canRead={!!runtime?.sample} />}
+        {stage.at === "feet" && <FeetResult key={stage.reading ? "r" : stage.suggested ? "s" : "m"} stage={stage} onRetake={() => setStage({ at: "feet-camera" })} onBack={() => setStage({ at: "intro" })} />}
         {stage.at === "ready" && <GetReady view={stage.view} onGo={() => setStage({ at: "camera", view: stage.view })} onBack={() => setStage({ at: "intro" })} />}
         {stage.at === "working" && (
           <div className="card posture-working" role="status">
@@ -137,7 +169,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Intro({ onPick }: { onPick: (v: View) => void }) {
+function Intro({ onPick, onFeet }: { onPick: (v: View) => void; onFeet: () => void }) {
   const { state } = useData();
   const past = state.logs.filter((l) => l.kind === "posture" && l.posture).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   return (
@@ -159,6 +191,13 @@ function Intro({ onPick }: { onPick: (v: View) => void }) {
           </button>
         ))}
       </div>
+      <article className="card posture-feet-entry">
+        <div>
+          <p className="eyebrow">Feet</p>
+          <p>Your feet are the base of everything above them. Front and back photos measure how far each foot turns out; this close-up check looks at the arches and heels.</p>
+        </div>
+        <button onClick={onFeet}>Check my feet</button>
+      </article>
       <p className="muted posture-note">Start with front and side. The photo stays on your phone: it's read on the device and only the measurements are saved. This is a screening aid, not a diagnosis. If something hurts, see a physical therapist.</p>
       {past.length > 0 && <History logs={past} />}
     </>
@@ -197,9 +236,10 @@ function History({ logs }: { logs: LogEntry[] }) {
   const [open, setOpen] = useState<LogEntry | null>(null);
   return (
     <section className="posture-history" aria-label="Past checks">
-      {open?.posture?.world && (
+      {open?.posture && (
         <Body3D
-          views={{ ...latestWorlds(state.logs, open.date), [open.posture.view]: open.posture.world }}
+          start={open.posture.view === "feet" ? "feet" : "front"}
+          views={{ ...latestWorlds(state.logs, open.date), ...(open.posture.world && open.posture.view !== "feet" ? { [open.posture.view]: open.posture.world } : {}) }}
           heightIn={state.settings.heightIn}
           findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
           onClose={() => setOpen(null)}
@@ -214,7 +254,7 @@ function History({ logs }: { logs: LogEntry[] }) {
             <li key={l.id}>
               <span className="mono">{formatDay(l.date, false)} · {l.posture!.view}</span>
               <span>{off.length ? off.map((f) => `${f.label} ${f.value}${trend(f, prev?.posture?.findings)}`).join(", ") : "Nothing stood out"}</span>
-              {l.posture!.world && <button className="link-btn posture-3d-link" onClick={() => setOpen(l)}>View in 3D</button>}
+              {(l.posture!.world || l.posture!.view === "feet") && <button className="link-btn posture-3d-link" onClick={() => setOpen(l)}>View in 3D</button>}
             </li>
           );
         })}
@@ -223,10 +263,12 @@ function History({ logs }: { logs: LogEntry[] }) {
   );
 }
 
-/** Flagged findings from the latest saved check of each other view, so the 3D figure shows front and side together. */
-function otherViews(logs: LogEntry[], view: View, before?: string): FindingInput[] {
+type AnyView = View | "feet";
+
+/** Flagged findings from the latest saved check of each other view, so the 3D figure shows front, side and feet together. */
+function otherViews(logs: LogEntry[], view: AnyView, before?: string): FindingInput[] {
   const out: FindingInput[] = [];
-  for (const v of ["front", "side", "back"] as View[]) {
+  for (const v of ["front", "side", "back", "feet"] as AnyView[]) {
     if (v === view) continue;
     const last = logs
       .filter((l) => l.kind === "posture" && l.posture?.view === v && (!before || l.date <= before))
@@ -242,7 +284,10 @@ function latestWorlds(logs: LogEntry[], before?: string): ViewWorlds {
   const sorted = logs
     .filter((l) => l.kind === "posture" && l.posture?.world && (!before || l.date <= before))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
-  for (const l of sorted) if (!out[l.posture!.view]) out[l.posture!.view] = l.posture!.world;
+  for (const l of sorted) {
+    const v = l.posture!.view;
+    if (v !== "feet" && !out[v]) out[v] = l.posture!.world;
+  }
   return out;
 }
 
@@ -364,6 +409,149 @@ function Result({ stage, onRetake, onNext }: {
       </div>
       </>)}
       {asked && <p className="muted posture-note">Saved as a note for Claude. Plan changes go in at the next review, or say "check the Garage Log" in chat.</p>}
+    </>
+  );
+}
+
+const FEET_STEPS = [
+  "Bare feet on a hard, flat floor, with shorts on or trousers rolled to the knee.",
+  "Stand the phone upright on the floor about 1 m (3 ft) behind you, leaning on a shoe or a wall, lens low.",
+  "Stand as you normally do, feet hip-width, both heels and calves in the frame. March 5 steps on the spot, stop and settle.",
+  "Don't lift your arches or grip with your toes for the photo.",
+];
+
+function FeetReady({ onPhoto, onSkip, onBack, canRead }: { onPhoto: () => void; onSkip: () => void; onBack: () => void; canRead: boolean }) {
+  return (
+    <>
+      <p className="eyebrow">Get ready</p>
+      <h3 className="posture-h">Feet check: heels and arches from behind</h3>
+      <ol className="posture-tips">{FEET_STEPS.map((t) => <li key={t}>{t}</li>)}</ol>
+      <p className="muted posture-note">
+        {canRead
+          ? "This photo is different from the standing checks: it's sent to Claude to read your arches and heels, then you confirm or correct what it suggests. It isn't saved; only your rating is."
+          : "The photo is shown back to you so you can rate your arches and heels with the guide. It isn't saved or sent anywhere; only your rating is."}
+      </p>
+      <div className="actions">
+        <button className="primary" onClick={onPhoto}>Open camera</button>
+        <button onClick={onSkip}>Rate without a photo</button>
+        <button className="link-btn" onClick={onBack}>Back</button>
+      </div>
+    </>
+  );
+}
+
+const ARCH_CHOICES: [ArchShape, string][] = [["flat", "Flat"], ["low", "Low"], ["neutral", "Normal"], ["high", "High"]];
+const HEEL_CHOICES: [HeelLean, string][] = [["in", "Leans in"], ["straight", "Straight"], ["out", "Leans out"]];
+
+function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "feet" }>; onRetake: () => void; onBack: () => void }) {
+  const { state, actions } = useData();
+  const [look, setLook] = useState<FeetLook>(stage.suggested ?? { left: { arch: "neutral", heel: "straight" }, right: { arch: "neutral", heel: "straight" } });
+  const [touched, setTouched] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const [show3d, setShow3d] = useState(false);
+  const findings = useMemo(() => feetFindings(look), [look]);
+  const work = findings.filter((f) => f.severity !== "ok");
+  const groups = useMemo(() => {
+    const seen = new Set<string>();
+    return work.map((f) => ({ finding: f, drills: DRILLS[f.key].drills.filter((d) => !seen.has(d.name) && seen.add(d.name)) })).filter((g) => g.drills.length > 0);
+  }, [work]);
+  const set = (side: "left" | "right", patch: Partial<FeetLook["left"]>) => { setLook({ ...look, [side]: { ...look[side], ...patch } }); setTouched(true); setSaved(false); };
+  const stored = findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail }));
+
+  async function save() {
+    await actions.addLog({
+      date: localToday(), kind: "posture", title: "Posture check · feet",
+      note: work.length ? work.map((f) => `${f.label}: ${f.detail}`).join(" ") : "Arches hold and heels stand straight.",
+      posture: { view: "feet", source: stage.suggested && !touched ? "claude" : "you", findings: stored, feet: look },
+    });
+    setSaved(true);
+  }
+  async function askClaude() {
+    await actions.addRequest(`Feet check found:\n${work.map((f) => `- ${f.label}: ${f.detail} (${f.value}), ${f.severity}`).join("\n")}\nPlease add foot and ankle work for these to my plan (warm-ups or mobility days), and say what to drop if it's too much.`);
+    setAsked(true);
+  }
+
+  return (
+    <>
+      {show3d && <Body3D start="feet" views={latestWorlds(state.logs)} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, "feet")]} onClose={() => setShow3d(false)} />}
+      {stage.url && <figure className="posture-figure posture-feet-photo"><img src={stage.url} alt="Your feet from behind" /></figure>}
+      {stage.reading && (
+        <div className="card posture-working" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <p>Claude is reading your arches and heels.</p>
+        </div>
+      )}
+      {stage.note && <p className="banner subtle">{stage.note}</p>}
+      {!stage.reading && (<>
+        <h3 className="posture-h">{stage.suggested ? "Claude's read: check it and correct it" : "Rate each foot"}</h3>
+        <ul className="posture-tips posture-feet-guide">
+          <li><strong>Arch:</strong> standing, slide a finger under the inner edge of your foot. Can't get under: flat. Fingertip only: low. Up to the first knuckle: normal. Further: high.</li>
+          <li><strong>Heel:</strong> {stage.url ? "in the photo, follow" : "have someone look from behind, or use a mirror, and follow"} the Achilles tendon down to the floor. Bowing toward the other foot, with the inner ankle bulging: leans in. Bowing outward: leans out.</li>
+        </ul>
+        {(["left", "right"] as const).map((side) => (
+          <fieldset key={side} className="posture-foot">
+            <legend>{side === "left" ? "Left foot" : "Right foot"}</legend>
+            <div className="posture-foot-row" role="group" aria-label={`${side} arch`}>
+              <span className="posture-foot-label">Arch</span>
+              {ARCH_CHOICES.map(([v, label]) => (
+                <button key={v} className={look[side].arch === v ? "chip on" : "chip"} aria-pressed={look[side].arch === v} onClick={() => set(side, { arch: v })}>{label}</button>
+              ))}
+            </div>
+            <div className="posture-foot-row" role="group" aria-label={`${side} heel`}>
+              <span className="posture-foot-label">Heel</span>
+              {HEEL_CHOICES.map(([v, label]) => (
+                <button key={v} className={look[side].heel === v ? "chip on" : "chip"} aria-pressed={look[side].heel === v} onClick={() => set(side, { heel: v })}>{label}</button>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+
+        <section aria-label="What it means">
+          <h3 className="posture-h">{work.length ? `${work.length} thing${work.length === 1 ? "" : "s"} to work on` : "Nothing stood out"}</h3>
+          <ul className="posture-findings">
+            {findings.map((f) => (
+              <li key={f.label}>
+                <div className={`posture-finding sev-${f.severity}`}>
+                  <span className="posture-finding-head"><span>{f.label}</span><span className="mono">{f.value}</span></span>
+                  <span className="posture-finding-detail">{f.detail}</span>
+                  <span className="posture-sev">{SEV_TEXT[f.severity]}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <button className="posture-3d-btn" onClick={() => setShow3d(true)}>See your foot muscles in 3D</button>
+
+        {work.length > 0 && (
+          <section aria-label="Exercises to help">
+            <h3 className="posture-h">Exercises to help</h3>
+            <p className="muted posture-note">Barefoot, three times a week, for example in your warm-up. Feet change slowly: re-check in 6 weeks.</p>
+            {groups.map((g) => (
+              <div key={g.finding.key + g.finding.label} className="posture-group">
+                <h4>{g.finding.label}</h4>
+                <p className="muted">{DRILLS[g.finding.key].why}</p>
+                <ul className="posture-drills">
+                  {g.drills.map((d) => (
+                    <li key={d.name}>
+                      <span className="posture-drill-head"><strong>{d.name}</strong><span className="mono">{d.dose}</span></span>
+                      <span className="muted">{d.cue}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
+        <div className="actions posture-actions">
+          <button className="primary" disabled={saved} onClick={save}>{saved ? "Saved" : "Save this check"}</button>
+          {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Sent to Claude" : "Ask Claude to add to my plan"}</button>}
+          <button className="link-btn" onClick={onRetake}>{stage.url ? "Retake" : "Take a photo"}</button>
+          <button className="link-btn" onClick={onBack}>Back</button>
+        </div>
+        {asked && <p className="muted posture-note">Saved as a note for Claude. Plan changes go in at the next review, or say "check the Garage Log" in chat.</p>}
+        <p className="muted posture-note">A rating, not a measurement or a diagnosis. Foot pain that lasts, numbness, or a foot that has changed shape: see a podiatrist or physio.</p>
+      </>)}
     </>
   );
 }

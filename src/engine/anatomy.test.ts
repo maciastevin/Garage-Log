@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
-import { bodyFrame, fuseViews, LM, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
+import { bodyFrame, fuseViews, LM, MUSCLES, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
 
 /** A standing person facing the camera, MediaPipe world style (metres, hips at origin, y down, z toward camera < 0). */
 function standing(): { x: number; y: number; z: number }[] {
@@ -30,7 +30,7 @@ describe("anatomy: which muscles a finding points to", () => {
   });
   it("knee in uses the label's side", () => {
     const m = musclesFor({ key: "kneeIn", severity: "mild", detail: "Your left knee drifts in from the hip–ankle line.", label: "Left knee" });
-    expect(Object.keys(m).sort()).toEqual(["adductor-left", "gluteMax-left", "gluteMed-left"]);
+    expect(Object.keys(m).sort()).toEqual(["adductor-left", "footIntrinsic-left", "gluteMax-left", "gluteMed-left", "tibPost-left"]);
   });
   it("an OK finding marks nothing; the first finding wins a clash", () => {
     expect(musclesFor({ key: "forwardHead", severity: "ok", detail: "", label: "" })).toEqual({});
@@ -39,6 +39,20 @@ describe("anatomy: which muscles a finding points to", () => {
       { key: "hipsForward", severity: "mild", detail: "", label: "Hip position" }, // hamstrings tight
     ]);
     expect(merged["hamstring-left"].state).toBe("weak");
+  });
+  it("feet: a low arch flags the arch's own muscles, on that side only", () => {
+    const m = musclesFor({ key: "archLow", severity: "mild", detail: "Your right arch sits low and the foot rolls in (pronates).", label: "Right arch" });
+    expect(m["tibPost-right"].state).toBe("weak");
+    expect(m["footIntrinsic-right"].state).toBe("weak");
+    expect(m["calf-right"].state).toBe("tight");
+    expect(Object.keys(m).every((k) => k.endsWith("-right"))).toBe(true);
+    expect(musclesFor({ key: "footOut", severity: "mild", detail: "Your left foot turns out.", label: "Left foot" })["deepRotators-left"].state).toBe("tight");
+  });
+  it("every muscle part in the model has a name, and every named muscle has a part", () => {
+    const parts = (bp3d as unknown as { parts: { id: string; kind: string }[] }).parts;
+    const ids = new Set(parts.map((p) => p.id.split("-")[0]));
+    for (const p of parts) expect(muscleName(p.id)).not.toBe(p.id);
+    for (const k of Object.keys(MUSCLES)) expect(ids.has(k)).toBe(true);
   });
   it("names read well", () => {
     expect(muscleName("gluteMed-left")).toBe("Glute med (side of hip), left");

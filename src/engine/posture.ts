@@ -37,7 +37,8 @@ export function bodyFromLandmarks(lm: { x: number; y: number; visibility?: numbe
 
 export type FindingKey =
   | "shoulderTilt" | "hipTilt" | "headTilt" | "lateralShift" | "kneeIn" | "kneeOut"
-  | "forwardHead" | "roundedShoulders" | "hipsForward" | "kneeHyperextension";
+  | "forwardHead" | "roundedShoulders" | "hipsForward" | "kneeHyperextension"
+  | "footOut" | "footIn" | "archLow" | "archHigh";
 
 export interface Finding {
   key: FindingKey;
@@ -73,10 +74,31 @@ export const LIMITS = {
   roundedShoulders: { mild: 2.5, notable: 5 }, // shoulder ahead of hip, % of height (side)
   hipsForward: { mild: 1.5, notable: 3 }, // hip ahead of the shoulder–ankle line, % of height (side)
   kneeHyperextension: { mild: 3, notable: 6 }, // knee behind the hip–ankle line, degrees (side)
+  footOut: { mild: 18, notable: 28 }, // foot turned out from straight ahead, degrees (front/back). 5–15° is usual.
+  footIn: { mild: 3, notable: 10 }, // foot turned in past straight ahead, degrees
 } as const;
+
+/** Foot length as a share of the shoulder-to-ankle height (foot ≈ 0.152 × stature; shoulder − ankle ≈ 0.779 × stature). */
+export const FOOT_LENGTH_RATIO = 0.152 / 0.779;
+/** Foot length ÷ camera distance at the set-up the app asks for (0.26 m foot, 2.5 m away). */
+export const TOE_DEPTH_SHARE = 0.105;
+/** MediaPipe's toe point is the big toe; the foot's long axis runs heel → second toe, about 6° further out. */
+export const BIG_TOE_OFFSET_DEG = 6;
+
+/**
+ * Foot turn-out from a front or back photo, degrees (+ = toes out, − = toes in). Looking along the foot, its
+ * length is hidden, so the sideways gap between heel and toe is compared with the foot length your height implies.
+ */
+export function footAngle(heel: Pt, toe: Pt, footLen: number, outwardIsPlusX: boolean): number {
+  const dx = (toe.x - heel.x) * (outwardIsPlusX ? 1 : -1);
+  return round1(deg(Math.asin(Math.max(-1, Math.min(1, dx / (footLen || 1))))) + BIG_TOE_OFFSET_DEG);
+}
 
 /** "OK under 1.5°": the limit for each finding, shown next to the measurement. */
 export function limitText(key: FindingKey): string {
+  if (key === "archLow" || key === "archHigh") return "OK when the arch holds and the heel stands straight";
+  if (key === "footOut") return `OK between 0° and ${LIMITS.footOut.mild}° out`;
+  if (key === "footIn") return `OK up to ${LIMITS.footIn.mild}° in`;
   const l = key === "kneeIn" || key === "kneeOut" ? LIMITS.knee : LIMITS[key as keyof typeof LIMITS];
   const unit = key === "lateralShift" || key === "roundedShoulders" || key === "hipsForward" ? "%" : "°";
   return `OK under ${l.mild}${unit}`;
@@ -185,6 +207,27 @@ function analyzeFront(b: Body, view: View): PostureResult {
       detail: inward ? `Your ${side} knee drifts in from the hip–ankle line.` : `Your ${side} knee bows out from the hip–ankle line.`,
       lines: [{ a: hip, b: knee }, { a: knee, b: ankle }],
     });
+  }
+  // Feet: how far each turns out or in. Outward is away from the other foot.
+  if (b.lHeel && b.rHeel && b.lFoot && b.rFoot && seen(b.lShoulder, b.rShoulder, b.lAnkle, b.rAnkle)) {
+    const footLen = Math.abs(ankleMid.y - shoulderMid.y) * FOOT_LENGTH_RATIO;
+    for (const side of ["left", "right"] as const) {
+      const heel = side === "left" ? b.lHeel : b.rHeel, toe = side === "left" ? b.lFoot : b.rFoot;
+      const otherHeel = side === "left" ? b.rHeel : b.lHeel;
+      if (!seen(heel, toe, otherHeel) || footLen <= 0) continue;
+      // The toe is a foot-length nearer the camera (front) or further (back), so it's drawn ~11% further from
+      // (or nearer to) the middle of the picture than it is. Undo that, assuming the 2.5 m set-up distance.
+      const mag = view === "front" ? 1 / (1 - TOE_DEPTH_SHARE) : 1 / (1 + TOE_DEPTH_SHARE);
+      const flatToe = { ...toe, x: ankleMid.x + (toe.x - ankleMid.x) / mag };
+      const a = footAngle(heel, flatToe, footLen, heel.x > otherHeel.x);
+      const out = a >= 0;
+      const sev = out ? grade(a, LIMITS.footOut) : grade(-a, LIMITS.footIn);
+      findings.push({
+        key: out ? "footOut" : "footIn", label: `${side === "left" ? "Left" : "Right"} foot`, severity: sev, value: `${Math.abs(a)}° ${out ? "out" : "in"}`,
+        detail: sev === "ok" ? `Your ${side} foot points close to straight ahead.` : out ? `Your ${side} foot turns out.` : `Your ${side} foot turns in.`,
+        lines: [{ a: heel, b: toe }],
+      });
+    }
   }
 
   const guides: PostureResult["guides"] = [];
@@ -378,6 +421,42 @@ export const DRILLS: Record<FindingKey, { why: string; drills: Drill[] }> = {
       { name: "Split squats", dose: "3 × 8 each", cue: "Keep the front knee over the middle toes all the way down." },
     ],
   },
+  archLow: {
+    why: "A low arch that rolls in is the base of the chain: the shin and thigh turn in above it. The arch is held up by muscle you can train.",
+    drills: [
+      { name: "Short foot", dose: "3 × 10, 5 s hold each foot", cue: "Barefoot, toes long and flat. Pull the ball of the foot toward the heel so the arch lifts; don't curl the toes." },
+      { name: "Slow single-leg calf raise", dose: "3 × 10 each, 3 s down", cue: "Ball under the big toe stays down, heel rises straight (not rolling out), full range off a step." },
+      { name: "Toe yoga", dose: "2 × 10 each way", cue: "Lift only the big toe while the others stay down, then the reverse." },
+      { name: "Single-leg balance, tripod foot", dose: "3 × 30 s each", cue: "Weight on heel, big-toe ball and little-toe ball; arch lifted, knee over the middle toes." },
+      { name: "Knee-to-wall calf stretch", dose: "2 × 45 s each", cue: "Heel down, knee tracks over the second toe, arch stays lifted." },
+    ],
+  },
+  archHigh: {
+    why: "A high, stiff arch absorbs less shock and tips the ankle outward; it needs mobility and stronger outer-shin muscles.",
+    drills: [
+      { name: "Roll the sole", dose: "2 min each foot", cue: "Lacrosse ball under the arch, slow passes heel to toes, pause on tender spots." },
+      { name: "Knee-to-wall calf stretch", dose: "2 × 45 s each, knee straight and bent", cue: "Heel stays down; let the whole foot stay flat on the floor." },
+      { name: "Band eversion", dose: "3 × 15 each", cue: "Band around the forefoot, turn the sole outward against it without moving the knee." },
+      { name: "Single-leg balance", dose: "3 × 30 s each", cue: "Keep the big-toe ball pressed into the floor." },
+    ],
+  },
+  footOut: {
+    why: "A foot that turns out usually comes from the hip (tight outward rotators) or a stiff ankle finding a way around; either way you push off the inside edge of the foot.",
+    drills: [
+      { name: "90/90 hip switches", dose: "2 × 8 each way", cue: "Sit tall, rotate both knees side to side, heels stay on the floor." },
+      { name: "Figure-4 glute stretch", dose: "2 × 45 s each", cue: "Ankle over the other knee, hinge forward with a long spine." },
+      { name: "Knee-to-wall ankle mobilisation", dose: "2 × 10 each", cue: "Foot straight ahead, drive the knee over the second toe to the wall, heel down." },
+      { name: "Toes-forward goblet squat", dose: "2 × 8, slow", cue: "Feet straight or just turned out, knees track over them; go only as deep as the feet stay put." },
+    ],
+  },
+  footIn: {
+    why: "A foot that turns in usually comes from the hip turning in (tight TFL and inner thigh, weak outward rotators), sometimes from the shin bone's shape.",
+    drills: [
+      { name: "Banded clamshells", dose: "3 × 15 each", cue: "Feet together, open the top knee without rolling the hips back." },
+      { name: "Lateral band walks", dose: "3 × 10 steps each way", cue: "Band above the knees, toes forward, knees pushed out over the feet." },
+      { name: "Hip-flexor and TFL stretch", dose: "2 × 45 s each", cue: "Half-kneeling, back hip pushed forward and slightly out to the side." },
+    ],
+  },
   kneeOut: {
     why: "Knees bowing out is often bone structure; strength around the hip and inner thigh keeps them tracking.",
     drills: [
@@ -386,6 +465,41 @@ export const DRILLS: Record<FindingKey, { why: string; drills: Drill[] }> = {
     ],
   },
 };
+
+// ---------- feet close-up check ----------
+
+export type ArchShape = "flat" | "low" | "neutral" | "high";
+export type HeelLean = "in" | "straight" | "out";
+export interface FootLook { arch: ArchShape; heel: HeelLean }
+export interface FeetLook { left: FootLook; right: FootLook }
+
+/**
+ * Findings from the feet check: what the arch and heel look like from behind, as picked by you (or suggested by
+ * Claude from the photo and confirmed by you). A full-body photo can't see the arch, so this is a rating, not a
+ * measurement. Flat arch, or low arch with the heel leaning in → notable; either one alone → mild.
+ * High arch with the heel leaning out → notable; either alone → mild.
+ */
+export function feetFindings(look: FeetLook): Finding[] {
+  const out: Finding[] = [];
+  for (const side of ["left", "right"] as const) {
+    const f = look[side];
+    const label = `${side === "left" ? "Left" : "Right"} arch`;
+    const low = (f.arch === "flat" ? 2 : f.arch === "low" ? 1 : 0) + (f.heel === "in" ? 1 : 0);
+    const high = (f.arch === "high" ? 1 : 0) + (f.heel === "out" ? 1 : 0);
+    const heelText = f.heel === "in" ? "heel leans in" : f.heel === "out" ? "heel leans out" : "heel straight";
+    const value = `${f.arch === "neutral" ? "normal" : f.arch} arch, ${heelText}`;
+    if (low > 0 && f.arch !== "high") {
+      out.push({ key: "archLow", label, severity: low >= 2 ? "notable" : "mild", value, lines: [],
+        detail: f.arch === "neutral" ? `Your ${side} heel leans in, so the foot rolls in (pronates).` : `Your ${side} arch sits ${f.arch === "flat" ? "flat" : "low"} and the foot rolls in (pronates).` });
+    } else if (high > 0) {
+      out.push({ key: "archHigh", label, severity: high >= 2 ? "notable" : "mild", value, lines: [],
+        detail: f.arch === "high" ? `Your ${side} arch sits high and the foot stays rolled out (supinated).` : `Your ${side} heel leans out, so the foot rides on its outer edge.` });
+    } else {
+      out.push({ key: "archLow", label, severity: "ok", value, detail: `Your ${side} arch holds and the heel stands straight.`, lines: [] });
+    }
+  }
+  return out;
+}
 
 /** Findings worth working on, most important first. */
 export function priorities(results: PostureResult[]): Finding[] {

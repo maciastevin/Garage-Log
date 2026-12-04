@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, bodyFromLandmarks, DRILLS, floorTilt, limitText, priorities, rotateBody, type Body, type Pt } from "./posture";
+import { analyzePosture, BIG_TOE_OFFSET_DEG, bodyFromLandmarks, DRILLS, feetFindings, floorTilt, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -150,5 +150,48 @@ describe("posture: plumbing", () => {
   it("puts notable before mild", () => {
     const r = analyzePosture(front({ lShoulder: p(600, 215), rHip: p(440, 494) }), "front");
     expect(priorities([r]).map((f) => f.severity)).toEqual(["notable", "mild"]);
+  });
+});
+
+describe("posture: feet", () => {
+  /** Where the big toe shows in a front photo for a foot turned `out` degrees (true angle of the heel → second-toe line). */
+  const toeX = (heelX: number, out: number, outwardPlusX: boolean, view: "front" | "back" = "front") => {
+    const len = 800 * FOOT_LENGTH_RATIO;
+    const real = heelX + (outwardPlusX ? 1 : -1) * len * Math.sin(((out - BIG_TOE_OFFSET_DEG) * Math.PI) / 180);
+    const mag = view === "front" ? 1 / (1 - TOE_DEPTH_SHARE) : 1 / (1 + TOE_DEPTH_SHARE);
+    return 500 + (real - 500) * mag;
+  };
+  const withFeet = (l: number, r: number, view: "front" | "back" = "front") =>
+    front({ lHeel: p(560, 1030), rHeel: p(440, 1030), lFoot: p(toeX(560, l, true, view), 1040), rFoot: p(toeX(440, r, false, view), 1040) });
+
+  it("measures how far each foot turns out, allowing for the big toe and the camera's perspective", () => {
+    const r = analyzePosture(withFeet(30, 8), "front");
+    const left = r.findings.find((f) => f.label === "Left foot")!, right = r.findings.find((f) => f.label === "Right foot")!;
+    expect(left.key).toBe("footOut");
+    expect(left.severity).toBe("notable");
+    expect(parseFloat(left.value)).toBeCloseTo(30, 0);
+    expect(left.detail).toBe("Your left foot turns out.");
+    expect(right.severity).toBe("ok");
+    expect(parseFloat(right.value)).toBeCloseTo(8, 0);
+  });
+  it("a foot turned in is its own finding; the back view reads the same feet the same", () => {
+    const r = analyzePosture(withFeet(10, -12), "front");
+    const right = r.findings.find((f) => f.label === "Right foot")!;
+    expect(right.key).toBe("footIn");
+    expect(right.severity).toBe("notable");
+    const back = analyzePosture(withFeet(22, 8, "back"), "back");
+    expect(back.findings.find((f) => f.label === "Left foot")!.severity).toBe("mild");
+  });
+  it("no heel or toe points (Claude-placed joints): no foot rows", () => {
+    expect(analyzePosture(front(), "front").findings.some((f) => f.key === "footOut")).toBe(false);
+  });
+  it("feet check: grades the arch and heel rating per foot", () => {
+    const f = feetFindings({ left: { arch: "flat", heel: "in" }, right: { arch: "neutral", heel: "straight" } });
+    expect(f[0]).toMatchObject({ key: "archLow", label: "Left arch", severity: "notable" });
+    expect(f[1]).toMatchObject({ label: "Right arch", severity: "ok" });
+    expect(feetFindings({ left: { arch: "low", heel: "straight" }, right: { arch: "high", heel: "out" } }).map((x) => [x.key, x.severity])).toEqual([["archLow", "mild"], ["archHigh", "notable"]]);
+    expect(feetFindings({ left: { arch: "neutral", heel: "in" }, right: { arch: "neutral", heel: "out" } }).map((x) => [x.key, x.severity])).toEqual([["archLow", "mild"], ["archHigh", "mild"]]);
+    for (const k of ["archLow", "archHigh", "footOut", "footIn"] as const) expect(DRILLS[k].drills.length).toBeGreaterThan(2);
+    expect(limitText("footOut")).toMatch(/18/);
   });
 });

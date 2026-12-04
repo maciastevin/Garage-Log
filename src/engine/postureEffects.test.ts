@@ -14,7 +14,7 @@ const both = { lateral: "front", depth: "side" };
 
 describe("pain areas and causes", () => {
   it("every finding with a drill has effects", () => {
-    for (const k of ["forwardHead", "roundedShoulders", "hipsForward", "kneeHyperextension", "shoulderTilt", "hipTilt", "headTilt", "lateralShift", "kneeIn", "kneeOut"]) {
+    for (const k of ["forwardHead", "roundedShoulders", "hipsForward", "kneeHyperextension", "shoulderTilt", "hipTilt", "headTilt", "lateralShift", "kneeIn", "kneeOut", "archLow", "archHigh", "footOut", "footIn"]) {
       expect(EFFECTS[k].areas.length).toBeGreaterThan(0);
       expect(EFFECTS[k].causes.length).toBeGreaterThan(0);
     }
@@ -43,6 +43,19 @@ describe("pain areas and causes", () => {
       expect(l.p.every(Number.isFinite)).toBe(true);
       if (l.seg.endsWith("-left")) expect(l.p[0]).toBeGreaterThan(r.p[0]); // model x = person's left
     }
+  });
+});
+
+describe("feet in the chain", () => {
+  it("a flat right arch: pain up the chain on that side, and a row in the offsets", () => {
+    const f: FindingInput[] = [{ key: "archLow", severity: "notable", detail: "Your right arch sits flat and the foot rolls in (pronates).", label: "Right arch", value: "flat arch, heel leans in" }];
+    const [e] = effectsFor(f);
+    const areas = e.spots.map((s) => s.area);
+    for (const a of ["arch", "heelUnder", "ankleInside", "shin", "kneeInside", "hipSide", "lowBack"]) expect(areas).toContain(a);
+    expect(e.spots.find((s) => s.area === "heelUnder")?.side).toBe("right");
+    const row = boneOffsets(onModel(), model, both, f).find((o) => o.id === "archLow-right")!;
+    expect(row.show).toBe("flat arch, heel leans in");
+    expect(row.severity).toBe("notable");
   });
 });
 

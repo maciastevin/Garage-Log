@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-feet",
+    date: "2026-12-04",
+    title: "Feet, and a more detailed body",
+    items: [
+      "Feet check (Body, Posture check, Check my feet): rate each arch and heel, with Claude suggesting the rating from a close-up photo from behind. You get the muscles involved, exercises, and where it can cause pain up the chain.",
+      "Front and back checks now measure how far each foot turns out or in.",
+      "The 3D body has about twice the detail and 170 more parts: every lower-leg muscle, the muscles in the sole, Achilles tendon, toes and finger bones, rib cartilage, deep hip rotators, glute min, neck and jaw muscles. Tap Feet to zoom in.",
+      "Walking: a low arch rolls in under load and takes the knee with it, a turned-out foot rolls off the big toe, and the toes now bend at push-off. Muscles stretch across the hip, knee and ankle instead of splitting.",
+    ],
+  },
+  {
     id: "2026-12-04-anatomy-walk",
     date: "2026-12-04",
     title: "Watch your posture walk",

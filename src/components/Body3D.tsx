@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
-import { activeDeviations, gaitDeviations, gaitPose, walkTransforms, type Deviation } from "../engine/gait";
+import { activeDeviations, gaitDeviations, gaitPose, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
 import { boneOffsets, cmPerUnit, effectsFor, painAnchor, painSpots, type PainSpot } from "../engine/postureEffects";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
 
 type Layer = "both" | "muscles" | "skeleton";
-type ViewName = "front" | "side" | "back";
+type ViewName = "front" | "side" | "back" | "feet";
 type Panel = "muscles" | "bones" | "pain";
 
-const COLORS = { bone: 0xe8e0d0, neutral: 0xb3705f, tight: 0xe0714f, weak: 0x6fa8e6, pain: 0xff5a4a, offset: 0xf5b642 };
+const COLORS = { bone: 0xe8e0d0, soft: 0xcfd6d4, tendon: 0xdccdb8, neutral: 0xa85f52, tight: 0xe0714f, weak: 0x6fa8e6, pain: 0xff5a4a, offset: 0xf5b642 };
 const CYCLE_S = 1.15;
 
 /** public/anatomy/bp3d.json: BodyParts3D meshes, simplified and grouped (scripts/build-anatomy.py). */
@@ -31,6 +31,11 @@ function loadAnatomy(): Promise<AnatomyFile> {
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 const spotId = (p: PainSpot) => `${p.area}-${p.side ?? "mid"}`;
 
+/** Cartilage and ligaments are drawn paler than bone; tendons paler than muscle. */
+const SOFT = /^(ribCartilage|plantarLigament|inguinal)/;
+const TENDON = /^achilles/;
+const baseColor = (id: string, kind: string) => (SOFT.test(id) ? COLORS.soft : kind === "bone" ? COLORS.bone : TENDON.test(id) ? COLORS.tendon : COLORS.neutral);
+
 /** Saved 3D joints per view (each 99 numbers). */
 export interface ViewWorlds { front?: number[]; back?: number[]; side?: number[] }
 
@@ -48,7 +53,7 @@ interface Api {
  * walk (carrying your posture and the gait changes your findings point to), show how far each bone sits from the
  * reference body, and mark where these patterns commonly cause pain. three.js loads only when this opens.
  */
-export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; onClose: () => void }) {
+export function Body3D({ views, findings, heightIn, start = "front", onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; start?: ViewName; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const [layer, setLayer] = useState<Layer>("both");
@@ -102,7 +107,8 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       const v3 = (p: Vec3) => new THREE.Vector3(p[0], p[1], p[2]);
       const file = model;
       const pts = fused.points;
-      const standing = segmentTransforms(file.joints, pts);
+      // Joints from your photos, then each foot rolled in or out as the feet check rated it.
+      const standing = withFootPosture(segmentTransforms(file.joints, pts), file.joints, findings);
       const hipMid = v3(pts[23]).add(v3(pts[24])).multiplyScalar(0.5);
       const shMid = v3(pts[11]).add(v3(pts[12])).multiplyScalar(0.5);
       const rightFlat = v3(pts[11]).sub(v3(pts[12])).setY(0).normalize();
@@ -124,8 +130,8 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
         g.setIndex(new THREE.BufferAttribute(part.i32 ? new Uint32Array(bytes(part.idx)) : new Uint16Array(bytes(part.idx)), 1));
         g.computeVertexNormals();
         const mat = new THREE.MeshStandardMaterial({
-          color: part.kind === "bone" ? COLORS.bone : note ? COLORS[note.state] : COLORS.neutral,
-          roughness: part.kind === "bone" ? 0.5 : 0.62,
+          color: note ? COLORS[note.state] : baseColor(part.id, part.kind),
+          roughness: part.kind === "bone" ? 0.55 : 0.5,
           metalness: 0,
           transparent: part.kind === "muscle",
         });
@@ -137,7 +143,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       }
 
       // Pain markers: soft red spheres that ride on their segment.
-      const markerGeo = new THREE.SphereGeometry(0.028, 20, 14);
+      const markerGeo = new THREE.SphereGeometry(0.02, 20, 14);
       const markers = spots.map((p) => {
         const a = painAnchor(p.area, p.side, file.joints);
         const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: COLORS.pain, transparent: true, opacity: 0.75, depthTest: false }));
@@ -151,7 +157,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       // Bone offsets: amber line from where the bone would sit on the reference body to where yours sits.
       const offsetGroup = new THREE.Group();
       for (const o of offsets) {
-        if (o.unit !== "cm" || o.value < 0.5) continue;
+        if (o.show ? !(o.key === "footOut" || o.key === "footIn") || o.severity === "ok" : o.unit !== "cm" || o.value < 0.5) continue;
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([v3(o.from), v3(o.to)]), new THREE.LineBasicMaterial({ color: COLORS.offset, depthTest: false }));
         line.renderOrder = 11;
         const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: COLORS.offset, transparent: true, opacity: 0.45, depthTest: false }));
@@ -180,13 +186,15 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
         guide(c.clone().addScaledVector(rightFlat, -0.32), c.clone().addScaledVector(rightFlat, 0.32));
       }
       scene.add(guides);
-      const floorY = Math.min(...pts.map((p) => p[1])) - 0.02;
+      // The floor sits under the posed feet (toe points from a front photo read low, so they can't set it).
+      const floorY = Math.min(...(["left", "right"] as const).flatMap((sd) => ["heel", "mtp", "toe"].map((j) => transformPoint(standing[j === "toe" ? `toes-${sd}` : `foot-${sd}`], file.joints[`${j}-${sd}`])[1]))) - 0.012;
       const floor = new THREE.Mesh(new THREE.CircleGeometry(0.55, 48), new THREE.MeshBasicMaterial({ color: 0x2a2d33, transparent: true, opacity: 0.8 }));
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(ankle.x, floorY, ankle.z);
       scene.add(floor);
 
       const tmp = new THREE.Vector3();
+      let animating = false;
       const pose = (moves: Record<string, number[]>) => {
         const m = (seg: string) => moves[seg] ?? moves.trunk;
         for (const mesh of meshes) {
@@ -203,8 +211,9 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
             out[i * 3 + 2] = u * (A[2] * x + A[6] * y + A[10] * z + A[14]) + w * (B[2] * x + B[6] * y + B[10] * z + B[14]);
           }
           attr.needsUpdate = true;
-          mesh.geometry.computeVertexNormals();
-          mesh.geometry.computeBoundingSphere();
+          // Normals are the costly part: refresh them every third frame, staggered across meshes.
+          const tick = (mesh.userData.tick = ((mesh.userData.tick as number | undefined) ?? mesh.id) + 1);
+          if (!animating || tick % 3 === 0) { mesh.geometry.computeVertexNormals(); mesh.geometry.computeBoundingSphere(); }
         }
         for (const mk of markers) {
           const { seg, p } = mk.userData as { seg: string; p: Vec3 };
@@ -217,12 +226,22 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(target);
       controls.enablePan = false;
-      controls.minDistance = 0.8;
+      controls.minDistance = 0.3;
       controls.maxDistance = 5;
 
       const render = () => renderer.render(scene, camera);
       controls.addEventListener("change", render);
+      const feetTarget = ankle.clone().setY(floorY + 0.05);
       const view = (v: ViewName) => {
+        if (v === "feet") {
+          // Close on the feet, from the front, a little above and to the side.
+          controls.target.copy(feetTarget);
+          camera.position.copy(feetTarget).addScaledVector(fwdFlat, 0.8).addScaledVector(rightFlat, 0.2).add(new THREE.Vector3(0, 0.32, 0));
+          controls.update();
+          render();
+          return;
+        }
+        controls.target.copy(target);
         const d = v === "front" ? fwdFlat : v === "back" ? fwdFlat.clone().negate() : rightFlat;
         camera.position.copy(target).addScaledVector(d, 2.9).add(new THREE.Vector3(0, 0.15, 0));
         controls.update();
@@ -290,6 +309,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
         const was = walkState.on;
         walkState = w;
         if (raf) cancelAnimationFrame(raf), (raf = 0);
+        animating = w.on && w.playing;
         if (w.on) { last = 0; raf = requestAnimationFrame(frame); }
         else if (was) { pose(standing); setCaption([]); lastCap = ""; t = 0; }
         paint();
@@ -321,7 +341,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       renderer.domElement.addEventListener("pointerup", onUp);
 
       size();
-      view("front");
+      view(start);
       paint();
       setStatus("ready");
       cleanup = () => {
@@ -340,7 +360,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [model, fused, states, devs, spots, offsets]);
+  }, [model, fused, states, devs, spots, offsets, findings, start]);
 
   useEffect(() => { api.current?.setLayer(layer); }, [layer, status]);
   useEffect(() => { api.current?.select(selected); }, [selected, status]);
@@ -348,7 +368,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
   useEffect(() => { api.current?.setWalk(walk); }, [walk, status]);
   useEffect(() => { api.current?.pickSpot(spot); }, [spot, status]);
 
-  const info = selected ? { name: selected.startsWith("vertebra") ? "Spine (vertebra)" : selected.startsWith("rib") ? "Rib cage" : muscleName(selected), note: states[selected] } : null;
+  const info = selected ? { name: selected.startsWith("ribs") ? `Rib cage, ${selected.split("-")[1]}` : muscleName(selected), note: states[selected] } : null;
   const spotInfo = spot ? spots.find((p) => spotId(p) === spot) : null;
   const depthNote = fused?.from.depth !== "side";
 
@@ -398,7 +418,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
           </>}
         </div>
         <div className="body3d-row" role="group" aria-label="Turn to">
-          {(["front", "side", "back"] as ViewName[]).map((v) => (
+          {(["front", "side", "back", "feet"] as ViewName[]).map((v) => (
             <button key={v} className="chip" onClick={() => api.current?.view(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
           ))}
           <span className="body3d-sep" aria-hidden="true" />
@@ -440,7 +460,7 @@ export function Body3D({ views, findings, heightIn, onClose }: { views: ViewWorl
               {offsets.map((o) => (
                 <li key={o.id} className={o.severity && o.severity !== "ok" ? `flag ${o.severity}` : ""}>
                   <span>{o.label}</span>
-                  <strong className="mono">{o.value === 0 ? "0" : o.value} {o.unit}</strong>
+                  <strong className="mono">{o.show ?? `${o.value === 0 ? "0" : o.value} ${o.unit}`}</strong>
                   <span className="muted">{o.text}</span>
                 </li>
               ))}

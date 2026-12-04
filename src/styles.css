@@ -292,7 +292,6 @@ button.danger { color: var(--danger); }
 .ex-row { border-top: 1px solid var(--line); }
 .ex-summary { width: 100%; display: flex; justify-content: space-between; background: none; border: 0; padding: 12px 0; text-align: left; border-radius: 0; }
 .ex-edit { padding: 0 0 12px; }
-.ask .actions { margin-top: 8px; }
 
 .loading { display: grid; gap: 12px; }
 .skeleton { height: 120px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 0%, var(--surface-2) 50%, var(--surface) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
@@ -354,7 +353,7 @@ button.danger { color: var(--danger); }
 .viewfinder .pose-outline { position: absolute; inset: 6% 10%; width: 80%; height: 88%; color: var(--text); opacity: 0.85; }
 .pose-steps { display: flex; gap: 8px; }
 .chip.done-chip { color: var(--good); background: var(--good-bg); border-color: var(--good-bg); }
-textarea.note { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; width: 100%; }
+textarea.note { font: inherit; line-height: 1.4; min-height: calc(4.2em + 22px); flex: none; resize: vertical; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; width: 100%; }
 @media (prefers-reduced-motion: reduce) { .photo-tile img { transition: none; } }
 
 /* Learn */
@@ -502,4 +501,16 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .lift-summary li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .lift-summary li span:first-child { font-weight: 600; }
 .lift-summary li.done span:last-child { color: var(--good); }
-.note-row { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 16px; margin: 4px 0 18px; background: transparent; border: 1px dashed var(--claude); border-radius: var(--radius); color: var(--text-2); }
+
+/* Note for Claude: a sheet from the header icon, reachable on every screen. */
+.ask-sheet { position: absolute; top: calc(env(safe-area-inset-top) + 56px); left: 10px; right: 10px; max-width: 480px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
+.ask-sheet h2 { margin: 0; font-size: var(--fs-xl); }
+.ask-sheet p { margin: 0; }
+.ask-status { font-size: var(--fs-sm); }
+
+/* Narrow phones: the sync state shrinks to its dot so the header fits the brand and three icons. */
+@media (max-width: 440px) {
+  .sync-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sync::before { margin-right: 0; }
+  .sync { min-width: 24px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}

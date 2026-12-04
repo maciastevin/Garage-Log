@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-03-note-icon",
+    date: "2026-12-03",
+    title: "Note for Claude moved to the top",
+    items: [
+      "The note box at the bottom of Today got cut off. It's now the speech-bubble icon at the top of every screen.",
+      "The workout note field is tall enough to read what you type.",
+      "On narrow phones the sync status shows as a dot; tap and hold it for the full text.",
+    ],
+  },
+  {
     id: "2026-12-03-habits",
     date: "2026-12-03",
     title: "Built around the week",

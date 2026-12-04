@@ -204,7 +204,7 @@ function ClaudePanel() {
         <p className="muted">{autoOpen === 1 ? "1 plan change" : `${autoOpen} plan changes`} made here will be copied into your plan doc at Claude's next review.</p>
       )}
       {requests.length === 0 ? (
-        <p className="muted">None yet. Use "Ask Claude" on Today.</p>
+        <p className="muted">None yet. Tap the note icon at the top to leave Claude a note.</p>
       ) : (
         <ul className="plain">
           {requests.map((r) => (
@@ -262,7 +262,7 @@ function RoadToBeast({ phases, milestones, today }: { phases: PlanItem[]; milest
       </article>
       <article className="card">
         <h2>Races & milestones</h2>
-        {milestones.length === 0 && <p className="muted">No races yet. Tell Claude your race and date with "Ask Claude" on Today, and it lands here with a countdown.</p>}
+        {milestones.length === 0 && <p className="muted">No races yet. Tell Claude your race and date with the note icon at the top, and it lands here with a countdown.</p>}
         <ul className="milestones">
           {milestones.map((m) => {
             const n = daysBetween(today, m.start);

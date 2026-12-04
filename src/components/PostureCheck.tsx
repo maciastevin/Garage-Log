@@ -4,6 +4,7 @@ import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
 import { analyzePosture, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { suggestFeet } from "../lib/feetLook";
+import { checkDays, compareMoments, compareSummary, compareText, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
 import { packWorld, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
@@ -234,8 +235,11 @@ function GetReady({ view, onGo, onBack }: { view: View; onGo: () => void; onBack
 function History({ logs }: { logs: LogEntry[] }) {
   const { state } = useData();
   const [open, setOpen] = useState<LogEntry | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const days = useMemo(() => checkDays(state.logs), [state.logs]);
   return (
     <section className="posture-history" aria-label="Past checks">
+      {comparing && <Compare days={days} onClose={() => setComparing(false)} />}
       {open?.posture && (
         <Body3D
           start={open.posture.view === "feet" ? "feet" : "front"}
@@ -245,7 +249,10 @@ function History({ logs }: { logs: LogEntry[] }) {
           onClose={() => setOpen(null)}
         />
       )}
-      <h3>Past checks</h3>
+      <div className="posture-history-head">
+        <h3>Past checks</h3>
+        {days.length >= 2 && <button onClick={() => setComparing(true)}>Compare dates</button>}
+      </div>
       <ul>
         {logs.slice(0, 8).map((l, i) => {
           const prev = logs.slice(i + 1).find((p) => p.posture!.view === l.posture!.view);
@@ -260,6 +267,85 @@ function History({ logs }: { logs: LogEntry[] }) {
         })}
       </ul>
     </section>
+  );
+}
+
+const CHANGE_TEXT: Record<CompareRow["change"], string> = { better: "Better", worse: "Worse", same: "About the same", new: "New", gone: "Fixed" };
+
+/** Before and after: pick two dates, see what moved, morph the 3D figure between them. */
+function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
+  const { state } = useData();
+  const [from, setFrom] = useState(days[days.length - 1]);
+  const [to, setTo] = useState(days[0]);
+  const [show3d, setShow3d] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  const before = useMemo(() => momentAt(state.logs, a), [state.logs, a]);
+  const after = useMemo(() => momentAt(state.logs, b), [state.logs, b]);
+  const rows = useMemo(() => compareMoments(before, after), [before, after]);
+  const wb = momentWorlds(before), wa = momentWorlds(after);
+  const can3d = Object.keys(wb).length > 0 && Object.keys(wa).length > 0;
+  const changed = rows.filter((r) => r.change !== "same");
+  const steady = rows.filter((r) => r.change === "same");
+  const day = (d: string) => formatDay(d, false);
+
+  async function share() {
+    const text = compareText(before, after, rows, day);
+    try {
+      if (navigator.share) { await navigator.share({ title: "Posture progress", text }); setShared("Shared."); return; }
+    } catch { /* cancelled */ return; }
+    try { await navigator.clipboard.writeText(text); setShared("Copied. Paste it in a message or note."); } catch { setShared("Couldn't copy here."); }
+  }
+
+  const row = (r: CompareRow) => (
+    <li key={r.view + r.label} className={`posture-compare-row ch-${r.change}`}>
+      <span className="posture-compare-label">{r.label} <span className="muted">· {r.view}</span></span>
+      <span className="mono">{r.before?.value ?? "OK"} → {r.after?.value ?? (r.change === "gone" ? "OK" : "–")}</span>
+      <span className="posture-compare-change">{CHANGE_TEXT[r.change]}{r.delta != null && r.change !== "same" ? ` (${r.delta > 0 ? "+" : ""}${r.delta}${r.unit})` : ""}</span>
+    </li>
+  );
+
+  return (
+    <div className="overlay posture-compare" role="dialog" aria-modal="true" aria-label="Compare posture checks">
+      {show3d && (
+        <Body3D
+          views={wa}
+          findings={momentFindings(after)}
+          heightIn={state.settings.heightIn}
+          before={{ views: wb, findings: momentFindings(before), label: day(a), afterLabel: day(b) }}
+          onClose={() => setShow3d(false)}
+        />
+      )}
+      <header className="overlay-head">
+        <div>
+          <p className="eyebrow">Posture check</p>
+          <h2>Before and after</h2>
+        </div>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
+      </header>
+      <div className="overlay-body">
+        <div className="posture-compare-pick">
+          <label>From
+            <select value={from} onChange={(e) => setFrom(e.target.value)}>{days.map((d) => <option key={d} value={d}>{day(d)}</option>)}</select>
+          </label>
+          <label>To
+            <select value={to} onChange={(e) => setTo(e.target.value)}>{days.map((d) => <option key={d} value={d}>{day(d)}</option>)}</select>
+          </label>
+        </div>
+        {a === b ? <p className="muted">Pick two different dates.</p> : (<>
+          <p className="posture-compare-summary">{compareSummary(rows)}</p>
+          <p className="muted posture-note">Each date uses your latest front, side, back and feet check up to that day. Changes under 1° or 1% are within what a phone photo can tell apart, so they count as the same.</p>
+          {can3d && <button className="posture-3d-btn primary" onClick={() => setShow3d(true)}>See the change in 3D</button>}
+          {changed.length > 0 && (<><h3 className="posture-h">What changed</h3><ul className="posture-compare-list">{changed.map(row)}</ul></>)}
+          {steady.length > 0 && (<><h3 className="posture-h">About the same</h3><ul className="posture-compare-list">{steady.map(row)}</ul></>)}
+          {rows.length === 0 && <p className="muted">These dates share no newer check of the same view. Take a check of a view you've done before, then compare.</p>}
+          <div className="actions">
+            <button onClick={share}>Share summary</button>
+          </div>
+          {shared && <p className="muted posture-note" role="status">{shared}</p>}
+        </>)}
+      </div>
+    </div>
   );
 }
 

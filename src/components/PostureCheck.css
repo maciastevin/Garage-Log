@@ -58,3 +58,17 @@ section[aria-label] { flex: none; }
 .posture-foot-label { width: 100%; color: var(--muted); font-size: var(--fs-sm); }
 .posture-feet-guide { list-style: none; padding-left: 0; }
 .posture-foot-row .chip { padding-left: 12px; padding-right: 12px; }
+/* Before and after */
+.posture-history-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.posture-compare .overlay-body { display: grid; gap: 12px; align-content: start; overflow-y: auto; }
+.posture-compare-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.posture-compare-pick label { display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-sm); }
+.posture-compare-pick select { min-height: 44px; }
+.posture-compare-summary { margin: 0; font-size: var(--fs-lg); font-weight: 600; }
+.posture-compare-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.posture-compare-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 8px 10px; border-radius: var(--radius-md); border-left: 3px solid var(--line); background: var(--surface-2); }
+.posture-compare-change { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--muted); }
+.posture-compare-row.ch-better, .posture-compare-row.ch-gone { border-left-color: var(--good); }
+.posture-compare-row.ch-better .posture-compare-change, .posture-compare-row.ch-gone .posture-compare-change { color: var(--good); font-weight: 600; }
+.posture-compare-row.ch-worse, .posture-compare-row.ch-new { border-left-color: var(--danger); }
+.posture-compare-row.ch-worse .posture-compare-change, .posture-compare-row.ch-new .posture-compare-change { color: var(--danger); font-weight: 600; }

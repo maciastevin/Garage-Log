@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, tendonEnds, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
 import { activeDeviations, gaitDeviations, gaitPose, muscleActivity, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
 import { boneOffsets, cmPerUnit, effectsFor, painAnchor, painSpots, type PainSpot } from "../engine/postureEffects";
+import { lerpPoints } from "../engine/compare";
 import { CloseIcon } from "./Icons";
 import "./Body3D.css";
 
@@ -47,14 +48,19 @@ interface Api {
   setPanel: (p: Panel) => void;
   setWalk: (w: { on: boolean; playing: boolean; slow: boolean; amp: number; work: boolean }) => void;
   pickSpot: (id: string | null) => void;
+  /** Before and after: 0 = the earlier checks, 1 = the later ones. */
+  setMorph: (t: number) => void;
 }
+
+/** An earlier set of checks to morph from (before and after). */
+export interface BeforeChecks { views: ViewWorlds; findings: FindingInput[]; label: string; afterLabel: string }
 
 /**
  * 3D body view: a real anatomy model posed on your joints, muscles coloured by what the findings suggest. It can
  * walk (carrying your posture and the gait changes your findings point to), show how far each bone sits from the
  * reference body, and mark where these patterns commonly cause pain. three.js loads only when this opens.
  */
-export function Body3D({ views, findings, heightIn, start = "front", onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; start?: ViewName; onClose: () => void }) {
+export function Body3D({ views, findings, heightIn, start = "front", before, onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; start?: ViewName; before?: BeforeChecks; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const [layer, setLayer] = useState<Layer>("both");
@@ -76,6 +82,29 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
   }, model.joints), [model, views]);
   const offsets = useMemo(() => (model && fused ? boneOffsets(fused.points, model.joints, fused.from, findings, cmPerUnit(model.joints, heightIn)) : []), [model, fused, findings, heightIn]);
   const flagged = Object.entries(states);
+  // Before and after: the earlier figure, fused the same way, and its measurements.
+  const statesBefore = useMemo(() => (before ? muscleStates(before.findings) : null), [before]);
+  const fusedBefore = useMemo(() => model && before && fuseViews({
+    front: before.views.front && toScene(before.views.front), back: before.views.back && toScene(before.views.back), side: before.views.side && toScene(before.views.side),
+  }, model.joints), [model, before]);
+  const offsetsBefore = useMemo(() => (model && fusedBefore && before ? boneOffsets(fusedBefore.points, model.joints, fusedBefore.from, before.findings, cmPerUnit(model.joints, heightIn)) : []), [model, fusedBefore, before, heightIn]);
+  const comparing = !!fusedBefore;
+  const [morph, setMorph] = useState(1);
+  const [morphPlay, setMorphPlay] = useState(false);
+  useEffect(() => {
+    if (!morphPlay) return;
+    // Back and forth between before and after: 1.6 s each way, a short hold at each end.
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const x = ((now - t0) / 4000) % 1;
+      const v = x < 0.1 ? 0 : x < 0.5 ? (x - 0.1) / 0.4 : x < 0.6 ? 1 : 1 - (x - 0.6) / 0.4;
+      setMorph(v * v * (3 - 2 * v));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [morphPlay]);
 
   useEffect(() => {
     let disposed = false;
@@ -117,6 +146,11 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       const pts = fused.points;
       // Joints from your photos, then each foot rolled in or out as the feet check rated it.
       const standing = withFootPosture(segmentTransforms(file.joints, pts), file.joints, findings);
+      const ptsBefore = fusedBefore?.points;
+      const standingAt = (t: number) => (ptsBefore && t < 1
+        ? withFootPosture(segmentTransforms(file.joints, lerpPoints(ptsBefore, pts, t)), file.joints, t < 0.5 ? before!.findings : findings)
+        : standing);
+      let colorStates = states;
       const hipMid = v3(pts[23]).add(v3(pts[24])).multiplyScalar(0.5);
       const shMid = v3(pts[11]).add(v3(pts[12])).multiplyScalar(0.5);
       const rightFlat = v3(pts[11]).sub(v3(pts[12])).setY(0).normalize();
@@ -155,7 +189,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         mesh.matrixAutoUpdate = false;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        mesh.userData = { id: part.id, kind: part.kind, seg, skin: skin ? ({ base: pos, ...skin } as Skinned) : null };
+        mesh.userData = { id: part.id, kind: part.kind, base: baseColor(part.id, part.kind), seg, skin: skin ? ({ base: pos, ...skin } as Skinned) : null };
         scene.add(mesh);
         meshes.push(mesh);
       }
@@ -299,7 +333,9 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
           const mm = m.material as InstanceType<typeof THREE.MeshStandardMaterial>;
           if (kind === "muscle") {
             const dim = curPanel !== "muscles";
-            mm.opacity = current === "both" ? (states[id] && !dim ? 0.95 : dim ? 0.35 : 0.5) : 1;
+            const st = colorStates[id];
+            mm.color.setHex(st ? COLORS[st.state] : (m.userData.base as number));
+            mm.opacity = current === "both" ? (st && !dim ? 0.95 : dim ? 0.35 : 0.5) : 1;
             mm.depthWrite = mm.opacity === 1;
           }
           const sel = picked != null && id === picked;
@@ -311,8 +347,8 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
             if (current === "both") { mm.opacity = 0.3 + 0.7 * act; mm.depthWrite = mm.opacity > 0.9; }
             continue;
           }
-          mm.emissive.setHex(sel ? 0xffffff : states[id] && curPanel === "muscles" ? COLORS[states[id].state] : 0x000000);
-          mm.emissiveIntensity = sel ? 0.35 : states[id] ? 0.18 : 0;
+          mm.emissive.setHex(sel ? 0xffffff : colorStates[id] && curPanel === "muscles" ? COLORS[colorStates[id].state] : 0x000000);
+          mm.emissiveIntensity = sel ? 0.35 : colorStates[id] ? 0.18 : 0;
         }
         for (const mk of markers) {
           mk.visible = curPanel === "pain";
@@ -353,7 +389,14 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         else if (was) { pose(standing); setCaption([]); lastCap = ""; t = 0; }
         paint();
       };
+      const setMorphApi = (t: number) => {
+        if (!ptsBefore || walkState.on) return;
+        colorStates = t < 0.5 && statesBefore ? statesBefore : states;
+        pose(standingAt(t));
+        paint();
+      };
       api.current = {
+        setMorph: setMorphApi,
         setLayer: (l) => { current = l; paint(); },
         view,
         select: (id) => { picked = id; paint(); },
@@ -399,7 +442,8 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [model, fused, states, devs, spots, offsets, findings, start]);
+  }, [model, fused, fusedBefore, before, statesBefore, states, devs, spots, offsets, findings, start]);
+  useEffect(() => { api.current?.setMorph(morph); }, [morph, status]);
 
   useEffect(() => { api.current?.setLayer(layer); }, [layer, status]);
   useEffect(() => { api.current?.select(selected); }, [selected, status]);
@@ -416,7 +460,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Posture check · 3D</p>
-          <h2>{walk.on ? "Walking" : "Muscles and skeleton"}</h2>
+          <h2>{comparing ? "Before and after" : walk.on ? "Walking" : "Muscles and skeleton"}</h2>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
@@ -447,7 +491,18 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
         </div>
       )}
       <div className="body3d-controls">
-        <div className="body3d-row" role="group" aria-label="Pose">
+        {comparing && before && (
+          <div className="body3d-morph" role="group" aria-label="Before and after">
+            <div className="body3d-morph-ends">
+              <button className={morph === 0 ? "chip on" : "chip"} aria-pressed={morph === 0} onClick={() => { setMorphPlay(false); setMorph(0); }}>{before.label}</button>
+              <button className="chip" onClick={() => setMorphPlay(!morphPlay)}>{morphPlay ? "Stop" : "Play change"}</button>
+              <button className={morph === 1 ? "chip on" : "chip"} aria-pressed={morph === 1} onClick={() => { setMorphPlay(false); setMorph(1); }}>{before.afterLabel}</button>
+            </div>
+            <input type="range" min={0} max={100} value={Math.round(morph * 100)} aria-label={`Blend from ${before.label} to ${before.afterLabel}`}
+              onChange={(e) => { setMorphPlay(false); setMorph(Number(e.target.value) / 100); }} />
+          </div>
+        )}
+        {!comparing && <div className="body3d-row" role="group" aria-label="Pose">
           <button className={!walk.on ? "chip on" : "chip"} aria-pressed={!walk.on} onClick={() => setWalk({ ...walk, on: false })}>Standing</button>
           <button className={walk.on ? "chip on" : "chip"} aria-pressed={walk.on} onClick={() => setWalk({ ...walk, on: true, playing: true })}>Walking</button>
           {walk.on && <>
@@ -456,7 +511,7 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
             <button className={walk.work ? "chip on" : "chip"} aria-pressed={walk.work} onClick={() => setWalk({ ...walk, work: !walk.work })}>Working muscles</button>
             {devs.length > 0 && <button className={walk.amp > 1 ? "chip on" : "chip"} aria-pressed={walk.amp > 1} onClick={() => setWalk({ ...walk, amp: walk.amp > 1 ? 1 : 2.5 })}>Exaggerate</button>}
           </>}
-        </div>
+        </div>}
         <div className="body3d-row" role="group" aria-label="Turn to">
           {(["front", "side", "back", "feet"] as ViewName[]).map((v) => (
             <button key={v} className="chip" onClick={() => api.current?.view(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
@@ -497,13 +552,17 @@ export function Body3D({ views, findings, heightIn, start = "front", onClose }: 
           <section aria-label="Bone offsets">
             <p className="muted body3d-note">Where your bones sit compared with the reference body scaled to your size{heightIn ? "" : " (add your height in Settings for true centimetres)"}. Amber lines in the standing view run from where the bone would sit to where yours does.</p>
             <ul className="body3d-offsets">
-              {offsets.map((o) => (
+              {offsets.map((o) => {
+                const was = comparing ? offsetsBefore.find((x) => x.id === o.id) : undefined;
+                const show = (x: typeof o) => x.show ?? `${x.value === 0 ? "0" : x.value} ${x.unit}`;
+                return (
                 <li key={o.id} className={o.severity && o.severity !== "ok" ? `flag ${o.severity}` : ""}>
                   <span>{o.label}</span>
-                  <strong className="mono">{o.show ?? `${o.value === 0 ? "0" : o.value} ${o.unit}`}</strong>
+                  <strong className="mono">{was && show(was) !== show(o) ? `${show(was)} → ${show(o)}` : show(o)}</strong>
                   <span className="muted">{o.text}</span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {depthNote && <p className="muted body3d-note">Add a side check to measure head, shoulder and hip position front to back.</p>}
             {fused?.from.lateral === "model" && <p className="muted body3d-note">Add a front or back check to measure left–right offsets.</p>}

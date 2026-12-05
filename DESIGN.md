@@ -257,7 +257,7 @@ The done mark is the SVG `<CheckIcon>` everywhere it stands alone (tiles, rows, 
 - Units are lowercase, single-spaced after the number: `lb`, `kg`, `mi`, `km`, `kcal`, `g`, `min`, `s`, `%` (no space). Never "lbs", "sec", "KG".
 - Lifts are stored in kg as lifted. Prescriptions round to the plate step (5 lb / 0.5 kg). ⚑ Logged lift display: CLAUDE.md says "rounds to 5 lb", but `liftLabel` rounds to whole lb. **Recommend that the code wins for logged sets** (show what was lifted) and that CLAUDE.md be corrected. Keep 5-lb rounding for prescriptions.
 - Sets × reps use "×": `230 lb × 10`. Separators use " · ".
-- Numbers ≥ 1,000 get a comma via one en-US formatter.
+- Numbers ≥ 1,000 get a comma via one en-US formatter: `formatNum(n, digits)` in `src/lib/units.ts` (also strips float noise). Changes use `signed()`: "+1.2", "−0.8" with a real minus (U+2212). Body fat is always "% body fat". Plates read "45 × 2 · 25".
 - Times: `32:15`, pace `8:05/mi`.
 
 **Dates**

@@ -75,7 +75,7 @@ export function progressBodyweight(
   sets: SetResult[]
 ): { state: BodyweightState; outcome: BodyweightOutcome } {
   const target = state.repsPerSet;
-  if (target == null) throw new Error("Bodyweight exercise has no prescription yet — run a test first.");
+  if (target == null) throw new Error("Bodyweight exercise has no prescription yet: run a max test first.");
 
   const working = sets.slice(0, BW_SETS);
   const allHit = working.length === BW_SETS && working.every((s) => s.reps >= target);
@@ -137,8 +137,8 @@ export function applyFoundWeight(state: TwoSetState, sets: SetResult[]): TwoSetS
  */
 export function findRepsWarning(reps: number, targetReps: number): string | null {
   if (!(reps > 0)) return null;
-  if (reps < targetReps - 2) return "That weight is likely too heavy for your starting weight — try again or save anyway.";
-  if (reps > targetReps + 2) return "That weight is likely too light for your starting weight — try again or save anyway.";
+  if (reps < targetReps - 2) return "That weight is likely too heavy for your starting weight. Try again or save anyway.";
+  if (reps > targetReps + 2) return "That weight is likely too light for your starting weight. Try again or save anyway.";
   return null;
 }
 
@@ -215,7 +215,7 @@ export function prescribe(exercise: Exercise): Prescription {
     return {
       kind: "find",
       targetReps: t1,
-      instruction: `Find your weight: work up in small jumps until about ${t1} reps leaves 2 in the tank. Log that weight and reps — it becomes your set 1 weight.`,
+      instruction: `Find your weight: work up in small jumps until about ${t1} reps leaves 2 in the tank. Log that weight and reps: it becomes your set 1 weight.`,
     };
   }
   const back = backoffWeight(s.weightKg);

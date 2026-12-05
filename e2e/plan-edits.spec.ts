@@ -10,11 +10,14 @@ test("Skipping a routine on one day skips only that day", async ({ page }) => {
   await seed(page, { settings, items });
   await page.goto("/");
   await page.getByRole("button", { name: "Plan", exact: true }).click();
-  await page.getByRole("button", { name: "Edit, move, swap or skip Morning 15" }).first().click();
+  // A routine is one row with a day strip, not seven copies.
+  await expect(page.locator(".routine")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Mon Dec 7: to do/ }).click();
   await expect(page.getByText(/This routine runs Nov 30 – Dec 27/)).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Move", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Skip Dec 7 only" }).click();
-  await expect(page.getByText("Morning 15 · skipped")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Mon Dec 7: skipped/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /: skipped/ })).toHaveCount(1);
 });
 
 test("Garage/Gym can't be switched while a workout is open", async ({ page }) => {

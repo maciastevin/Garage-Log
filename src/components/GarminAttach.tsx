@@ -1,3 +1,4 @@
+import { formatNum } from "../lib/units";
 import { useData } from "../data/store";
 import { candidatesFor } from "../engine/garminMatch";
 import type { Workout } from "../engine/workout";
@@ -8,7 +9,7 @@ const line = (a: Pick<GarminActivity, "durationMin" | "movingMin" | "avgHr" | "m
     a.movingMin ?? a.durationMin ? `${Math.round((a.movingMin ?? a.durationMin)!)} min` : "",
     a.avgHr ? `avg ${a.avgHr} bpm` : "",
     a.maxHr ? `max ${a.maxHr}` : "",
-    a.calories ? `${a.calories} kcal` : "",
+    a.calories ? `${formatNum(a.calories)} kcal` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -30,7 +31,7 @@ export function GarminAttach({ workout }: { workout: Workout }) {
         <div className="row-between">
           <div>
             <strong>{attached.title}</strong>
-            <p className="mono muted">{line(attached)}</p>
+            <p className="mono muted">{attached.startTimeLocal ? `${attached.startTimeLocal.slice(11, 16)} · ` : ""}{line(attached)}</p>
           </div>
           <button
             className="link-btn"

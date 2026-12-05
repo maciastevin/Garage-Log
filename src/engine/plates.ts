@@ -18,13 +18,13 @@ export function platesPerSide(total: number, unit: "lb" | "kg", bar = 0): { plat
   return { plates, left: Math.round(side * 2 * 100) / 100 };
 }
 
-/** "45 · 25 · 10" (repeats as "45 ×2"). */
+/** "45 · 25 · 10" (repeats as "45 × 2", the same × as sets × reps). */
 export function platesText(plates: number[]): string {
   const out: string[] = [];
   for (let i = 0; i < plates.length; ) {
     let j = i;
     while (j < plates.length && plates[j] === plates[i]) j++;
-    out.push(j - i > 1 ? `${plates[i]} ×${j - i}` : String(plates[i]));
+    out.push(j - i > 1 ? `${plates[i]} × ${j - i}` : String(plates[i]));
     i = j;
   }
   return out.join(" · ");

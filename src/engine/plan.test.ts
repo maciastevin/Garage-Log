@@ -69,9 +69,9 @@ describe("progress", () => {
     expect(h.map((x) => x.quality)).toEqual(["strength", "gymnastics", "mobility", "power", "speed", "cardio", "endurance"]);
     expect(h.find((x) => x.quality === "strength")?.value).toBe("6 pull-ups");
     expect(h.find((x) => x.quality === "gymnastics")?.value).toBe("Band-assisted");
-    expect(h.find((x) => x.quality === "speed")?.value).toBe("10:00");
-    expect(h.find((x) => x.quality === "endurance")?.value).toBe("3");
-    expect(h.find((x) => x.quality === "mobility")?.value).toBe("1/7");
+    expect(h.find((x) => x.quality === "speed")?.value).toBe("10:00/mi");
+    expect(h.find((x) => x.quality === "endurance")?.value).toBe("3 mi");
+    expect(h.find((x) => x.quality === "mobility")?.value).toBe("1/7 days");
   });
   it("tracks goals up and down", () => {
     const weigh = [0, 1, 2].map((i) => log({ kind: "weigh-in", date: `2026-12-0${i + 1}`, bodyFatPct: 18 - i * 0.5 }));

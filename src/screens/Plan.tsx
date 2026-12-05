@@ -83,9 +83,46 @@ export default function Plan() {
         {!state.items.some((i) => i.kind === "session") && (
           <p className="muted">No plan yet. The Get started card on Today makes a 4-week starter plan in one tap; or add sessions day by day below.</p>
         )}
+        {(() => {
+          // A routine that spans days (morning mobility) is one row with a day strip, not a copy on all seven days.
+          const routines = state.items.filter((i) => i.kind === "session" && i.start !== i.end && i.start <= days[6] && i.end >= days[0]);
+          if (!routines.length) return null;
+          return (
+            <ul className="routines">
+              {routines.map((r) => (
+                <li key={r.id} className="routine">
+                  <span className="day-session">
+                    <span>{r.title}</span>
+                    <Tags qualities={itemQualities(r, exFor(r))} area={r.area} />
+                  </span>
+                  <span className="routine-days" role="group" aria-label={`${r.title} by day`}>
+                    {days.map((d) => {
+                      const on = inRange(d, r.start, r.end);
+                      const isDone = on && doneOn(r, d, state.logs);
+                      const skip = on && skippedOn(r, d);
+                      const state_ = !on ? "off" : isDone ? "done" : skip ? "skipped" : "todo";
+                      return (
+                        <button
+                          key={d}
+                          className={`routine-day ${state_}${d === today ? " today" : ""}`}
+                          disabled={!on}
+                          aria-label={`${formatDay(d)}: ${state_ === "off" ? "not in the routine" : state_ === "todo" ? "to do" : state_}. Change`}
+                          onClick={() => setActing({ item: r, day: d })}
+                        >
+                          <span aria-hidden="true">{formatDay(d).slice(0, 1)}</span>
+                          <span aria-hidden="true" className="routine-mark">{state_ === "done" ? "✓" : state_ === "skipped" ? "–" : "·"}</span>
+                        </button>
+                      );
+                    })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          );
+        })()}
         <ul className="week">
           {days.map((d) => {
-            const sessions = state.items.filter((i) => i.kind === "session" && inRange(d, i.start, i.end));
+            const sessions = state.items.filter((i) => i.kind === "session" && i.start === i.end && inRange(d, i.start, i.end));
             return (
               <li key={d} className={d === today ? "day today" : "day"}>
                 <span className="day-name">{formatDay(d)}</span>
@@ -103,11 +140,10 @@ export default function Plan() {
                             <span className={skipped ? "skipped" : ""}>{s.title}{skipped ? " · skipped" : ""}</span>
                             <Tags qualities={itemQualities(s, exFor(s))} area={s.area} />
                           </span>
-                          {done ? (
-                            <span className="tick" aria-label="done">✓</span>
-                          ) : (
-                            <button className="icon-btn more-btn" aria-label={`Edit, move, swap or skip ${s.title}`} onClick={() => setActing({ item: s, day: d })}>⋯</button>
-                          )}
+                          <span className="row-end">
+                            {done && <span className="tick" aria-label="done">✓</span>}
+                            <button className="icon-btn more-btn" aria-label={done ? `Edit ${s.title}` : `Edit, move, swap or skip ${s.title}`} onClick={() => setActing({ item: s, day: d })}>⋯</button>
+                          </span>
                         </li>
                       );
                     })}
@@ -281,7 +317,7 @@ function Season({ phases, milestones, race, today }: { phases: PlanItem[]; miles
         </ol>
       </article>
       <article className="card">
-        <h2>Races & milestones</h2>
+        <h2>Races and milestones</h2>
         {milestones.length === 0 && <p className="muted">No races yet. Tell Claude your race and date with the note icon at the top, and it lands here with a countdown.</p>}
         <ul className="milestones">
           {milestones.map((m) => {
@@ -345,6 +381,7 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
   );
   const skipped = skippedOn(item, day);
   const dayOnly = multi && item.status !== "skipped";
+  const doneDay = doneOn(item, day, state.logs);
   const done = async (p: Promise<unknown>) => {
     await p;
     onClose();
@@ -361,7 +398,9 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
           <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
         </div>
         <button className="primary big" style={{ width: "100%", margin: "8px 0 4px" }} onClick={onEdit}>Edit session</button>
-        {skipped ? (
+        {doneDay ? (
+          <p className="muted">Done {formatDay(day, false)}. Editing changes the plan, not what you logged; change a log in the Log tab.</p>
+        ) : skipped ? (
           <div className="actions">
             <button
               onClick={() =>

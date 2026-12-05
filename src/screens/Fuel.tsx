@@ -11,7 +11,7 @@ import { useData } from "../data/store";
 import { dailyReadings, isStale, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
 import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
-import { showWeight } from "../lib/units";
+import { showWeight, formatNum, signed } from "../lib/units";
 import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
 import "./Fuel.css";
@@ -30,8 +30,8 @@ export function IntakeBar({ label, value, target, unit }: { label: string; value
       <div className="meter-head">
         <span>{label}</span>
         <span className="meter-num">
-          {value.toLocaleString()}
-          {target ? ` / ${target.toLocaleString()}` : ""} {unit}
+          {formatNum(value)}
+          {target ? ` / ${formatNum(target)}` : ""} {unit}
         </span>
       </div>
       {target ? (
@@ -39,7 +39,7 @@ export function IntakeBar({ label, value, target, unit }: { label: string; value
           <div className={value > target * 1.05 ? "meter-fill over" : "meter-fill"} style={{ width: `${pct}%` }} />
         </div>
       ) : null}
-      {left != null && <p className="mono muted" style={{ margin: "4px 0 0" }}>{left >= 0 ? `${left.toLocaleString()} ${unit} left` : `${(-left).toLocaleString()} ${unit} over`}</p>}
+      {left != null && <p className="mono muted" style={{ margin: "4px 0 0" }}>{left >= 0 ? `${formatNum(left)} ${unit} left` : `${formatNum(-left)} ${unit} over`}</p>}
     </div>
   );
 }
@@ -142,11 +142,10 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
 
   return (
     <section className="fuel">
-      <p className="eyebrow">{date === today ? formatDay(date) : date < today ? `${formatDay(date)} · past day` : formatDay(date)}</p>
       <h1>Fuel</h1>
-      <div className="date-arrows" style={{ marginTop: -4 }}>
+      <div className="date-arrows">
         <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day"><ChevronLeft /></button>
-        <span className="date-arrows-label">{date === today ? "Today" : formatDay(date, false)}</span>
+        <span className="date-arrows-label">{date === today ? "Today" : formatDay(date)}</span>
         <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} aria-label="Next day" disabled={date >= today}><ChevronRight /></button>
         {date !== today && <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>}
       </div>
@@ -154,8 +153,8 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
       <article className="card fuel-hero">
         <p className="eyebrow">{kcalLeft == null ? "Eaten" : kcalLeft >= 0 ? "Calories left" : "Over by"}</p>
         <div className="fuel-big">
-          <span className="fuel-num">{(kcalLeft == null ? totals.kcal : Math.abs(kcalLeft)).toLocaleString()}</span>
-          <span className="mono muted">{targets.kcal ? `of ${targets.kcal.toLocaleString()} kcal` : "kcal"}</span>
+          <span className="fuel-num">{formatNum(kcalLeft == null ? totals.kcal : Math.abs(kcalLeft))}</span>
+          <span className="mono muted">{targets.kcal ? `of ${formatNum(targets.kcal)} kcal` : "kcal"}</span>
         </div>
         {targets.kcal ? (
           <div className="meter-track" role="progressbar" aria-label="Calories" aria-valuemin={0} aria-valuemax={targets.kcal} aria-valuenow={totals.kcal}>
@@ -176,7 +175,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today);
           return line ? <p className="mono muted macro-extra">{line}</p> : null;
         })()}
-        {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {totals.kcal.toLocaleString()} kcal</p>}
+        {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {formatNum(totals.kcal)} kcal</p>}
         {!targets.kcal && (
           <>
             <p className="muted">No targets yet. Work them out from your body fat goal, or Claude sets them at your weekly review.</p>
@@ -234,7 +233,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           <ClaudeLabel>Claude estimate</ClaudeLabel>
           <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 8 }}>{estimate.name}</h2>
           <p className="mono">
-            {estimate.kcal} kcal · {estimate.proteinG} g protein
+            {formatNum(estimate.kcal)} kcal · {estimate.proteinG} g protein
             {estimate.carbsG != null ? ` · ${estimate.carbsG} g carbs` : ""}
             {estimate.fatG != null ? ` · ${estimate.fatG} g fat` : ""}
           </p>
@@ -289,7 +288,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
               >
                 <span className="repeat-name">{g.slot}</span>
                 <span className="muted">{g.meals.map((m) => m.title).join(", ")}</span>
-                <span className="mono">{g.kcal} kcal · {g.proteinG} g</span>
+                <span className="mono">{formatNum(g.kcal)} kcal · {g.proteinG} g</span>
               </button>
             ))}
           </div>
@@ -334,7 +333,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
             <div className="slot-head">
               <div>
                 <h3 className="slot-name">{g.slot}</h3>
-                <span className="mono muted">{g.meals.length ? `${g.kcal.toLocaleString()} kcal · ${g.proteinG} g protein` : "Nothing yet"}</span>
+                <span className="mono muted">{g.meals.length ? `${formatNum(g.kcal)} kcal · ${g.proteinG} g protein` : "Nothing yet"}</span>
               </div>
               <button className="icon-btn slot-add" onClick={() => openForm(g.time)} aria-label={`Add to ${g.slot}`}>+</button>
             </div>
@@ -351,7 +350,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
                   })}
                 >
                   <span>Same as yesterday</span>
-                  <span className="muted">{y.meals.map((m) => m.title).join(", ")} · {y.kcal} kcal</span>
+                  <span className="muted">{y.meals.map((m) => m.title).join(", ")} · {formatNum(y.kcal)} kcal</span>
                 </button>
               );
             })()}
@@ -374,7 +373,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         <>
         <div className="tiles two">
           <div className="tile">
-            <span className="tile-num">{avg ? avg.kcal.toLocaleString() : "–"}</span>
+            <span className="tile-num">{avg ? formatNum(avg.kcal) : "–"}</span>
             <span className="tile-label"><span className="unit">kcal</span> / day · avg{avg && avg.daysLogged < 7 ? ` of ${avg.daysLogged} logged` : ""}</span>
           </div>
           <div className="tile">
@@ -387,7 +386,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           </div>
           <div className="tile">
             <span className="tile-num">
-              {wDelta != null ? `${wDelta > 0 ? "+" : ""}${showWeight(wDelta, state.settings)}` : "–"}
+              {wDelta != null ? signed(wDelta, (a) => showWeight(a, state.settings)) : "–"}
             </span>
             <span className="tile-label">vs a week ago</span>
           </div>
@@ -407,7 +406,7 @@ function MealRow({ meal, onDelete }: { meal: LogEntry; onDelete: () => void }) {
       <span className="mono muted meal-time">{meal.time ?? ""}</span>
       <span className="meal-main">
         <span className="meal-name">{meal.title}</span>
-        <span className="mono muted meal-macros">{meal.kcal ?? 0} kcal · {meal.proteinG ?? 0} g protein</span>
+        <span className="mono muted meal-macros">{formatNum(meal.kcal ?? 0)} kcal · {meal.proteinG ?? 0} g protein</span>
       </span>
       {confirm ? (
         <Confirm compact question={`Delete ${meal.title}?`} action="Delete" onConfirm={onDelete} onKeep={() => setConfirm(false)} />

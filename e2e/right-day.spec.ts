@@ -42,7 +42,7 @@ test("Logging a max test without reps doesn't save", async ({ page }) => {
   await page.getByRole("button", { name: "Log", exact: true }).click();
   await page.getByRole("button", { name: "Add an entry" }).click();
   await page.getByRole("button", { name: "Lift", exact: true }).click();
-  await page.getByRole("button", { name: "Log test" }).click();
+  await page.getByRole("button", { name: "Log max test" }).click();
   await page.getByLabel("Max reps").fill("0");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/Enter the reps you got/)).toBeVisible();

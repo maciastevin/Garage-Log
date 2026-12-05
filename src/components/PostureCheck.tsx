@@ -1,3 +1,4 @@
+import { signed } from "../lib/units";
 import { DialogKeys } from "./DialogKeys";
 import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
@@ -304,7 +305,7 @@ function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
     <li key={r.view + r.label} className={`posture-compare-row ch-${r.change}`}>
       <span className="posture-compare-label">{r.label} <span className="muted">· {r.view}</span></span>
       <span className="mono">{r.before?.value ?? "OK"} → {r.after?.value ?? (r.change === "gone" ? "OK" : "–")}</span>
-      <span className="posture-compare-change">{CHANGE_TEXT[r.change]}{r.delta != null && r.change !== "same" ? ` (${r.delta > 0 ? "+" : ""}${r.delta}${r.unit})` : ""}</span>
+      <span className="posture-compare-change">{CHANGE_TEXT[r.change]}{r.delta != null && r.change !== "same" ? ` (${signed(r.delta)}${r.unit})` : ""}</span>
     </li>
   );
 

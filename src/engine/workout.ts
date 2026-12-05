@@ -74,6 +74,8 @@ export interface GarminLink {
   avgHr?: number;
   maxHr?: number;
   calories?: number;
+  /** "2026-12-07T06:12:00" as the watch recorded it (kept so the attached card shows when). */
+  startTimeLocal?: string;
 }
 
 export const workoutId = (itemId: string, date: string) => `${itemId}_${date}`;

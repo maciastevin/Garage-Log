@@ -55,3 +55,7 @@
 @media (prefers-reduced-motion: reduce) { .finish-tick { animation: none; } }
 .finish-block { margin: 0; color: var(--text-2); }
 .need-reps { margin: 6px 0 0; color: var(--caution); font-size: var(--fs-body-sm); }
+/* Up next is a jump link to the current set (its Done lives on the set's card). */
+button.up-next-bar { width: 100%; min-height: 56px; text-align: left; border-radius: 0; border-width: 1px 0 0; color: var(--text); font: inherit; cursor: pointer; }
+button.up-next-bar .up-next-text { display: grid; flex: 1; min-width: 0; }
+button.up-next-bar .chev { color: var(--muted); font-size: var(--fs-lg); }

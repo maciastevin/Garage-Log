@@ -64,7 +64,7 @@ export function dataCheck(items: PlanItem[], logs: LogEntry[], workouts: Workout
       out.push({ key: `meal-${l.id}`, what, fixes: [ask(what)] });
     }
     if (l.kind === "weigh-in" && ((l.weightLb != null && (l.weightLb < 80 || l.weightLb > 500)) || (l.bodyFatPct != null && (l.bodyFatPct <= 2 || l.bodyFatPct > 60)))) {
-      const what = `Weigh-in on ${l.date} looks off (${l.weightLb ?? "–"} lb, ${l.bodyFatPct ?? "–"}% fat).`;
+      const what = `Weigh-in on ${l.date} looks off (${l.weightLb ?? "–"} lb, ${l.bodyFatPct ?? "–"}% body fat).`;
       out.push({ key: `weigh-${l.id}`, what, fixes: [ask(what)] });
     }
     if (l.itemId && !itemIds.has(l.itemId)) {

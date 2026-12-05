@@ -53,7 +53,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </div>
         </article>
 
-        <Group title="Profile & units" hint="Name, lb or kg, mi or km">
+        <Group title="Profile and units" hint="Name, lb or kg, mi or km">
         <article className="card">
           <label className="set">
             <span>Display name</span>
@@ -98,11 +98,11 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <ExercisesSection />
         </Group>
 
-        <Group title="Food & body" hint="Calories, protein, photo schedule, body fat goal">
+        <Group title="Food and body" hint="Calories, protein, photo schedule, body fat goal">
           <TargetsSection />
         </Group>
 
-        <Group title="Connections & backup" hint="Google Sheet, Garmin, backups, data check">
+        <Group title="Connections and backup" hint="Google Sheet, Garmin, backups, data check">
           <DriveSection />
           <GarminSection />
           <DataSection />
@@ -233,12 +233,12 @@ function GoalsSection() {
           </label>
           {err && <p className="error span">{err}</p>}
           <div className="actions span">
-            <button className="primary" onClick={add}>Add goal</button>
+            <button className="primary" onClick={add}>Save goal</button>
             <button className="link-btn" onClick={() => setAdding(false)}>Cancel</button>
           </div>
         </div>
       ) : (
-        <div className="actions"><button onClick={() => setAdding(true)}>Add a goal</button></div>
+        <div className="actions"><button onClick={() => setAdding(true)}>Add goal</button></div>
       )}
     </article>
   );
@@ -309,7 +309,7 @@ function ExercisesSection() {
 
   return (
     <article className="card">
-      <h2>Exercises & level</h2>
+      <h2>Exercises and level</h2>
       <p className="muted">
         Max so far: pull-ups {maxOf(pull) ?? "not tested"}, dips {maxOf(dip) ?? "not tested"}.{" "}
         {unlocked ? "2-Set Method unlocked." : "2-Set unlocks at 15 pull-ups and 20 dips."}

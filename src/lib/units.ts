@@ -81,3 +81,13 @@ export function editedNumber(stored: number | undefined, shownText: string, type
 export function shownNumber(stored: number | undefined, toShown: (n: number) => number = (n) => n): string {
   return stored == null ? "" : String(Math.round(toShown(stored) * 10) / 10);
 }
+
+/** The one number formatter: en-US grouping ("1,150"), at most `digits` decimals, never float noise. */
+export function formatNum(n: number, digits = 0): string {
+  return n.toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+/** A change with its sign: "+1.2", "−0.8" (a real minus, U+2212), "0". `show` formats the size. */
+export function signed(n: number, show: (abs: number) => string = (a) => formatNum(a, 1)): string {
+  return `${n > 0 ? "+" : n < 0 ? "−" : ""}${show(Math.abs(n))}`;
+}

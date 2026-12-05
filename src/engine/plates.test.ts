@@ -4,7 +4,7 @@ import { platesPerSide, platesText } from "./plates";
 describe("plate calculator", () => {
   it("loads a plate-loaded machine (no bar)", () => {
     expect(platesPerSide(230, "lb")).toEqual({ plates: [45, 45, 25], left: 0 });
-    expect(platesText([45, 45, 25])).toBe("45 ×2 · 25");
+    expect(platesText([45, 45, 25])).toBe("45 × 2 · 25");
   });
   it("takes the bar off first", () => {
     expect(platesPerSide(135, "lb", 45)).toEqual({ plates: [45], left: 0 });

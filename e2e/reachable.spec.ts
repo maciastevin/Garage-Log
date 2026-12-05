@@ -57,7 +57,7 @@ test("Every screen's controls are big enough and labelled", async ({ page }) => 
   await page.keyboard.press("Escape");
   await tab("Today");
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Done all" }).first().click();
+  await page.getByRole("button", { name: "Mark all done" }).first().click();
   await page.getByRole("button", { name: "Done set" }).first().click();
   await check("Workout");
   await page.getByRole("button", { name: "Finish", exact: true }).click();
@@ -72,7 +72,7 @@ test("The set list is labelled groups, and Done says what it is", async ({ page 
   await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page.locator("[role=table]")).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Hack squat sets" })).toBeVisible();
-  await page.getByRole("button", { name: "Done all" }).first().click();
+  await page.getByRole("button", { name: "Mark all done" }).first().click();
   await page.getByRole("button", { name: "Done set" }).first().click();
   await expect(page.locator('button[aria-label="Set W done"][aria-pressed="true"]').first()).toBeVisible();
 });

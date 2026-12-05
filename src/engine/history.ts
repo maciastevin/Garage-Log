@@ -4,7 +4,7 @@ import type { Workout } from "./workout";
 
 export interface GridDay {
   date: string;
-  /** Training minutes: runs and finished workouts by their time, other strength or mobility logs counted at a flat estimate. */
+  /** Training minutes: runs and finished workouts by their time, other lifts by their sets (`liftMinutes`), mobility at a flat estimate. */
   minutes: number;
   /** Training entries that day (strength lifts, runs, mobility). */
   count: number;
@@ -20,6 +20,15 @@ export interface GridWeek {
 }
 
 const FLAT: Partial<Record<LogEntry["kind"], number>> = { strength: 10, mobility: 15, run: 30 };
+
+/**
+ * A lift logged outside a workout has no clock: about 3 minutes per set (the set plus most of its rest),
+ * at least 5. With no sets recorded, the flat 10.
+ */
+export function liftMinutes(l: LogEntry): number {
+  const n = l.sets?.length ?? 0;
+  return n ? Math.max(5, n * 3) : FLAT.strength!;
+}
 
 /** Strava-style history: the last `weeks` Mon–Sun rows, newest first. */
 export function weekGrid(logs: LogEntry[], workouts: Workout[], today: string, weeks = 8): GridWeek[] {
@@ -39,7 +48,7 @@ export function weekGrid(logs: LogEntry[], workouts: Workout[], today: string, w
     const flat = FLAT[l.kind];
     if (flat == null) continue;
     // A workout's own lifts are already timed by the workout.
-    const mins = l.kind === "run" && l.durationMin ? l.durationMin : l.workoutId && timed.has(l.workoutId) ? 0 : flat;
+    const mins = l.kind === "run" && l.durationMin ? l.durationMin : l.workoutId && timed.has(l.workoutId) ? 0 : l.kind === "strength" ? liftMinutes(l) : flat;
     add(l.date, mins, 1);
   }
   const first = weekStart(today);

@@ -101,7 +101,7 @@ export function WhatsNew() {
         </div>
         <h2>{latest.title}</h2>
         <ReleaseBody r={latest} />
-        <button className="primary big" onClick={close}>Got it</button>
+        <button className="primary big" onClick={close}>Close</button>
       </div>
     </div>
   );

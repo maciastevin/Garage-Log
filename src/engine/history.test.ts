@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
-import { dotSize, groupByDay, weekGrid } from "./history";
+import { dotSize, groupByDay, liftMinutes, weekGrid } from "./history";
 import type { Workout } from "./workout";
 
 const log = (id: string, date: string, kind: LogEntry["kind"], extra: Partial<LogEntry> = {}): LogEntry =>
@@ -29,6 +29,13 @@ describe("history grid", () => {
     expect(g[0].days[1]).toMatchObject({ minutes: 46, count: 2 });
     expect(g[0]).toMatchObject({ minutes: 98, activeDays: 2 });
     expect(g[1].days[1]).toMatchObject({ minutes: 10, count: 1 });
+  });
+
+  it("estimates a lift logged outside a workout from its sets", () => {
+    const sets = (n: number) => Array.from({ length: n }, () => ({ reps: 8 }));
+    expect(liftMinutes(log("bw", "2026-12-01", "strength", { sets: sets(4) } as Partial<LogEntry>))).toBe(12);
+    expect(liftMinutes(log("max", "2026-12-01", "strength", { sets: sets(1) } as Partial<LogEntry>))).toBe(5);
+    expect(liftMinutes(log("none", "2026-12-01", "strength"))).toBe(10);
   });
 
   it("sizes dots by minutes", () => {

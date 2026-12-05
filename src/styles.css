@@ -497,3 +497,6 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .confirm-inline { margin: 12px 0; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; }
 .confirm-inline p { margin: 0 0 10px; }
 .confirm-inline .actions { display: flex; gap: 8px; }
+
+/* Units keep their written case inside uppercased labels (DESIGN.md: units are never uppercased). */
+.unit { text-transform: none; }

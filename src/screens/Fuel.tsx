@@ -7,7 +7,7 @@ import { MEAL_PROMPT, mealTextPrompt, parseMealEstimate, type MealEstimate } fro
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, latestAverage, weekChange } from "../engine/body";
+import { dailyReadings, isStale, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
 import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
@@ -374,15 +374,15 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         <div className="tiles two">
           <div className="tile">
             <span className="tile-num">{avg ? avg.kcal.toLocaleString() : "–"}</span>
-            <span className="tile-label">kcal / day · avg{avg && avg.daysLogged < 7 ? ` of ${avg.daysLogged} logged` : ""}</span>
+            <span className="tile-label"><span className="unit">kcal</span> / day · avg{avg && avg.daysLogged < 7 ? ` of ${avg.daysLogged} logged` : ""}</span>
           </div>
           <div className="tile">
             <span className="tile-num">{avg ? avg.proteinG : "–"}</span>
-            <span className="tile-label">g protein / day</span>
+            <span className="tile-label"><span className="unit">g</span> protein / day</span>
           </div>
           <div className="tile">
             <span className="tile-num">{wNow ? showWeight(wNow.value, state.settings) : "–"}</span>
-            <span className="tile-label">weight · 7-day avg</span>
+            <span className="tile-label">{isStale(wNow, today) ? `weight · last ${formatDay(wNow!.date, false)}` : "weight · 7-day avg"}</span>
           </div>
           <div className="tile">
             <span className="tile-num">

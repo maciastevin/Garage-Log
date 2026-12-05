@@ -53,7 +53,10 @@ describe("readiness (Barseagle pain and sleep rules)", () => {
   it("takes the pain kilos off 2-Set working sets and says why", () => {
     const x = lift(applyAdvice(w, adviceFor({ feel: "good", pain: "warmup-off" }), [dips, pulls]), "dips");
     expect(work(x).map((s) => s.weightKg)).toEqual([10, 5]);
-    expect(x.light?.why).toMatch(/10 kg \(22 lb\) lighter/);
+    expect(x.light?.why).toMatch(/10 kg lighter/);
+    const inLb = lift(applyAdvice(w, adviceFor({ feel: "good", pain: "warmup-off" }), [dips, pulls], "lb"), "dips");
+    expect(inLb.light?.why).toMatch(/20 lb lighter/);
+    expect(inLb.light?.why).not.toMatch(/kg/);
   });
   it("a niggle on a slightly-off day is never heavier than the slightly-off day alone", () => {
     const offOnly = work(lift(applyAdvice(w, adviceFor({ feel: "off", pain: "none" }), [dips, pulls]), "dips")).map((s) => s.weightKg!);

@@ -28,7 +28,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
 ## Readiness, pain and lighter days
 (`src/engine/readiness.ts`, tested in `src/engine/coach.test.ts`.)
-- A 20-second check on Today (sleep, energy, pain) sets the day's intensity: good → 100%, slightly off → about 85% (2-Set working sets about 10% lighter), wiped → about 60% (2-Set lifts become a deload).
+- A 20-second check on Today (sleep, energy, pain) sets the day's intensity: good → 100%, slightly off → a lighter day (2-Set working sets about 10% lighter; the app says "about 10% lighter", never "85%"), wiped → about 60% (2-Set lifts become a deload).
 - ≤ 6 h sleep → no intense skill session; the app keeps a max test on the plan but says to move it to a better-rested day, and treats the day as 85%.
 - Pain or a "weird" feeling after the warm-up: fine once warm → −5 kg; last warm-up set felt off → −10 kg; bad → −15–20 kg (the app takes 15). Train lighter, don't skip; stop a lift where pain goes above 3/10.
 - Slightly off and a pain cut on the same day stack: the working weight is first 10% lighter (85% day), then the pain cut comes off that (fixed Dec 2026: before, the pain cut replaced the 85% and could make the lift heavier than "slightly off" alone).
@@ -55,6 +55,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Barseagle: a missed session moves to the next day; never log a skip. From the first missed session (app rule: "never miss twice"; it used to wait for 3), Today offers to pick up: one open session gets a calm "still open" card with "Do it today" (moves only that session to today; the rest of the plan stays) and "I did it, just didn't log it"; 2+ get "Pick up from today": the first missed session moves to today and every later open session shifts by the same days (spacing kept; races, routines, the weekly review and benchmark days stay put, so benchmark comparisons keep their spacing).
 
 ## Logging (app rules)
+- One number per fact: Today's lift line is read from the same readiness-adjusted workout Start workout opens ("lighter today" when it is). A weight or body-fat average whose last weigh-in is over 7 days old shows as "last <date>", drives no trend sentence and no goal progress. Weekly running tiles are calendar weeks; the training-load card says "last 7 days". Every weight, distance and change is shown in the user's units with a real minus sign.
 - Typed numbers are checked the same way on every form (`src/engine/inputs.ts`): a meal 0–5,000 kcal (asks first above 2,500), macros 0–300 g, nothing negative; a weigh-in 60–700 lb, body fat 2–70 %, water 20–90 %, muscle under body weight; a run up to 100 mi, 24 h, heart rate 30–230. A bad number shows a message; nothing is silently changed to 0.
 - Log's edit forms show weights and distances in your units; a field you don't touch keeps its stored value exactly. "Save to my foods" starts off.
 - Workouts log on the day they're done. Today: Start workout. A future day: no Start, no Mark done, no run log; a single-day session offers "Move to today". A past day: "Log it for <day>" asks first, since it sets the next weights. Log's add form can't pick a future date.

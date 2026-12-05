@@ -195,3 +195,11 @@ export function weekChange(readings: DayValue[], today: string): number | null {
   if (now.date < addDays(today, -3) || before.date < addDays(weekAgo, -3)) return null;
   return Math.round((now.value - before.value) * 10) / 10;
 }
+
+/**
+ * True when a 7-day average's latest reading is more than `maxDays` before today. A stale average is shown
+ * as "last weigh-in <date>", never as the current 7-day average, and no trend is drawn from it.
+ */
+export function isStale(avg: DayValue | null | undefined, today: string, maxDays = 7): boolean {
+  return !!avg && daysBetween(avg.date, today) > maxDays;
+}

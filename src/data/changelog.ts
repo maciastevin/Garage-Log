@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-one-number",
+    date: "2026-12-05",
+    title: "One number for each thing",
+    items: [
+      "Today's lift line now matches the workout, lighter on an off day.",
+      "Old weigh-ins show as \"last Oct 10\" instead of a current average, and stop driving trends and goals.",
+      "Charts, race readiness, the weekly check-in and readiness notes all use your units.",
+      "Tests (benchmarks and posture checks) have their own filter in Log and show their results.",
+    ],
+  },
+  {
     id: "2026-12-05-inputs",
     date: "2026-12-05",
     title: "Numbers you can trust",

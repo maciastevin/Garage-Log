@@ -281,3 +281,20 @@ export function roundPlanToUnit(w: Workout, unit: "lb" | "kg"): Workout {
     kg == null ? kg : unit === "lb" ? Math.round(Math.round(kg / KG_PER_LB / 5) * 5 * KG_PER_LB * 100) / 100 : Math.round(kg * 2) / 2;
   return { ...w, blocks: w.blocks.map((b) => (b.type === "lift" ? { ...b, sets: b.sets.map((s) => ({ ...s, weightKg: r(s.weightKg) })) } : b)) };
 }
+
+/**
+ * Today's one-line prescription for a lift, read from the same (readiness-adjusted, unit-rounded) workout that
+ * Start workout opens, so the card and the workout never show different weights.
+ */
+export function liftLine(b: WorkoutLift, unit: "lb" | "kg"): string {
+  if (b.kind === "test") return "max test";
+  if (b.kind === "find") return "find weight";
+  const work = b.sets.filter((s) => s.tag === "work");
+  if (!work.length) return "";
+  const show = (kg: number) => (unit === "lb" ? String(Math.round(kg / 0.45359237)) : String(Math.round(kg * 2) / 2));
+  const line =
+    work.some((s) => s.weightKg != null)
+      ? work.map((s, i) => `${s.weightKg != null ? `${show(s.weightKg)}${i === 0 ? ` ${unit}` : ""} × ` : ""}${s.targetReps ?? ""}`).join(" · ")
+      : `${work.length} × ${work[0].targetReps ?? ""}`;
+  return b.light ? `${line} · lighter today` : line;
+}

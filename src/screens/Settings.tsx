@@ -57,10 +57,10 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <input defaultValue={s.name ?? ""} placeholder={me?.name || "Your name"} onBlur={(e) => e.target.value !== (s.name ?? "") && actions.saveSettings({ name: e.target.value.trim() || undefined })} />
           </label>
           <div className="seg-row">
-            <Segmented label="Bodyweight" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
+            <Segmented label="Weight (body and bar)" value={s.weightUnit} options={["lb", "kg"]} onChange={(v) => actions.saveSettings({ weightUnit: v as SettingsT["weightUnit"] })} />
             <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
           </div>
-          <p className="muted">Strength weights are stored in kg; the app shows your unit.</p>
+          <p className="muted">Sets the unit for your body weight and the weights you lift.</p>
         </article>
         </Group>
 
@@ -339,15 +339,18 @@ function ExercisesSection() {
 }
 
 /** 2-Set jump choices. The stored value always has an option, so the select never shows (or saves) a different one. */
-const INCREMENTS: { value: number; label: string }[] = [
-  { value: 5, label: "+5 kg" },
-  { value: 2.5, label: "+2.5 kg" },
-  { value: 2.27, label: "+5 lb (2.27 kg)" },
+// Labelled in the user's unit first; stored in kg.
+const INCREMENTS: { value: number; lb: string; kg: string }[] = [
+  { value: 2.27, lb: "+5 lb", kg: "+2.27 kg (5 lb)" },
+  { value: 4.54, lb: "+10 lb", kg: "+4.54 kg (10 lb)" },
+  { value: 2.5, lb: "+5.5 lb (2.5 kg)", kg: "+2.5 kg" },
+  { value: 5, lb: "+11 lb (5 kg)", kg: "+5 kg" },
 ];
-function incrementOptions(current: number): { value: number; label: string }[] {
-  return INCREMENTS.some((o) => String(o.value) === String(current))
-    ? INCREMENTS
-    : [...INCREMENTS, { value: current, label: `+${current} kg` }];
+function incrementOptions(current: number, unit: "lb" | "kg"): { value: number; label: string }[] {
+  const list = (unit === "lb" ? INCREMENTS : [...INCREMENTS].reverse()).map((o) => ({ value: o.value, label: o[unit] }));
+  return list.some((o) => String(o.value) === String(current))
+    ? list
+    : [...list, { value: current, label: unit === "lb" ? `+${Math.round((current / 0.45359237) * 10) / 10} lb` : `+${current} kg` }];
 }
 
 function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
@@ -434,7 +437,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
               <label className="set">
                 <span>Jump when both targets are hit</span>
                 <select value={String(s.incrementKg)} onChange={(e) => save({ ...ex, state: { ...s, incrementKg: parseFloat(e.target.value) } })}>
-                  {incrementOptions(s.incrementKg).map((o) => (
+                  {incrementOptions(s.incrementKg, unit).map((o) => (
                     <option key={o.value} value={String(o.value)}>{o.label}</option>
                   ))}
                 </select>

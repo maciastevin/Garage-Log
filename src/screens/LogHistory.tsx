@@ -7,6 +7,7 @@ import "./LogHistory.css";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { StrengthCard } from "../components/StrengthCard";
 import { canRerun } from "../engine/plan";
+import { benchmark, clockText } from "../engine/benchmarks";
 import { localToday } from "../engine/dates";
 import { editedLiftKg, editedNumber, kgToLiftUnit, shownNumber } from "../lib/units";
 import { checkMeal, checkRun, checkWeighIn, type Check } from "../engine/inputs";
@@ -23,7 +24,10 @@ const FILTERS: { id: LogKind | "all"; label: string }[] = [
   { id: "weigh-in", label: "Weigh-ins" },
   { id: "mobility", label: "Mobility" },
   { id: "meal", label: "Meals" },
+  { id: "benchmark", label: "Tests" },
 ];
+/** The Tests chip shows benchmarks and posture checks together. */
+const inFilter = (kind: LogKind, f: LogKind | "all") => f === "all" || kind === f || (f === "benchmark" && kind === "posture");
 
 export default function LogHistory() {
   const { state, actions } = useData();
@@ -35,7 +39,7 @@ export default function LogHistory() {
   const today = localToday();
   const grid = useMemo(() => weekGrid(state.logs, state.workouts, today, 8), [state.logs, state.workouts, today]);
   const groups = useMemo(
-    () => groupByDay(state.logs.filter((l) => (filter === "all" || l.kind === filter) && (!day || l.date === day))),
+    () => groupByDay(state.logs.filter((l) => inFilter(l.kind, filter) && (!day || l.date === day))),
     [state.logs, filter, day]
   );
 
@@ -188,6 +192,20 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
         l.muscleMassLb ? `${showWeight(l.muscleMassLb, s)} muscle` : "",
         l.scale ? `on ${l.scale}` : "",
       ].filter(Boolean).join(" · ");
+    case "benchmark": {
+      const b = benchmark(l.benchmarkId ?? "");
+      if (!b || l.value == null) return "Done";
+      return b.unit === "kg" ? `${kgToLiftUnit(l.value, s.weightUnit)} ${s.weightUnit} per hand` : clockText(l.value);
+    }
+    case "posture": {
+      const p = l.posture;
+      if (!p) return "Done";
+      const n = p.findings.filter((x) => x.severity !== "ok").length;
+      const view = p.view.charAt(0).toUpperCase() + p.view.slice(1);
+      return `${view} · ${n === 0 ? "all within limits" : `${n} finding${n === 1 ? "" : "s"}`}`;
+    }
+    case "checkin":
+      return l.checkin?.summary ?? "Weekly check-in";
     default:
       return "Done";
   }

@@ -1,3 +1,4 @@
+import { KG_PER_LB } from "../data/model";
 import { useState } from "react";
 import type { Settings } from "../data/model";
 import { useData } from "../data/store";
@@ -51,7 +52,7 @@ export function ReadinessCard({ date }: { date: string }) {
     return (
       <article className={a.intensity === 100 && !a.kgOff ? "card coach ready" : "card coach caution"}>
         <div className="card-head">
-          <p className="eyebrow">Readiness · {a.intensity}%</p>
+          <p className="eyebrow">Readiness · {a.intensity === 100 ? "full" : a.intensity === 85 ? "lighter" : "easy"}</p>
           <button className="link-btn" onClick={() => { setR(saved.readiness); setEditing(true); }}>Change</button>
         </div>
         <h3 className="coach-title">{a.headline}</h3>
@@ -76,7 +77,7 @@ export function ReadinessCard({ date }: { date: string }) {
       const readiness: Readiness = { feel: r.feel, pain: r.pain ?? "none", sleepH: r.sleepH, painWhere: r.pain !== "none" ? r.painWhere?.trim() || undefined : undefined };
       const a = adviceFor(readiness);
       // Say what the check decided ("full session"), not a bare percentage.
-      const plan = a.intensity === 100 && !a.kgOff ? "full session" : a.intensity === 60 ? "easy day (about 60%)" : a.intensity === 85 ? "a bit lighter (about 85%)" : "a bit lighter";
+      const plan = a.intensity === 100 && !a.kgOff ? "full session" : a.intensity === 60 ? "easy day (about 60%)" : a.intensity === 85 ? "a bit lighter (about 10% off the weights)" : "a bit lighter";
       const title = `Readiness: ${plan}${readiness.sleepH ? ` · ${readiness.sleepH} h sleep` : ""}${readiness.pain !== "none" ? ` · pain: ${readiness.pain}` : ""}`;
       if (saved) await actions.updateLog(saved.id, { readiness, title });
       else await actions.addLog({ date, kind: "readiness", title, readiness });
@@ -90,7 +91,7 @@ export function ReadinessCard({ date }: { date: string }) {
     return (
       <article className="card coach readiness-closed">
         <div>
-          <p className="eyebrow">Readiness · 20 s</p>
+          <p className="eyebrow">Readiness · <span className="unit">20 s</span></p>
           <p className="coach-why">Sleep, energy and pain set today's weights.</p>
           {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
         </div>
@@ -212,7 +213,7 @@ export function BackOnTrackCard({ today }: { today: string }) {
   );
 }
 
-const sign = (n: number) => (n > 0 ? `+${n}` : String(n));
+const sign = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `\u2212${Math.abs(n)}` : "0");
 
 /** R5: Sunday check-in with an adaptive calorie proposal: Accept / Keep / Ask Claude. */
 export function CheckInCard({ today }: { today: string }) {
@@ -224,11 +225,13 @@ export function CheckInCard({ today }: { today: string }) {
   const weekOf: string = due;
   const c = weeklyCheckIn(state.logs, state.settings, today, weekOf);
   const unit = state.settings.weightUnit;
-  const w = (lb: number) => (unit === "kg" ? `${Math.round(lb * 0.4536 * 10) / 10} kg` : `${lb} lb`);
+  const conv = (lb: number) => (unit === "kg" ? Math.round(lb * KG_PER_LB * 10) / 10 : lb);
+  const w = (lb: number) => `${conv(lb)} ${unit}`;
+  const sw = (lb: number) => `${sign(conv(lb))} ${unit}`;
   const tally = weekTally(state.items, state.logs, weekOf);
   const summary = [
     tally.planned ? `${tally.done}/${tally.planned} sessions` : null,
-    c.weightChange != null ? `weight ${sign(c.weightChange)} lb (goal ${c.goalChange != null ? sign(c.goalChange) : "–"})` : "no weight trend",
+    c.weightChange != null ? `weight ${sw(c.weightChange)} (goal ${c.goalChange != null ? sw(c.goalChange) : "–"})` : "no weight trend",
     c.intakeAvg != null ? `${c.intakeAvg} kcal avg over ${c.intakeDays} days` : "no meals logged",
   ].filter(Boolean).join(", ");
 
@@ -260,7 +263,7 @@ export function CheckInCard({ today }: { today: string }) {
       <p className="eyebrow">Weekly check-in · week of {formatDay(weekOf, false)}</p>
       <div className="checkin-stats">
         {tally.planned > 0 && <Stat label="Sessions" value={`${tally.done}/${tally.planned}`} note={weekOnPlan(tally) ? "on plan" : "a light week"} />}
-        <Stat label="Weight trend" value={c.weightChange != null ? `${sign(c.weightChange)} lb` : "–"} note={c.goalChange != null ? `goal ${sign(c.goalChange)}` : c.weightNow != null ? w(c.weightNow) : undefined} />
+        <Stat label="Weight trend" value={c.weightChange != null ? sw(c.weightChange) : "–"} note={c.goalChange != null ? `goal ${sw(c.goalChange)}` : c.weightNow != null ? w(c.weightNow) : undefined} />
         <Stat label="Avg intake" value={c.intakeAvg != null ? c.intakeAvg.toLocaleString() : "–"} note={`${c.intakeDays}/7 days logged`} />
         <Stat label="Target" value={c.currentKcal != null ? c.currentKcal.toLocaleString() : "–"} note={c.proposedKcal != null ? `→ ${c.proposedKcal.toLocaleString()}` : "no change"} />
       </div>
@@ -299,7 +302,7 @@ export function LoadCard({ today }: { today: string }) {
     <article className={c.warn || ramp.warn ? "card coach caution" : "card coach"}>
       <div className="card-head">
         <p className="eyebrow">Training load</p>
-        <span className="mono muted">{c.week.toLocaleString()} this week</span>
+        <span className="mono muted">{c.week.toLocaleString("en-US")} last 7 days</span>
       </div>
       <div className="load-bars" role="img" aria-label={`Weekly load, last 5 weeks: ${c.history.join(", ")}`}>
         {c.history.map((v, i) => (
@@ -312,7 +315,7 @@ export function LoadCard({ today }: { today: string }) {
       <p className="coach-why">Effort (0–10) × minutes per session. {c.line}{c.estimated ? ` ${c.estimated} session${c.estimated === 1 ? "" : "s"} this week without an effort rating use a typical one.` : ""}</p>
       {(ramp.thisWeek > 0 || ramp.lastWeek > 0) && (
         <p className={ramp.warn ? "coach-why warn-text" : "coach-why"}>
-          Running: {showDistance(ramp.thisWeek, state.settings)} this week vs {showDistance(ramp.lastWeek, state.settings)} last.
+          Running: {showDistance(ramp.thisWeek, state.settings)} in the last 7 days vs {showDistance(ramp.lastWeek, state.settings)} the 7 before.
           {ramp.warn ? ` That's over the ~10% step (${showDistance(ramp.limit, state.settings)}). Make the next run short and easy.` : ""}
         </p>
       )}

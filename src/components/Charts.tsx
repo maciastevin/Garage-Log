@@ -1,3 +1,4 @@
+import { formatNum } from "../lib/units";
 import { useState } from "react";
 import { formatDay } from "../engine/dates";
 
@@ -226,7 +227,7 @@ export function TrendChart({
   title: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (daily.length === 0) return <p className="muted empty-chart">No weigh-ins yet.</p>;
+  if (daily.length === 0) return <p className="muted empty-chart">No readings yet. Weigh-ins that include this number show here.</p>;
   const dates = daily.map((p) => p.x);
   const x0 = Date.parse(dates[0]);
   const x1 = Date.parse(dates[dates.length - 1]);
@@ -249,7 +250,7 @@ export function TrendChart({
   return (
     <figure className="chart">
       <div className="readout" aria-live="polite">
-        {h ? `${formatDay(h.d.x)} · ${h.d.y} ${unit} · 7-day avg ${h.a?.y ?? "–"} ${unit}` : `Tap a day · ${unit}`}
+        {h ? `${formatDay(h.d.x)} · ${formatNum(h.d.y, 1)} ${unit} · 7-day avg ${h.a ? formatNum(h.a.y, 1) : "–"} ${unit}` : `Tap a day · ${unit}`}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} onMouseLeave={() => setHover(null)}>
         {yt.map((v) => (
@@ -282,7 +283,7 @@ export function TrendChart({
           <thead><tr><th>Date</th><th>Reading</th><th>7-day avg</th></tr></thead>
           <tbody>
             {daily.map((p, i) => (
-              <tr key={p.x}><td>{p.x}</td><td>{p.y} {unit}</td><td>{average[i]?.y ?? ""} {unit}</td></tr>
+              <tr key={p.x}><td>{formatDay(p.x, false)}</td><td>{formatNum(p.y, 1)} {unit}</td><td>{average[i] ? `${formatNum(average[i].y, 1)} ${unit}` : "–"}</td></tr>
             ))}
           </tbody>
         </table>

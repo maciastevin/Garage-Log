@@ -1,3 +1,4 @@
+import { signed } from "../lib/units";
 import { DialogKeys } from "../components/DialogKeys";
 import { TrendChart } from "../components/Charts";
 import { PhotosSection } from "../components/Photos";
@@ -42,7 +43,7 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
         <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
-          <p className="eyebrow">Scale · 7-day averages</p>
+          <p className="eyebrow">Weigh-ins, photos and posture</p>
           <h2>Body</h2>
         </div>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
@@ -105,7 +106,7 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
                   {proj === "reached"
                     ? " · reached"
                     : proj
-                      ? ` · on pace for ${formatDay(proj.date, false)} (${proj.perWeek > 0 ? "+" : ""}${kind === "mass" ? conv(proj.perWeek) : proj.perWeek} ${unit}/wk)`
+                      ? ` · on pace for ${formatDay(proj.date, false)} (${signed(kind === "mass" ? conv(proj.perWeek) : proj.perWeek)} ${unit}/wk)`
                       : readings.length
                         ? " · projection after 2 weeks of weigh-ins"
                         : ""}

@@ -99,7 +99,7 @@ export function ProgramSheet({ week, onClose }: { week: string; onClose: () => v
             : "Nothing changes: the plan already matches."}
         </p>
         <div className="actions editor-actions">
-          <button className="primary big" disabled={busy || !changes.length} onClick={apply}>Apply</button>
+          <button className="primary big" disabled={busy || !changes.length} onClick={apply}>Save program</button>
           <button onClick={onClose}>Cancel</button>
         </div>
         <p className="muted small">Claude gets a note to update the plan doc to match.</p>

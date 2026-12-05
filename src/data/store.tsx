@@ -401,7 +401,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           return;
         }
         if (target.workoutId) {
-          const link = { activityId: a.activityId, typeKey: a.typeKey, title: a.title, durationMin: a.movingMin ?? a.durationMin, avgHr: a.avgHr, maxHr: a.maxHr, calories: a.calories };
+          const link = { activityId: a.activityId, typeKey: a.typeKey, title: a.title, durationMin: a.movingMin ?? a.durationMin, avgHr: a.avgHr, maxHr: a.maxHr, calories: a.calories, startTimeLocal: a.startTimeLocal };
           const w = state.workouts.find((x) => x.id === target.workoutId);
           if (w) await guard(need().merge("workouts", w.id, { garmin: link } as unknown as Record<string, unknown>));
           await guard(need().merge("garmin", a.id, { linkedTo: target.workoutId }));

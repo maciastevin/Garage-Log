@@ -21,7 +21,7 @@ import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
-import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
+import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
 import { MovementTile } from "../components/Movement";
@@ -303,8 +303,8 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
         </div>
         <button className={`tile${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
           <span className="eyebrow">Weigh-in</span>
-          <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "—"}</span>
-          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${weigh.bodyFatPct}% fat` : "✓ logged") : "Tap to log · 15 s"}</span>
+          <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "–"}</span>
+          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${formatNum(weigh.bodyFatPct, 1)}% body fat` : "✓ logged") : "Tap to log · 15 s"}</span>
         </button>
         <MovementTile date={date} isToday={isToday} />
         {isToday && lesson && (
@@ -624,14 +624,14 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
             <div style={{ flex: 1 }}>
               <div>
                 {showWeight(todays.weightLb!, s)}
-                {todays.bodyFatPct != null ? ` · ${todays.bodyFatPct}% fat` : ""}
+                {todays.bodyFatPct != null ? ` · ${formatNum(todays.bodyFatPct, 1)}% body fat` : ""}
                 {todays.waterPct != null ? ` · ${todays.waterPct}% water` : ""}
                 {todays.muscleMassLb != null ? ` · ${showWeight(todays.muscleMassLb, s)} muscle` : ""}
                 {todays.scale ? ` · ${todays.scale}` : ""}
               </div>
               <div className="mono muted">
                 7-day avg {avg ? showWeight(avg.value, s) : "–"}
-                {fatAvg ? ` · ${fatAvg.value}% fat` : ""}
+                {fatAvg ? ` · ${formatNum(fatAvg.value, 1)}% body fat` : ""}
               </div>
             </div>
           </div>

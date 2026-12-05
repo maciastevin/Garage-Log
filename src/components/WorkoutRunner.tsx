@@ -17,7 +17,7 @@ import { blockCount, upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from 
 import { weekStart } from "../engine/dates";
 import "./WorkoutRunner.css";
 
-const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finish" } as const;
+const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finisher" } as const;
 const TAG_LABEL: Record<WorkoutSet["tag"], string> = { warmup: "W", ramp: "R", work: "", find: "LOG", test: "MAX", extra: "+" };
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, "0")}`;
@@ -253,7 +253,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                   className="link-btn"
                   onClick={() => update({ ...w, blocks: w.blocks.map((b) => (sectionOf(b) === sec && b.type === "step" ? { ...b, done: true } : b)) })}
                 >
-                  Done all
+                  Mark all done
                 </button>
               )}
             </div>
@@ -307,7 +307,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                         return (
                           <div key={si} ref={activeRef} className="active-set" role="group" aria-label={`Set ${label}, current`}>
                             <div className="active-head">
-                              <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
+                              <span className={`set-label t-${s.tag}`}>{label}</span>
                               <span className="mono muted">
                                 {s.tag === "warmup" ? "Warm-up" : s.tag === "ramp" ? "Ramp up" : s.tag === "test" ? "Max set" : s.tag === "find" ? "Find your weight" : "Working set"}
                                 {s.targetReps != null ? ` · target ${s.targetReps}` : ""}
@@ -346,7 +346,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       return (
                         <div key={si} className="set-row-wrap">
                         <div className={s.done ? "set-row done" : "set-row"} role="group" aria-label={`Set ${label}`}>
-                          <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
+                          <span className={`set-label t-${s.tag}`}>{label}</span>
                           <span className="mono muted">{pv ? `${pv.weightKg ? `${kgToLiftUnit(pv.weightKg, unit)}×` : ""}${pv.reps}` : "–"}</span>
                           {b.method === "two-set" && (
                             <input
@@ -446,19 +446,14 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           ? `${b.name}${b.target ? ` · ${b.target}` : ""}`
           : `${b.name}${wt != null ? ` · ${kgToLiftUnit(wt, unit)} ${unit}` : ""}${s?.reps ?? s?.targetReps ? ` × ${s?.reps ?? s?.targetReps}` : ""}`;
         return (
-          <div className="up-next-bar" role="status">
-            <div className="up-next-text">
+          // One Done per set: the bar only says what's next and jumps to it (the set's own card has Done set).
+          <button type="button" className="up-next-bar" onClick={() => activeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <span className="up-next-text">
               <span className="eyebrow">Up next</span>
               <span className="up-next-what">{what}</span>
-            </div>
-            <button
-              className="check"
-              aria-label={`Done: ${what}`}
-              onClick={() => (b.type === "step" ? setBlock(up.block, { ...b, done: true }) : toggleSet(up.block, up.set!))}
-            >
-              <CheckIcon />
-            </button>
-          </div>
+            </span>
+            <span className="chev" aria-hidden="true">›</span>
+          </button>
         );
       })()}
       {rest && (
@@ -500,7 +495,7 @@ function PlateLine({ exerciseId, weight, unit }: { exerciseId: string; weight: n
   return (
     <div className="plate-line">
       <span className="mono muted">Per side</span>
-      <span className="plate-list">{r.plates.length ? platesText(r.plates) : "bar only"}{r.left ? ` · ${r.left} ${unit} can't be loaded` : ""}</span>
+      <span className="plate-list">{r.plates.length ? platesText(r.plates) : "bar only"}{r.left ? ` · ${r.left} ${unit} short of the total (no smaller plate)` : ""}</span>
       <button className="link-btn" onClick={toggle} aria-pressed={bar}>{bar ? `with ${barWeight} ${unit} bar` : "no bar"}</button>
     </div>
   );

@@ -103,7 +103,7 @@ export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today:
         pull?.state.method === "two-set"
           ? "2-Set"
           : bwMax(pull) != null && bwMax(dips) != null
-            ? `${bwMax(pull)} / ${bwMax(dips)}`
+            ? `${bwMax(pull)} / ${bwMax(dips)} reps`
             : bwMax(pull) != null
               ? `${bwMax(pull)} pull-ups`
               : bwMax(dips) != null
@@ -112,11 +112,11 @@ export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today:
       label: pull?.state.method === "two-set" ? "method unlocked" : "pull-up / dip max · goal 15 / 20",
     },
     { quality: "gymnastics", value: step ? STEP_NAME[step.toLowerCase()] ?? step : "", label: step === "test" ? "pull-up step: set at your test" : "pull-up step" },
-    { quality: "mobility", value: `${mobilityDays}/7`, label: "mobility days this week" },
+    { quality: "mobility", value: `${mobilityDays}/7 days`, label: "mobility days this week" },
     { quality: "power", value: "", label: "not in this block" },
-    { quality: "speed", value: bestPace ? pace(bestPace) : "", label: "best pace /mi · 4 wk" },
-    { quality: "cardio", value: weekRunMin ? String(Math.round(weekRunMin)) : "", label: "run minutes this week" },
-    { quality: "endurance", value: longest ? `${Math.round(longest * 10) / 10}` : "", label: "longest run (mi) · 4 wk" },
+    { quality: "speed", value: bestPace ? `${pace(bestPace)}/mi` : "", label: "best pace · 4 wk" },
+    { quality: "cardio", value: weekRunMin ? `${Math.round(weekRunMin)} min` : "", label: "running this week" },
+    { quality: "endurance", value: longest ? `${Math.round(longest * 10) / 10} mi` : "", label: "longest run · 4 wk" },
   ];
 }
 

@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-tidy",
+    date: "2026-12-05",
+    title: "Tidier numbers and words",
+    items: [
+      "Numbers read cleanly: 1,150 kcal, 183.4 lb (no long decimals), a real minus sign on changes, and \"% body fat\" everywhere.",
+      "Plan shows a daily routine once, with a strip for each day, and finished sessions open with ⋯.",
+      "In a workout, Up next jumps to the current set instead of being a second Done, and the last section is called Finisher.",
+      "Progress chips show their units, and Log counts lifts logged outside a workout by their sets.",
+    ],
+  },
+  {
     id: "2026-12-05-first-ten",
     date: "2026-12-05",
     title: "Easier to start",

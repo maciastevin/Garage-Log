@@ -1,3 +1,4 @@
+import { formatNum } from "../lib/units";
 import { DialogKeys } from "./DialogKeys";
 import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
@@ -132,7 +133,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
           <label className="calc-logs">
             <input type="checkbox" checked={useLogs} onChange={(e) => setUseLogs(e.target.checked)} />
             <span>
-              Use my logs: you maintain about <strong>{measured.tdee.toLocaleString()} kcal</strong> ({measured.intakeDays} days of meals, weight trend over {measured.spanDays} days).
+              Use my logs: you maintain about <strong>{formatNum(measured.tdee)} kcal</strong> ({measured.intakeDays} days of meals, weight trend over {measured.spanDays} days).
             </span>
           </label>
         )}
@@ -144,7 +145,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
             <div className="calc-big">
               <div>
                 <span className="eyebrow">Calories / day</span>
-                <span className="calc-num">{plan.kcal.toLocaleString()}</span>
+                <span className="calc-num">{formatNum(plan.kcal)}</span>
               </div>
               <div>
                 <span className="eyebrow">Protein / day</span>
@@ -161,7 +162,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
                   At {show(plan.lbPerWeek)} {s.weightUnit} a week, that's about <strong>{plan.weeks} weeks</strong>{plan.date ? `, around ${formatDay(plan.date, false)}` : ""}.
                 </li>
                 <li>
-                  Maintenance is about {plan.tdee.toLocaleString()} kcal ({plan.source === "logs" ? "from your logs" : `formula from lean mass, ${JOB_LABEL[job].toLowerCase()} job, ${days} training days`}).
+                  Maintenance is about {formatNum(plan.tdee)} kcal ({plan.source === "logs" ? "from your logs" : `formula from lean mass, ${JOB_LABEL[job].toLowerCase()} job, ${days} training days`}).
                   {plan.trimmed ? " The cut is capped at 25% below maintenance so training doesn't suffer." : ""}
                 </li>
               </ul>

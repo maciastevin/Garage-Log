@@ -519,3 +519,14 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .whats-this { display: block; }
 .whats-this .link-btn { font-size: var(--fs-sm); }
 .whats-this-text { display: block; margin: 0 0 8px; font-size: var(--fs-body-sm); color: var(--text-2); }
+
+/* Plan: routines as one row with a 7-day strip (src/screens/Plan.tsx) */
+.routines { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.routine { display: grid; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-body-sm); }
+.routine-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.routine-day { display: grid; place-items: center; gap: 0; min-height: 44px; padding: 2px 0; background: none; border: 1px solid transparent; border-radius: var(--radius-md); font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
+.routine-day.today { border-color: var(--text-2); color: var(--text); }
+.routine-day.done .routine-mark { color: var(--good); font-weight: 700; }
+.routine-day:disabled { opacity: 0.3; }
+.routine-mark { font-size: var(--fs-md); line-height: 1; }
+.row-end { display: inline-flex; align-items: center; gap: 4px; }

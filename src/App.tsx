@@ -81,7 +81,7 @@ function Shell() {
       {error && (
         <div className="banner" role="alert">
           <span>{error}</span>
-          <button className="link-btn" onClick={() => setError(null)}>Dismiss</button>
+          <button className="link-btn" onClick={() => setError(null)}>Hide</button>
         </div>
       )}
       <UpdateBanner />

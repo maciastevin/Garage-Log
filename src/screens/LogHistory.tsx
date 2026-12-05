@@ -10,7 +10,7 @@ import { StrengthCard } from "../components/StrengthCard";
 import { canRerun } from "../engine/plan";
 import { benchmark, clockText } from "../engine/benchmarks";
 import { localToday } from "../engine/dates";
-import { editedLiftKg, editedNumber, kgToLiftUnit, shownNumber } from "../lib/units";
+import { editedLiftKg, editedNumber, kgToLiftUnit, shownNumber, formatNum } from "../lib/units";
 import { checkMeal, checkRun, checkWeighIn, type Check } from "../engine/inputs";
 import { KG_PER_LB, KM_PER_MI, type LogEntry, type LogKind } from "../data/model";
 import { useData } from "../data/store";
@@ -141,20 +141,20 @@ function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg
   if (!meals.length && !weigh && !other.length) return null;
   const kcal = meals.reduce((t, m) => t + (m.kcal ?? 0), 0);
   const protein = meals.reduce((t, m) => t + (m.proteinG ?? 0), 0);
-  const weight = weigh?.weightLb != null ? (unit === "kg" ? `${(weigh.weightLb * 0.4536).toFixed(1)} kg` : `${weigh.weightLb} lb`) : "";
+  const weight = weigh?.weightLb != null ? (unit === "kg" ? `${formatNum(weigh.weightLb * KG_PER_LB, 1)} kg` : `${formatNum(weigh.weightLb, 1)} lb`) : "";
   return (
     <div className="day-summary">
       {weigh && (
         <button className="day-summary-row" onClick={() => onOpen("weigh-in")}>
           <span>Weigh-in</span>
-          <span className="mono muted">{weight}{weigh.bodyFatPct != null ? ` · ${weigh.bodyFatPct}% fat` : ""}</span>
+          <span className="mono muted">{weight}{weigh.bodyFatPct != null ? ` · ${formatNum(weigh.bodyFatPct, 1)}% body fat` : ""}</span>
           <span className="chev" aria-hidden="true">›</span>
         </button>
       )}
       {meals.length > 0 && (
         <button className="day-summary-row" onClick={() => onOpen("meal")}>
           <span>{meals.length} {meals.length === 1 ? "meal" : "meals"}</span>
-          <span className="mono muted">{kcal.toLocaleString("en-US")} kcal · {Math.round(protein)} g protein</span>
+          <span className="mono muted">{formatNum(kcal)} kcal · {Math.round(protein)} g protein</span>
           <span className="chev" aria-hidden="true">›</span>
         </button>
       )}
@@ -186,14 +186,14 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
     case "photo-set":
       return `Front, side and back photos in Google Drive${l.claudeNote ? " · Claude note" : ""}`;
     case "meal":
-      return [`${l.kcal ?? 0} kcal`, `${l.proteinG ?? 0} g protein`, l.carbsG != null ? `${l.carbsG} g carbs` : "", l.fatG != null ? `${l.fatG} g fat` : "", l.time ?? ""]
+      return [`${formatNum(l.kcal ?? 0)} kcal`, `${l.proteinG ?? 0} g protein`, l.carbsG != null ? `${l.carbsG} g carbs` : "", l.fatG != null ? `${l.fatG} g fat` : "", l.time ?? ""]
         .filter(Boolean)
         .join(" · ");
     case "weigh-in":
       return [
         l.weightLb ? showWeight(l.weightLb, s) : "",
-        l.bodyFatPct ? `${l.bodyFatPct}% body fat` : "",
-        l.waterPct ? `${l.waterPct}% water` : "",
+        l.bodyFatPct ? `${formatNum(l.bodyFatPct, 1)}% body fat` : "",
+        l.waterPct ? `${formatNum(l.waterPct, 1)}% water` : "",
         l.muscleMassLb ? `${showWeight(l.muscleMassLb, s)} muscle` : "",
         l.scale ? `on ${l.scale}` : "",
       ].filter(Boolean).join(" · ");

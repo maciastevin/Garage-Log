@@ -14,7 +14,7 @@ const AREAS: PlanItem["area"][] = ["Strength", "Run", "Mobility", "Morning", "Re
 const SECTIONS: { id: Step["section"]; label: string }[] = [
   { id: "warmup", label: "Warm up" },
   { id: "main", label: "Main" },
-  { id: "finish", label: "Finish" },
+  { id: "finish", label: "Finisher" },
 ];
 
 const sid = () => `s${Math.random().toString(36).slice(2, 8)}`;

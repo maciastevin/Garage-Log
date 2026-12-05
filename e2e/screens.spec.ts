@@ -17,7 +17,7 @@ test("Start workout: Done all, plates per side, finish saves the lift", async ({
   await seed(page, { settings, items: legDay, exercises: hack });
   await page.goto("/");
   await page.getByRole("button", { name: "Start workout" }).click();
-  await page.getByRole("button", { name: "Done all" }).first().click();
+  await page.getByRole("button", { name: "Mark all done" }).first().click();
   await expect(page.locator(".plate-line")).toContainText("Per side");
   const act = page.locator(".active-set");
   for (let k = 0; k < 6 && (await act.count()); k++) {
@@ -59,9 +59,9 @@ test("Settings shows the version and a clean data check", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText(/^Version /)).toBeVisible();
-  // Settings is grouped and closed by default; the data check lives under Connections & backup.
+  // Settings is grouped and closed by default; the data check lives under Connections and backup.
   await expect(page.getByText(/All clear/)).toBeHidden();
-  await page.locator(".settings-group-title", { hasText: "Connections & backup" }).click();
+  await page.locator(".settings-group-title", { hasText: "Connections and backup" }).click();
   await expect(page.getByText(/All clear/)).toBeVisible();
 });
 

@@ -247,7 +247,7 @@ export function StrengthCard({
       ) : (
         <div className="actions">
           <button className={emphasize ? "primary" : undefined} onClick={openQuick}>
-            {p.kind === "find" ? "Log weight" : p.kind === "test" ? "Log test" : "Log sets"}
+            {p.kind === "test" ? "Log max test" : "Log lifts"}
           </button>
         </div>
       )}

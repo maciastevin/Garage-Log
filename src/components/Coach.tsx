@@ -13,7 +13,7 @@ import { adviceFor, easyModeOn, painPattern, readinessOn, type Feel, type Pain, 
 import { mileageRamp } from "../engine/runs";
 import { recoveryNote, sleepChip } from "../engine/recovery";
 import { missedSessions, shiftFromMissed } from "../engine/week";
-import { kgToLiftUnit, liftToKg, showDistance } from "../lib/units";
+import { kgToLiftUnit, liftToKg, showDistance, formatNum } from "../lib/units";
 import "./Coach.css";
 
 /** Coaching cards (audit R2–R6, R10): readiness, easy mode, back on track, weekly check-in, load, benchmarks. */
@@ -221,7 +221,7 @@ export function BackOnTrackCard({ today }: { today: string }) {
           <button className="link-btn" disabled={busy} onClick={() => actions.updateItem(missed[0].id, { status: "done", doneAt: `${missed[0].start}T18:00:00.000Z` })}>I did it, just didn't log it</button>
         )}
         <button className="link-btn" onClick={() => setEasy(true)}>Not feeling 100%</button>
-        <button className="link-btn" onClick={() => setHidden(true)}>Not now</button>
+        <button className="link-btn" onClick={() => setHidden(true)}>Hide</button>
       </div>
       {easy && <EasyModeSheet date={today} onClose={() => setEasy(false)} />}
     </article>
@@ -247,7 +247,7 @@ export function CheckInCard({ today }: { today: string }) {
   const summary = [
     tally.planned ? `${tally.done}/${tally.planned} sessions` : null,
     c.weightChange != null ? `weight ${sw(c.weightChange)} (goal ${c.goalChange != null ? sw(c.goalChange) : "–"})` : "no weight trend",
-    c.intakeAvg != null ? `${c.intakeAvg} kcal avg over ${c.intakeDays} days` : "no meals logged",
+    c.intakeAvg != null ? `${formatNum(c.intakeAvg)} kcal avg over ${c.intakeDays} days` : "no meals logged",
   ].filter(Boolean).join(", ");
 
   async function decide(decision: "accept" | "keep" | "claude") {
@@ -279,8 +279,8 @@ export function CheckInCard({ today }: { today: string }) {
       <div className="checkin-stats">
         {tally.planned > 0 && <Stat label="Sessions" value={`${tally.done}/${tally.planned}`} note={weekOnPlan(tally) ? "on plan" : "a light week"} />}
         <Stat label="Weight trend" value={c.weightChange != null ? sw(c.weightChange) : "–"} note={c.goalChange != null ? `goal ${sw(c.goalChange)}` : c.weightNow != null ? w(c.weightNow) : undefined} />
-        <Stat label="Avg intake" value={c.intakeAvg != null ? c.intakeAvg.toLocaleString() : "–"} note={`${c.intakeDays}/7 days logged`} />
-        <Stat label="Target" value={c.currentKcal != null ? c.currentKcal.toLocaleString() : "–"} note={c.proposedKcal != null ? `→ ${c.proposedKcal.toLocaleString()}` : "no change"} />
+        <Stat label="Avg intake" value={c.intakeAvg != null ? formatNum(c.intakeAvg) : "–"} note={`${c.intakeDays}/7 days logged`} />
+        <Stat label="Target" value={c.currentKcal != null ? formatNum(c.currentKcal) : "–"} note={c.proposedKcal != null ? `→ ${formatNum(c.proposedKcal)}` : "no change"} />
       </div>
       <p className="coach-why">{c.reason}</p>
       {/* An if-then plan for the week ahead: the busy day is decided now, not in the moment. */}
@@ -289,7 +289,7 @@ export function CheckInCard({ today }: { today: string }) {
         <input value={ifThen} onChange={(e) => setIfThen(e.target.value)} maxLength={140} placeholder="If work runs late, I'll do the short version at 6 pm" />
       </label>
       <div className="actions">
-        {c.proposedKcal != null && <button disabled={busy} onClick={() => decide("accept")}>Use {c.proposedKcal.toLocaleString()} kcal</button>}
+        {c.proposedKcal != null && <button disabled={busy} onClick={() => decide("accept")}>Use {formatNum(c.proposedKcal)} kcal</button>}
         <button disabled={busy} className={c.proposedKcal != null ? "link-btn" : undefined} onClick={() => decide("keep")}>Keep {c.proposedKcal != null ? "current" : "targets"}</button>
         <button disabled={busy} className="link-btn" onClick={() => decide("claude")}>Ask Claude</button>
       </div>

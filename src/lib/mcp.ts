@@ -59,7 +59,7 @@ export async function exportToDrive(
   if (!settings.drive) {
     const rows = [SHEET_HEADER, ...logsToRows(logs, settings.weightUnit)];
     const res = await mcp.callTool(DRIVE, "create_file", {
-      title: "Garage Log — training log",
+      title: "Garage Log: training log",
       textContent: toCsv(rows),
       contentMimeType: "text/csv",
     });

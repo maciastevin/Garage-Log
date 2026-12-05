@@ -8,3 +8,5 @@
 .quality-chip-num { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Body: one sentence per trend */
 .trend-sentence { margin: 2px 0 8px; font-size: var(--fs-md); color: var(--text); }
+/* Scroll cue: the strips fade at the right edge, so a clipped chip reads as "more this way". */
+.quality-strip, .goals-strip { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }

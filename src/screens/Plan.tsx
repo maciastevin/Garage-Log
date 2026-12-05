@@ -4,7 +4,7 @@ import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localDayOf, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
 import { doneOn } from "./Today";
 import type { PlanItem } from "../data/model";
-import { moveSession, swapSessions, weekBalance, balanceShares } from "../engine/plan";
+import { moveSession, skippedOn, swapSessions, weekBalance, balanceShares } from "../engine/plan";
 import { QUALITIES, type Quality } from "../engine/qualities";
 import { CloseIcon } from "../components/Icons";
 import { ClaudeLabel, Tags } from "../components/Brand";
@@ -66,7 +66,9 @@ export default function Plan() {
         <BalanceBar minutes={balance.minutes} total={balance.total} target={weekPhase?.targetMix} />
         <div className="plan-tools">
           <button onClick={() => setProgram(true)}>Change program</button>
-          <button onClick={() => setCopying(!copying)} aria-expanded={copying}>Copy to next week</button>
+          {state.items.some((i) => i.kind === "session" && i.start >= week && i.start <= addDays(week, 6) && i.end <= addDays(week, 6)) && (
+            <button onClick={() => setCopying(!copying)} aria-expanded={copying}>Copy this week to the next</button>
+          )}
         </div>
         {copying && <CopyWeek week={week} onDone={() => setCopying(false)} />}
         {!state.items.some((i) => i.kind === "session") && (
@@ -85,7 +87,7 @@ export default function Plan() {
                   <ul>
                     {sessions.map((s) => {
                       const done = doneOn(s, d, state.logs);
-                      const skipped = s.status === "skipped";
+                      const skipped = skippedOn(s, d);
                       return (
                         <li key={s.id} className={done || skipped ? "done" : ""}>
                           <span className="day-session">
@@ -323,7 +325,8 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
   const others = state.items.filter(
     (i) => i.kind === "session" && i.id !== item.id && i.start === i.end && i.start >= week[0] && i.start <= week[6] && i.status !== "done"
   );
-  const skipped = item.status === "skipped";
+  const skipped = skippedOn(item, day);
+  const dayOnly = multi && item.status !== "skipped";
   const done = async (p: Promise<unknown>) => {
     await p;
     onClose();
@@ -341,8 +344,27 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
         <button className="primary big" style={{ width: "100%", margin: "8px 0 4px" }} onClick={onEdit}>Edit session</button>
         {skipped ? (
           <div className="actions">
-            <button className="primary" onClick={() => done(actions.updateItem(item.id, { status: "todo" }))}>Restore</button>
+            <button
+              onClick={() =>
+                done(
+                  dayOnly
+                    ? actions.updateItem(item.id, { skippedDays: (item.skippedDays ?? []).filter((x) => x !== day) })
+                    : actions.updateItem(item.id, { status: "todo" })
+                )
+              }
+            >
+              {dayOnly ? `Restore ${formatDay(day, false)}` : "Restore"}
+            </button>
           </div>
+        ) : multi ? (
+          // A routine runs every day of the block: skip one day; moving or skipping the block is a plan change.
+          <>
+            <p className="muted">This routine runs {formatDay(item.start, false)} – {formatDay(item.end, false)}.</p>
+            <h3 className="sub">Skip</h3>
+            <button className="danger" onClick={() => done(actions.updateItem(item.id, { skippedDays: [...new Set([...(item.skippedDays ?? []), day])] }))}>
+              Skip {formatDay(day, false)} only
+            </button>
+          </>
         ) : (
           <>
             <h3 className="sub">Move</h3>

@@ -29,7 +29,7 @@ export function weekBalance(items: PlanItem[], weekStart: string, sessionExercis
   for (let d = 0; d < 7; d++) {
     const day = addDays(weekStart, d);
     for (const s of items) {
-      if (s.kind !== "session" || s.status === "skipped" || !inRange(day, s.start, s.end)) continue;
+      if (s.kind !== "session" || skippedOn(s, day) || !inRange(day, s.start, s.end)) continue;
       const qs = itemQualities(s, s.area === "Strength" ? sessionExercises(s) : []);
       if (!qs.length) continue;
       const each = sessionMinutes(s) / qs.length;
@@ -226,4 +226,9 @@ export function canRerun(log: LogEntry, exercise: Exercise | undefined, logs: Lo
 
 function sameState(a: ExerciseState, b: ExerciseState): boolean {
   return JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort());
+}
+
+/** A session counts as skipped on `day`: skipped as a whole, or that one day of a multi-day routine. */
+export function skippedOn(item: PlanItem, day: string): boolean {
+  return item.status === "skipped" || !!item.skippedDays?.includes(day);
 }

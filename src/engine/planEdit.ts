@@ -69,6 +69,7 @@ export function copyWeek(items: PlanItem[], week: string): { creates: PlanItem[]
     const copy: PlanItem = { ...s, id: nextWeekId(s.id, start), start, end: addDays(s.end, 7), status: "todo", results: "" };
     delete copy.doneAt;
     delete (copy as Partial<PlanItem>).skippedBy;
+    delete (copy as Partial<PlanItem>).skippedDays;
     return copy;
   });
   const keep = new Set(creates.map((c) => c.id));

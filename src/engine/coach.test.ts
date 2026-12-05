@@ -251,6 +251,10 @@ describe("back on track", () => {
       { id: "e", patch: { start: "2026-12-10", end: "2026-12-10" } },
     ]);
   });
+  it("one miss never stacks two workouts on a day", () => {
+    const busyToday = [item("b", "2026-12-04"), item("t", "2026-12-05"), item("u", "2026-12-06")];
+    expect(shiftFromMissed(busyToday, "2026-12-05")).toEqual([{ id: "b", patch: { start: "2026-12-07", end: "2026-12-07" } }]);
+  });
   it("one miss moves only that session; benchmark days never move", () => {
     const one = [item("b", "2026-12-04"), item("e", "2026-12-07"), item("bm", "2026-12-08", { title: "Benchmark day" })];
     expect(shiftFromMissed(one, "2026-12-05")).toEqual([{ id: "b", patch: { start: "2026-12-05", end: "2026-12-05" } }]);

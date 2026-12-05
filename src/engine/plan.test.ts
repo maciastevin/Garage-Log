@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Goal, LogEntry, PlanItem } from "../data/model";
 import { applyStrength, defaultExercises } from "./session";
-import { canRerun, goalProgress, moveSession, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, swapSessions, weekBalance } from "./plan";
+import { canRerun, goalProgress, moveSession, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
 import type { Exercise } from "./types";
 
 const item = (p: Partial<PlanItem>): PlanItem => ({
@@ -106,5 +106,20 @@ describe("pull-up step headline", () => {
     const pull = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", variation: "Your ladder step: band-assisted, negatives (5 s down) or full", testedMax: null, repsPerSet: null, needsRetest: false } } as never;
     const g = qualityHeadlines([], [pull], "2026-12-02").find((h) => h.quality === "gymnastics")!;
     expect(g.value).toBe("Test first");
+  });
+});
+
+describe("skipping one day of a routine", () => {
+  const routine = { id: "m", kind: "session", area: "Morning", title: "Morning 15", start: "2026-11-30", end: "2026-12-27", status: "todo", owner: "me", detail: "", results: "", minutes: 15, skippedDays: ["2026-12-07"] } as PlanItem;
+  it("skips only that day", () => {
+    expect(skippedOn(routine, "2026-12-07")).toBe(true);
+    expect(skippedOn(routine, "2026-12-08")).toBe(false);
+    expect(skippedOn({ ...routine, status: "skipped" }, "2026-12-08")).toBe(true);
+  });
+  it("the week's balance drops that day only", () => {
+    const full = weekBalance([{ ...routine, skippedDays: [] }], "2026-12-07", () => []).total;
+    const less = weekBalance([routine], "2026-12-07", () => []).total;
+    expect(full - less).toBeGreaterThan(0);
+    expect(less).toBeGreaterThan(0);
   });
 });

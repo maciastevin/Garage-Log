@@ -131,7 +131,10 @@ function Group({ title, hint, children }: { title: string; hint: string; childre
 
 function VariantPicker({ ex, onSave }: { ex: Exercise; onSave: (e: Exercise) => void }) {
   const { state } = useData();
-  const others = state.exercises.filter((x) => x.id !== ex.id && x.movement === ex.movement);
+  // Garage swaps: bodyweight lifts or ones named for the garage (no machines), and not something already used as a gym lift elsewhere.
+  const others = state.exercises.filter(
+    (x) => x.id !== ex.id && x.movement === ex.movement && (x.state.method === "bodyweight" || /garage/i.test(x.name)) && !x.variants?.garage
+  );
   if (!others.length) return null;
   return (
     <label className="set">

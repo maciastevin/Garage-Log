@@ -56,7 +56,10 @@ export function missedSessions(items: PlanItem[], today: string, days = 7): Plan
 export function shiftFromMissed(items: PlanItem[], today: string): { id: string; patch: Partial<PlanItem> }[] {
   const missed = missedSessions(items, today, 14).filter((i) => !isBenchmark(i));
   if (!missed.length) return [];
-  if (missed.length === 1) return [{ id: missed[0].id, patch: { start: today, end: today } }];
+  if (missed.length === 1) {
+    const d = freeDayFrom(items, today, missed[0].id);
+    return [{ id: missed[0].id, patch: { start: d, end: d } }];
+  }
   const first = missed[0].start;
   const by = Math.round((Date.parse(today) - Date.parse(first)) / 86_400_000);
   return items
@@ -66,3 +69,18 @@ export function shiftFromMissed(items: PlanItem[], today: string): { id: string;
 
 /** Benchmark (R2) days are fixed points: they don't move when the plan shifts. */
 export const isBenchmark = (i: PlanItem) => /benchmark/i.test(i.title);
+
+/**
+ * The first day from `from` (within two weeks) with no other single-day training session, so moving a missed
+ * session never stacks two workouts on one day. Routines (Morning, Review) don't count as training.
+ */
+export function freeDayFrom(items: PlanItem[], from: string, except?: string): string {
+  for (let i = 0; i < 14; i++) {
+    const d = addDays(from, i);
+    const busy = items.some(
+      (x) => x.id !== except && x.kind === "session" && x.start === d && x.end === d && x.status !== "skipped" && x.area !== "Morning" && x.area !== "Review"
+    );
+    if (!busy) return d;
+  }
+  return from;
+}

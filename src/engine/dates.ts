@@ -48,3 +48,11 @@ export function phaseProgress(start: string, end: string, date: string): string 
   const day = daysBetween(start, date) + 1;
   return total % 7 === 0 ? `week ${Math.ceil(day / 7)} of ${total / 7}` : `day ${day} of ${total}`;
 }
+
+/**
+ * Where a day sits against today, for logging: workouts start only today; a past day logs only after a confirm
+ * (it changes the next weights); a future day can't log, only move its session to today.
+ */
+export function dayRole(date: string, today: string): "today" | "past" | "future" {
+  return date === today ? "today" : date < today ? "past" : "future";
+}

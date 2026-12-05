@@ -55,6 +55,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Barseagle: a missed session moves to the next day; never log a skip. From the first missed session (app rule: "never miss twice"; it used to wait for 3), Today offers to pick up: one open session gets a calm "still open" card with "Do it today" (moves only that session to today; the rest of the plan stays) and "I did it, just didn't log it"; 2+ get "Pick up from today": the first missed session moves to today and every later open session shifts by the same days (spacing kept; races, routines, the weekly review and benchmark days stay put, so benchmark comparisons keep their spacing).
 
 ## Logging (app rules)
+- Workouts log on the day they're done. Today: Start workout. A future day: no Start, no Mark done, no run log; a single-day session offers "Move to today". A past day: "Log it for <day>" asks first, since it sets the next weights. Log's add form can't pick a future date.
+- One way to log a planned or unplanned lift today: the workout screen (readiness, rest, test and reps-in-reserve guards). The short per-lift form stays only for past days and Log's add form; there a max test needs reps above 0 and a blank "left in tank" counts reps past the target as reserve.
 - Finishing a workout where no lift would save a result (no set has reps) asks first: "No lifts will be logged". A max-test set can't be ticked without its reps. Discard asks once more before deleting.
 - Editing a logged lift keeps the stored kg unless the weight text was changed (no drift from converting to lb and back).
 - Deleting a Garmin-imported run remembers its Garmin id (the last 200), so the next sync doesn't bring it back.

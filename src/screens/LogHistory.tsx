@@ -307,7 +307,7 @@ function AddEntry({ onDone }: { onDone: () => void }) {
     <article className="card">
       <div className="row-between">
         <h2 style={{ fontSize: "var(--fs-xl)" }}>Add an entry</h2>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" style={{ width: "auto" }} />
+        <input type="date" value={date} max={localToday()} onChange={(e) => e.target.value && setDate(e.target.value > localToday() ? localToday() : e.target.value)} aria-label="Date" style={{ width: "auto" }} />
       </div>
       <div className="chips-row">
         {kinds.map(([k, label]) => (
@@ -354,7 +354,6 @@ function AddEntry({ onDone }: { onDone: () => void }) {
               key={ex.id}
               exercise={ex}
               forceTest={false}
-              sound={state.settings.restSound}
               unit={state.settings.weightUnit}
               loggedToday={null}
               onSave={(k, sets, note) => actions.logStrength({ exercise: ex, kind: k, sets, date, note })}

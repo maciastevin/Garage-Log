@@ -1,3 +1,4 @@
+import { DialogKeys } from "../components/DialogKeys";
 import { TrendChart } from "../components/Charts";
 import { PhotosSection } from "../components/Photos";
 import { CloseIcon } from "../components/Icons";
@@ -38,6 +39,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Body">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Scale · 7-day averages</p>

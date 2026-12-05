@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
@@ -131,6 +132,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Posture check">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Body · alignment</p>
@@ -308,6 +310,7 @@ function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
 
   return (
     <div className="overlay posture-compare" role="dialog" aria-modal="true" aria-label="Compare posture checks">
+        <DialogKeys onClose={onClose} />
       {show3d && (
         <Body3D
           views={wa}

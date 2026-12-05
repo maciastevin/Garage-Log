@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
 import { useData } from "../data/store";
@@ -43,6 +44,7 @@ export function ProgramSheet({ week, onClose }: { week: string; onClose: () => v
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Change program">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">{phase?.title ?? "Plan"}</p>

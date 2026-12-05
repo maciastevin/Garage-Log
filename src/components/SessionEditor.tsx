@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
 import type { PlanItem, Step } from "../data/model";
@@ -97,6 +98,7 @@ export function SessionEditor({ item, date, onClose }: { item?: PlanItem; date?:
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label={creating ? "Add a session" : `Edit ${item.title}`}>
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">{creating ? "New session" : "Edit session"}</p>

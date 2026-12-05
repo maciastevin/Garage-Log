@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
 import { KG_PER_LB } from "../data/model";
@@ -71,6 +72,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Work out my targets">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Targets</p>

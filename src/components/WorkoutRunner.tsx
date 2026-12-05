@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/store";
 import { exerciseRecords, liftResult, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
@@ -166,6 +167,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     const block = blockCount(state.items, w.date);
     return (
       <div className="overlay" role="dialog" aria-modal="true" aria-label="Workout summary">
+        <DialogKeys onClose={onClose} />
         <header className="overlay-head">
           <div>
             <p className="eyebrow">Workout done</p>
@@ -209,6 +211,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
 
   return (
     <div className="overlay workout" role="dialog" aria-modal="true" aria-label={`${w.title} workout`}>
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head wk-head">
         <div className="wk-head-main">
           <span className="wk-clock" aria-label={`Elapsed ${clock(elapsed)}`}>{clock(elapsed)}</span>

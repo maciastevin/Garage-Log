@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useState } from "react";
 import { APP_VERSION, BUILD_TIME, RELEASES, type Release } from "../data/changelog";
 import { CloseIcon } from "./Icons";
@@ -92,7 +93,8 @@ export function WhatsNew() {
   };
   return (
     <div className="whats-new-scrim" onClick={close}>
-      <div className="whats-new" role="dialog" aria-label="What's new" onClick={(e) => e.stopPropagation()}>
+      <div className="whats-new" role="dialog" aria-modal="true" aria-label="What's new" onClick={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={close} />
         <div className="row-between">
           <p className="eyebrow">What's new · {latest.date}</p>
           <button className="icon-btn" onClick={close} aria-label="Close"><CloseIcon /></button>

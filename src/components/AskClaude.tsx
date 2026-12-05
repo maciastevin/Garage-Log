@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../data/store";
 import { CloseIcon } from "./Icons";
@@ -35,6 +36,7 @@ export function AskClaudeSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className="menu-scrim" onClick={onClose}>
       <form className="ask-sheet" role="dialog" aria-modal="true" aria-label="Note for Claude" onClick={(e) => e.stopPropagation()} onSubmit={send}>
+        <DialogKeys onClose={onClose} />
         <div className="row-between">
           <h2>Note for Claude</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>

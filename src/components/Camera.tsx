@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CloseIcon } from "./Icons";
 
@@ -94,6 +95,7 @@ export function CameraSheet({
 
   return (
     <div className="overlay camera-sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}

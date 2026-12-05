@@ -5,6 +5,7 @@
 - Data: `src/data/backend.ts` picks the artifact's shared db (`claude.use("db")`) when hosted in Claude, else
   localStorage (`garage-log:v2:<collection>`) for `npm run dev`. Collections: items, requests, activity,
   exercises, logs, settings (doc `app`). Shapes in `src/data/model.ts`.
+- Look and feel: follow `DESIGN.md` (colours, type, components, copy, accessibility). If code and DESIGN.md disagree, fix one of them in the same commit.
 - Keep training rules in `src/engine/` as pure functions with tests. UI must not re-implement rules.
 - Any change to a rule: update `docs/barseagle-rules.md` and the tests in the same commit.
 - Before committing: `npm test` and `npm run build` must pass.

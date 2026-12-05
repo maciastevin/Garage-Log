@@ -47,16 +47,22 @@ export function missedSessions(items: PlanItem[], today: string, days = 7): Plan
 }
 
 /**
- * Pick up where you left off: every open single-day session from the first missed one onward moves later by
- * the days since it, so the first missed session lands today and the order (and rest days) stay the same.
- * Milestones (races) and multi-day routines don't move. Returns plan updates.
+ * Pick up where you left off. One missed session: only that session moves to today (one miss changes nothing else).
+ * Two or more: every open single-day session from the first missed one onward moves later by the days since it,
+ * so the first missed session lands today and the order (and rest days) stay the same.
+ * Milestones (races), multi-day routines and benchmark days don't move: benchmarks keep their dates so the
+ * comparisons stay on the same spacing. Returns plan updates.
  */
 export function shiftFromMissed(items: PlanItem[], today: string): { id: string; patch: Partial<PlanItem> }[] {
-  const missed = missedSessions(items, today, 14);
+  const missed = missedSessions(items, today, 14).filter((i) => !isBenchmark(i));
   if (!missed.length) return [];
+  if (missed.length === 1) return [{ id: missed[0].id, patch: { start: today, end: today } }];
   const first = missed[0].start;
   const by = Math.round((Date.parse(today) - Date.parse(first)) / 86_400_000);
   return items
-    .filter((i) => i.kind === "session" && i.start === i.end && i.start >= first && i.status !== "done" && i.status !== "skipped" && i.area !== "Morning" && i.area !== "Review")
+    .filter((i) => i.kind === "session" && i.start === i.end && i.start >= first && i.status !== "done" && i.status !== "skipped" && i.area !== "Morning" && i.area !== "Review" && !isBenchmark(i))
     .map((i) => ({ id: i.id, patch: { start: addDays(i.start, by), end: addDays(i.end, by) } }));
 }
+
+/** Benchmark (R2) days are fixed points: they don't move when the plan shifts. */
+export const isBenchmark = (i: PlanItem) => /benchmark/i.test(i.title);

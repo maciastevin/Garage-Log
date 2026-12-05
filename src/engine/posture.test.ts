@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, BIG_TOE_OFFSET_DEG, bodyFromLandmarks, DRILLS, feetFindings, floorTilt, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
+import { analyzePosture, BIG_TOE_OFFSET_DEG, FEET_UNSEEN, rotatePoint, bodyFromLandmarks, DRILLS, feetFindings, floorTilt, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -19,6 +19,7 @@ function side(over: Partial<Body> = {}): Body {
     nose: p(540, 100), lEar: p(500, 100), rEar: p(500, 100, 0.2),
     lShoulder: p(500, 220), rShoulder: p(505, 220, 0.2), lHip: p(500, 520), rHip: p(505, 520, 0.2),
     lKnee: p(505, 760), rKnee: p(505, 760, 0.2), lAnkle: p(495, 1000), rAnkle: p(495, 1000, 0.2),
+    lHeel: p(470, 1010), lFoot: p(600, 1010),
     ...over,
   };
 }
@@ -193,5 +194,37 @@ describe("posture: feet", () => {
     expect(feetFindings({ left: { arch: "neutral", heel: "in" }, right: { arch: "neutral", heel: "out" } }).map((x) => [x.key, x.severity])).toEqual([["archLow", "mild"], ["archHigh", "mild"]]);
     for (const k of ["archLow", "archHigh", "footOut", "footIn"] as const) expect(DRILLS[k].drills.length).toBeGreaterThan(2);
     expect(limitText("footOut")).toMatch(/18/);
+  });
+});
+
+describe("posture: no grading without a level floor", () => {
+  it("too much tilt: nothing graded, so nothing can be saved", () => {
+    const r = analyzePosture(side({ lHeel: p(470, 980), lFoot: p(600, 1010) }), "side");
+    expect(r.findings).toEqual([]);
+    expect(r.warnings[0]).toMatch(/too much to correct/);
+  });
+  it("feet not seen: nothing graded, asks to step back", () => {
+    const r = analyzePosture(side({ lHeel: undefined, lFoot: undefined }), "side");
+    expect(r.findings).toEqual([]);
+    expect(r.warnings).toContain(FEET_UNSEEN);
+  });
+});
+
+describe("posture: lines on a tilted photo", () => {
+  it("rotatePoint undoes rotateBody", () => {
+    const b = front();
+    const turned = rotateBody(b, 4);
+    const cx = (b.lAnkle.x + b.rAnkle.x) / 2, cy = (b.lAnkle.y + b.rAnkle.y) / 2;
+    const back = rotatePoint(turned.nose, 4, cx, cy);
+    expect(back.x).toBeCloseTo(b.nose.x, 6);
+    expect(back.y).toBeCloseTo(b.nose.y, 6);
+  });
+  it("the plumb line follows the tilted photo, not the levelled body", () => {
+    const tilted = rotateBody(front({ lHeel: p(560, 1030), rHeel: p(440, 1030) }), -4);
+    const r = analyzePosture(tilted, "front");
+    expect(r.cameraTilt).toBeCloseTo(4, 0);
+    const plumb = r.guides.find((g) => g.kind === "plumb")!;
+    const lean = (Math.atan2(plumb.b.x - plumb.a.x, plumb.a.y - plumb.b.y) * 180) / Math.PI;
+    expect(Math.abs(lean)).toBeCloseTo(4, 0);
   });
 });

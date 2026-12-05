@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import { addDays } from "./dates";
-import { dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed } from "./body";
+import { dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, weekChange } from "./body";
 import { itemQualities, logQualities } from "./qualities";
 import type { Exercise } from "./types";
 
@@ -126,5 +126,18 @@ describe("which scale", () => {
       { date: "2026-12-03", from: "Bathroom", to: "Gym InBody" },
       { date: "2026-12-04", from: "Gym InBody", to: "bathroom" },
     ]);
+  });
+});
+
+describe("weekChange", () => {
+  const d = (date: string, value: number) => ({ date, value });
+  it("compares this week's average with last week's", () => {
+    expect(weekChange([d("2026-11-26", 200), d("2026-11-27", 200), d("2026-12-03", 198), d("2026-12-04", 198)], "2026-12-04")).toBe(-2);
+  });
+  it("is null when the latest weigh-in is stale", () => {
+    expect(weekChange([d("2026-11-01", 200), d("2026-11-20", 198)], "2026-12-04")).toBeNull();
+  });
+  it("is null when there's no weigh-in near a week ago", () => {
+    expect(weekChange([d("2026-10-01", 205), d("2026-12-03", 198)], "2026-12-04")).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ import { PACES, measuredTdee } from "./targets";
  * Proposal rules (adaptive, like MacroFactor's): with measured maintenance, target = maintenance minus the
  * pace's deficit; without it, nudge by 100 kcal when the loss is under half or over 1.5× the pace.
  * A change is never more than 200 kcal a week, and nothing changes while intake is far off the target
- * (hit the target first). Rounded to 25 kcal.
+ * (hit the target first). Intake = the 7 days before today (today is still being logged). Rounded to 25 kcal.
  */
 
 export const MAX_STEP = 200;
@@ -38,9 +38,10 @@ export function weeklyCheckIn(logs: LogEntry[], settings: Settings, today: strin
   const calc = settings.targets?.calc;
   const goalChange = now && calc ? -Math.round(now.value * PACES[calc.pace] * 10) / 10 : null;
 
-  const from = addDays(today, -6);
+  // The 7 finished days before today: today is still being logged, and a half-logged day reads as a low one.
+  const from = addDays(today, -7), to = addDays(today, -1);
   const days = new Map<string, number>();
-  for (const l of logs) if (l.kind === "meal" && l.kcal && l.date >= from && l.date <= today) days.set(l.date, (days.get(l.date) ?? 0) + l.kcal);
+  for (const l of logs) if (l.kind === "meal" && l.kcal && l.date >= from && l.date <= to) days.set(l.date, (days.get(l.date) ?? 0) + l.kcal);
   const intakeDays = days.size;
   const intakeAvg = intakeDays ? Math.round([...days.values()].reduce((a, b) => a + b, 0) / intakeDays) : null;
   const currentKcal = settings.targets?.kcal ?? null;

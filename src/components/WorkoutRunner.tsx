@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/store";
-import { exerciseRecords, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
+import { exerciseRecords, liftResult, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
 import { beep, unlockAudio } from "../lib/sound";
 import { kgToLiftUnit, liftToKg } from "../lib/units";
 import { HowLink } from "./HowLink";
@@ -33,6 +33,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const [summary, setSummary] = useState<{ lift: string; outcome: string; bests: string[] }[] | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [confirmFinish, setConfirmFinish] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [needReps, setNeedReps] = useState<string | null>(null);
   const [effort, setEffort] = useState<number | undefined>(initial.effort);
   // D4: a failed save shows on screen and retries, instead of failing silently.
   const [unsaved, setUnsaved] = useState(false);
@@ -86,6 +88,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   }, [rest, restLeft, state.settings.restSound]);
 
   const prog = progressOf(w);
+  const lifts = w.blocks.filter((b): b is WorkoutLift => b.type === "lift");
+  // A routine with lifts where none would save a result: say so before finishing.
+  const logsNothing = lifts.length > 0 && lifts.every((b) => liftResult(b) == null);
   const up = nextUp(w);
   const upKey = up ? `${up.block}:${up.set ?? "s"}` : "";
   const activeRef = useRef<HTMLDivElement | null>(null);
@@ -103,6 +108,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     const s = b.sets[si];
     const done = !s.done;
     const reps = done && s.reps == null ? s.targetReps : s.reps;
+    // A max test has no target: ticking it without reps would save nothing, so ask for the number first.
+    if (done && reps == null && s.tag === "test") {
+      setNeedReps(`${i}:${si}`);
+      return;
+    }
+    setNeedReps(null);
     const sets = b.sets.map((x, j) => (j === si ? { ...x, done, reps } : x));
     setBlock(i, { ...b, sets });
     if (done && (reps ?? 0) > 0) {
@@ -137,6 +148,10 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   }
 
   async function discard() {
+    if (!confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
     await actions.discardWorkout(w.id);
     onClose();
   }
@@ -200,7 +215,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           <span className="wk-title">{w.title} · {prog.done}/{prog.total}</span>
           {unsaved && <span className="unsaved-chip" role="status">Not saved · retrying</span>}
         </div>
-        <button className="wk-finish" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total ? setConfirmFinish(true) : finish())}>Finish</button>
+        <button className="wk-finish" disabled={finishing || prog.done === 0} onClick={() => (prog.done < prog.total || logsNothing ? setConfirmFinish(true) : finish())}>Finish</button>
         <button className="icon-btn" onClick={onClose} aria-label="Close (keeps your progress)"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll workout-body">
@@ -299,6 +314,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                             <button className="primary big done-set" onClick={() => toggleSet(i, si)}>
                               <CheckIcon /> Done set
                             </button>
+                            {needReps === `${i}:${si}` && <p className="need-reps" role="alert">Type your reps first: a max test needs the number you got.</p>}
                           </div>
                         );
                       }
@@ -329,9 +345,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                           <button className={s.done ? "check on" : "check"} aria-pressed={s.done} aria-label={s.done ? `Undo set ${label}` : `Done: set ${label}`} onClick={() => toggleSet(i, si)}>
                             <CheckIcon />
                           </button>
-                          {s.done && (lastWork || (b.method === "two-set" && (s.tag === "work" || s.tag === "extra"))) && (
+                          {((lastWork && b.method === "bodyweight") || (s.done && (lastWork || (b.method === "two-set" && (s.tag === "work" || s.tag === "extra"))))) && (
                             <div className="rir-chips" role="group" aria-label={`Set ${label}: reps left in the tank`}>
-                              <span className="mono muted">Left in tank</span>
+                              <span className="mono muted">{lastWork && b.method === "bodyweight" && s.rir == null ? "Left in tank (2+ adds a rep)" : "Left in tank"}</span>
                               {[0, 1, 2, 3].map((n) => (
                                 <button key={n} className={s.rir === n || (n === 3 && (s.rir ?? 0) > 3) ? "chip on" : "chip"} aria-pressed={s.rir === n} onClick={() => editSet(i, si, { rir: n })}>
                                   {n === 3 ? "3+" : n}
@@ -340,6 +356,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                             </div>
                           )}
                         </div>
+                        {needReps === `${i}:${si}` && <p className="need-reps" role="alert">Type your reps first: a max test needs the number you got.</p>}
                         {resting && (
                           <div className="rest-inline" role="status">
                             <span>Rest</span>
@@ -370,16 +387,26 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
         <textarea className="note" rows={2} placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
         {/* One Finish at a time: the header button is always there; this big one appears once everything is ticked. */}
         {prog.total > 0 && prog.done === prog.total && (
-          <button className="primary big" disabled={finishing} onClick={finish}>
+          <button className="primary big" disabled={finishing} onClick={() => (logsNothing ? setConfirmFinish(true) : finish())}>
             {finishing ? "Saving…" : "Finish workout"}
           </button>
         )}
-        <button className="link-btn danger-link" onClick={discard}>Discard workout</button>
+        {confirmDiscard ? (
+          <div className="confirm-inline" role="alertdialog" aria-label="Discard workout?">
+            <p>Discard this workout? Nothing from it is saved.</p>
+            <div className="actions">
+              <button className="danger" onClick={discard}>Discard</button>
+              <button onClick={() => setConfirmDiscard(false)}>Keep it</button>
+            </div>
+          </div>
+        ) : (
+          <button className="link-btn danger-link" onClick={discard}>Discard workout</button>
+        )}
       </div>
 
-      {confirmFinish && prog.done < prog.total && (
+      {confirmFinish && (prog.done < prog.total || logsNothing) && (
         <div className="confirm-sheet" role="alertdialog" aria-label="Finish workout?">
-          <p>{finishWarning(w, prog.total - prog.done)}</p>
+          <p>{logsNothing ? "No lifts will be logged: no set has reps yet. Finish anyway, or keep it open and tick a set." : finishWarning(w, prog.total - prog.done)}</p>
           <div className="actions">
             <button className="primary" disabled={finishing} onClick={finish}>{finishing ? "Saving…" : "Finish anyway"}</button>
             <button onClick={() => setConfirmFinish(false)}>Keep going</button>

@@ -57,6 +57,12 @@ describe("Bodyweight Method", () => {
     expect(s).toMatchObject({ testedMax: 12, repsPerSet: 6, needsRetest: false });
   });
 
+  it("an untapped reserve counts reps past the target", () => {
+    expect(progressBodyweight(bw(), [5, 5, 5, 7].map((reps) => ({ reps }))).outcome).toBe("add-rep");
+    expect(progressBodyweight(bw(), [5, 5, 5, 5].map((reps) => ({ reps }))).outcome).toBe("repeat");
+    expect(progressBodyweight(bw(), sets([5, 5, 5, 7], 0)).outcome).toBe("repeat"); // a tapped 0 wins
+  });
+
   it("adds a rep when all sets hit and last set has 2+ in reserve", () => {
     const r = progressBodyweight(bw(), sets([5, 5, 5, 5], 2));
     expect(r.outcome).toBe("add-rep");

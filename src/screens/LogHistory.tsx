@@ -8,7 +8,7 @@ import { RunForm, WeighInForm } from "../components/Forms";
 import { StrengthCard } from "../components/StrengthCard";
 import { canRerun } from "../engine/plan";
 import { localToday } from "../engine/dates";
-import { liftToKg } from "../lib/units";
+import { editedLiftKg, kgToLiftUnit } from "../lib/units";
 import type { LogEntry, LogKind } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
@@ -215,7 +215,8 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
     time: log.time ?? "",
   }));
   const [reps, setReps] = useState<string[]>((log.sets ?? []).map((x) => String(x.reps)));
-  const [wts, setWts] = useState<string[]>((log.sets ?? []).map((x) => (x.weightKg != null ? String(unit === "lb" ? Math.round(x.weightKg / 0.45359237) : x.weightKg) : "")));
+  const shownWts = (log.sets ?? []).map((x) => (x.weightKg != null ? String(kgToLiftUnit(x.weightKg, unit)) : ""));
+  const [wts, setWts] = useState<string[]>(shownWts);
   const [msg, setMsg] = useState<string | null>(null);
   const num = (k: string) => {
     const v = parseFloat(f[k]);
@@ -238,7 +239,7 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
       const sets = log.sets.map((x, i) => ({
         ...x,
         reps: Math.max(0, parseInt(reps[i] ?? "", 10) || 0),
-        weightKg: x.weightKg != null ? Math.round(liftToKg(parseFloat(wts[i]) || 0, unit) * 100) / 100 || x.weightKg : undefined,
+        weightKg: x.weightKg != null ? editedLiftKg(x.weightKg, shownWts[i], wts[i] ?? "", unit) : undefined,
       }));
       const changed = sets.some((x, i) => x.reps !== log.sets![i].reps || x.weightKg !== log.sets![i].weightKg);
       if (changed) {

@@ -100,7 +100,7 @@ export function measuredTdee(logs: LogEntry[], today: string, days = 21): { tdee
   const from = addDays(today, -(days - 1));
   const byDay = new Map<string, number>();
   for (const l of logs) {
-    if (l.kind !== "meal" || l.date < from || l.date > today || !l.kcal) continue;
+    if (l.kind !== "meal" || l.date < from || l.date >= today || !l.kcal) continue; // today is still being logged
     byDay.set(l.date, (byDay.get(l.date) ?? 0) + l.kcal);
   }
   if (byDay.size < 14) return null;

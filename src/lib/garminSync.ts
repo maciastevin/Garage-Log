@@ -149,7 +149,7 @@ export function useGarminSync(): void {
         }
         const { state: st, actions: act } = actionsRef.current;
         // Runs: link to the day's planned run, merge into a run you logged by hand, never add twice.
-        const plan = planRunImport(runs, st.logs, st.items);
+        const plan = planRunImport(runs, st.logs, st.items, st.settings.garminDeleted ?? []);
         const added = await act.addLogs(plan.create);
         for (const m of plan.merge) await act.updateLog(m.logId, m.patch);
         for (const id of plan.complete) await act.updateItem(id, { status: "done", doneAt: new Date().toISOString() });

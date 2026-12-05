@@ -6,9 +6,13 @@ import { CloseIcon } from "./Icons";
  * Note for Claude, opened from the header icon on every screen. It used to sit at the bottom of Today,
  * where it got cut off behind the tab bar.
  */
+// Kept between opens so a stray tap on the backdrop doesn't throw away a half-written note.
+let draft = "";
+
 export function AskClaudeSheet({ onClose }: { onClose: () => void }) {
   const { state, actions } = useData();
-  const [text, setText] = useState("");
+  const [text, setTextState] = useState(draft);
+  const setText = (v: string) => { draft = v; setTextState(v); };
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);

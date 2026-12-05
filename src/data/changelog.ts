@@ -12,6 +12,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-04-audit-1",
+    date: "2026-12-04",
+    title: "Fixes from the full review",
+    items: [
+      "Slightly off plus a pain cut now stack, so a sore day is never heavier than an off day.",
+      "Editing a past lift keeps its exact weight unless you change it. A deleted Garmin run stays deleted.",
+      "Finishing with nothing logged asks first, a max test needs its reps before you tick it, and Discard asks once more.",
+      "Bodyweight reps left in the tank show on the last set before you tick it; if you skip it, extra reps count.",
+      "One missed session: Do it today moves just that session. Benchmark days never move.",
+      "Posture: no grade when the phone was too tilted or your feet aren't in the shot; lines now sit on the tilted photo. Compare lists views missing on a date and counts a side switch as a change. Old checks ask for a retake instead of showing guessed bone offsets.",
+      "Weekly check-in averages the 7 days before today, and the week-ago weight change hides when weigh-ins are stale.",
+    ],
+  },
+  {
     id: "2026-12-04-plumb",
     date: "2026-12-04",
     title: "Reference lines you can trust",

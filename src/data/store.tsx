@@ -1,3 +1,4 @@
+import { garminIdsOf } from "../engine/garminMatch";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine, summarizeSets } from "../engine/session";
 import { stateAfterRemovingFind } from "../engine/progression";
@@ -239,6 +240,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (next !== ex.state) await guard(need().set("exercises", ex.id, { ...ex, state: next } as unknown as Record<string, unknown>));
         }
         await guard(need().remove("logs", id));
+        // A deleted Garmin run is remembered, so the next sync doesn't bring it back.
+        const gIds = log ? garminIdsOf(log) : [];
+        if (gIds.length) await guard(need().set("settings", "app", { ...state.settings, garminDeleted: [...(state.settings.garminDeleted ?? []), ...gIds].slice(-200) }));
         // ...and drops its "<name>: found …" line from the session's results.
         const item = log?.sessionKind === "find" && log.itemId ? state.items.find((i) => i.id === log.itemId) : undefined;
         if (item?.results && log?.exerciseName) {
@@ -441,7 +445,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await activity(`From the Google Sheet: ${[added ? `${added} new` : "", edited ? `${edited} edited` : ""].filter(Boolean).join(", ")}`);
       },
 
-      saveExercise: (ex) => guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>)),
+      saveExercise: async (ex) => {
+        const before = state.exercises.find((e) => e.id === ex.id);
+        await guard(need().set("exercises", ex.id, ex as unknown as Record<string, unknown>));
+        // A method switch changes every session that follows, so it goes in the activity feed (and Claude sees it).
+        if (before && before.state.method !== ex.state.method) {
+          await activity(`${ex.name}: switched to ${ex.state.method === "two-set" ? "2-Set Method" : "bodyweight"}`);
+        }
+      },
       removeExercise: (id) => guard(need().remove("exercises", id)),
 
       // Whole-document write so a field set to undefined (e.g. drive) is really removed.

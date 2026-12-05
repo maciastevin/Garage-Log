@@ -519,3 +519,7 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .shutter-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .countdown { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 8rem; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); pointer-events: none; }
 .camera-hint { margin: 0; text-align: center; color: var(--text-2); font-size: var(--fs-body-sm); }
+
+.confirm-inline { margin: 12px 0; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; }
+.confirm-inline p { margin: 0 0 10px; }
+.confirm-inline .actions { display: flex; gap: 8px; }

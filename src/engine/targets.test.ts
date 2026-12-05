@@ -55,7 +55,7 @@ describe("measured maintenance", () => {
   it("is intake minus the energy of the weight trend", () => {
     // Losing 0.1 lb/day on 2,500 kcal → about 2,850 maintenance.
     const m = measuredTdee(logs, today)!;
-    expect(m.intakeDays).toBe(21);
+    expect(m.intakeDays).toBe(20) // today is still being logged, so it isn't counted;
     expect(m.tdee).toBeGreaterThan(2750);
     expect(m.tdee).toBeLessThan(2900);
   });

@@ -106,7 +106,8 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
     const ex = exercises.find((e) => e.id === b.exerciseId);
     const deload = advice.intensity === 60;
     const off = Math.max(advice.kgOff, deload ? DELOAD_KG : 0);
-    const pct = advice.intensity === 85 && !off ? 0.9 : 1;
+    // Both cuts stack: a slightly-off day is 10% lighter, and pain takes its kilos off on top (never heavier).
+    const pct = advice.intensity === 85 ? 0.9 : 1;
     if (!off && pct === 1) return b;
     const targets = twoSetTargets(!!ex?.isPullup);
     let wi = 0;
@@ -127,7 +128,9 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
     const why = deload
       ? `Easy day: deload, ${lb(off)} lighter, stop about ${DELOAD_REPS_SHORT} reps short.`
       : off
-        ? `Pain check: ${off} kg lighter today.`
+        ? pct < 1
+          ? `Slightly off and a niggle: 10% lighter, then ${lb(off)} off.`
+          : `Pain check: ${lb(off)} lighter today.`
         : "Slightly off: about 10% lighter today.";
     return { ...b, sets, light: { why, deload } } as WorkoutLift;
   });

@@ -54,3 +54,4 @@
 @keyframes finish-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .finish-tick { animation: none; } }
 .finish-block { margin: 0; color: var(--text-2); }
+.need-reps { margin: 6px 0 0; color: var(--warn, var(--accent)); font-size: 14px; }

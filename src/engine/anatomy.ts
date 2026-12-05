@@ -6,7 +6,7 @@
  * Tight/weak patterns follow the common "upper and lower crossed" postural model (Janda) and standard
  * physiotherapy teaching for each finding. They're likely patterns, not a diagnosis of any one muscle.
  */
-import type { FindingKey } from "./posture";
+import { MAX_CAMERA_TILT, type FindingKey } from "./posture";
 
 export type Vec3 = [number, number, number];
 export type Side = "left" | "right";
@@ -253,6 +253,14 @@ export function planeSource(p: { world?: number[]; image?: number[] }): number[]
   return p.world;
 }
 
+/**
+ * True when a plane source came from the photo's own landmarks (planeSource fills z with 0). Older checks only
+ * have MediaPipe's world estimate, whose left–right and height are too rough to report as bone offsets.
+ */
+export function fromImage(src: number[] | undefined): boolean {
+  return !!src && src.length >= 99 && src.every((v, i) => i % 3 !== 2 || v === 0);
+}
+
 /** Saved form: 99 numbers (x, y, z per landmark), metres to the millimetre. */
 export function packWorld(world: { x: number; y: number; z: number }[]): number[] {
   return world.slice(0, 33).flatMap((p) => [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, Math.round(p.z * 1000) / 1000]);
@@ -286,13 +294,13 @@ export function bodyFrame(p: Vec3[]): Frame {
 export interface Views { front?: Vec3[]; back?: Vec3[]; side?: Vec3[] }
 export interface Fused { points: Vec3[]; from: { lateral: "front" | "back" | "model"; depth: "side" | "model" }; tilt: number }
 
-const MAX_ROLL = 8;
+// Same caps as the 2D check (MAX_CAMERA_TILT), so a photo levelled in 2D is levelled the same way in 3D.
 
 /** Rotates (u, y) pairs so the line a→b is level. Returns the angle used (deg); 0 when over the cap. */
-function levelPlane(pts: [number, number][], a: [number, number], b: [number, number]): number {
+function levelPlane(pts: [number, number][], a: [number, number], b: [number, number], max: number): number {
   const [p, q] = a[0] <= b[0] ? [a, b] : [b, a];
   const ang = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
-  if (!Number.isFinite(ang) || Math.abs(ang) > MAX_ROLL) return 0;
+  if (!Number.isFinite(ang) || Math.abs(ang) > max) return 0;
   const r = (-ang * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
   for (const v of pts) { const [u, y] = v; v[0] = u * c - y * sn; v[1] = u * sn + y * c; }
   return Math.abs(ang);
@@ -324,7 +332,7 @@ export function fuseViews(views: Views, model: Record<string, Vec3>): Fused {
       : (pts[LM.nose][0] >= mid(pts[LM.lEar], pts[LM.rEar])[0] ? 1 : -1); // facing +x or −x
     const out = pts.map((p) => [(p[0] - ankle[0]) * flip, p[1] - ankle[1]] as [number, number]);
     const near = (pts[LM.lHeel] && pts[LM.lFoot]) ? "l" : "r";
-    tilt = Math.max(tilt, kind === "lateral" ? levelPlane(out, out[LM.rHeel], out[LM.lHeel]) : levelPlane(out, near === "l" ? out[LM.lHeel] : out[LM.rHeel], near === "l" ? out[LM.lFoot] : out[LM.rFoot]));
+    tilt = Math.max(tilt, kind === "lateral" ? levelPlane(out, out[LM.rHeel], out[LM.lHeel], MAX_CAMERA_TILT.front) : levelPlane(out, near === "l" ? out[LM.lHeel] : out[LM.rHeel], near === "l" ? out[LM.lFoot] : out[LM.rFoot], MAX_CAMERA_TILT.side));
     const h = (out[LM.lShoulder][1] + out[LM.rShoulder][1]) / 2 || 1;
     return out.map(([u, y]) => [(u * mH) / h, (y * mH) / h]);
   };

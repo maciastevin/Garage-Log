@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
-import { bodyFrame, fuseViews, LM, MUSCLES, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
+import { bodyFrame, fromImage, fuseViews, planeSource, LM, MUSCLES, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
 
 /** A standing person facing the camera, MediaPipe world style (metres, hips at origin, y down, z toward camera < 0). */
 function standing(): { x: number; y: number; z: number }[] {
@@ -181,5 +181,15 @@ describe("photo points pose the figure", () => {
     const f = fuseViews({ front: toScene(planeSource({ image: img })!) }, (bp3d as unknown as { joints: Record<string, Vec3> }).joints);
     const shoulders = (f.points[lm.lShoulder][0] + f.points[lm.rShoulder][0]) / 2, ankles = (f.points[lm.lAnkle][0] + f.points[lm.rAnkle][0]) / 2;
     expect(shoulders - ankles).toBeGreaterThan(0.01); // toward the person's left, as in the photo
+  });
+});
+
+describe("fromImage", () => {
+  it("tells photo landmarks from the old world-only estimate", () => {
+    const image = Array.from({ length: 66 }, (_, i) => i / 100);
+    const world = Array.from({ length: 99 }, (_, i) => (i % 7) / 10 + 0.01);
+    expect(fromImage(planeSource({ image, world }))).toBe(true);
+    expect(fromImage(planeSource({ world }))).toBe(false);
+    expect(fromImage(undefined)).toBe(false);
   });
 });

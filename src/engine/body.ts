@@ -182,10 +182,16 @@ export function bodyFatCheck(logs: LogEntry[], heightIn?: number): FatCheck | nu
   return { latest: last.bodyFatPct!, usual, jump, navy, warn: jumpy || off, line };
 }
 
-/** 7-day average now vs the 7-day average a week ago: the one weight change Fuel and Progress both show. */
+/**
+ * 7-day average now vs the 7-day average a week ago: the one weight change Fuel and Progress both show.
+ * Null when either average is stale (its last weigh-in is more than 3 days before its date), so a gap in
+ * weigh-ins never shows a months-old difference as "this week".
+ */
 export function weekChange(readings: DayValue[], today: string): number | null {
   const now = latestAverage(readings.filter((r) => r.date <= today));
-  const before = latestAverage(readings.filter((r) => r.date <= addDays(today, -7)));
+  const weekAgo = addDays(today, -7);
+  const before = latestAverage(readings.filter((r) => r.date <= weekAgo));
   if (!now || !before) return null;
+  if (now.date < addDays(today, -3) || before.date < addDays(weekAgo, -3)) return null;
   return Math.round((now.value - before.value) * 10) / 10;
 }

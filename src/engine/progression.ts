@@ -86,7 +86,10 @@ export function progressBodyweight(
     return { state: { ...state, needsRetest: true }, outcome: "advance-variation" };
   }
 
-  const lastRir = working[working.length - 1].rir ?? 0;
+  // Reps in reserve on the last set: as tapped; if not tapped, reps done past the target count as reserve
+  // (2 extra reps on the last set = at least 2 left at the target).
+  const last = working[working.length - 1];
+  const lastRir = last.rir ?? Math.max(0, last.reps - target);
   if (lastRir >= BW_RIR_TO_PROGRESS) {
     return { state: { ...state, repsPerSet: Math.min(BW_REP_CAP, target + 1) }, outcome: "add-rep" };
   }

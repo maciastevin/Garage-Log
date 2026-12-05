@@ -68,7 +68,8 @@ export function magnitude(value: string): number | null {
   return known.length ? known.reduce((s, p) => s + ARCH_RANK[p], 0) : null;
 }
 
-export type Change = "better" | "worse" | "same" | "new" | "gone";
+/** flipped: same size, other side of the line (turned out → in). unmeasured: only one of the two dates has this view. */
+export type Change = "better" | "worse" | "same" | "new" | "gone" | "flipped" | "unmeasured";
 export interface CompareRow {
   view: CheckView;
   key: string;
@@ -104,7 +105,7 @@ export function compareMoments(before: Moment, after: Moment): CompareRow[] {
       const x = bf.find((f) => f.label === label), y = af.find((f) => f.label === label);
       const row: CompareRow = { view, key: (y ?? x)!.key, label, before: x && { value: x.value, severity: x.severity }, after: y && { value: y.value, severity: y.severity }, change: "same" };
       if (!x || !y) {
-        if (!a || !b) row.change = "same"; // only one moment has this view
+        if (!a || !b) row.change = "unmeasured"; // only one moment has this view
         else row.change = !x ? (y!.severity === "ok" ? "same" : "new") : x.severity === "ok" ? "same" : "gone";
       } else {
         const mb = magnitude(x.value), ma = magnitude(y.value);
@@ -116,20 +117,24 @@ export function compareMoments(before: Moment, after: Moment): CompareRow[] {
           const floor = u ? SAME_WITHIN[u as keyof typeof SAME_WITHIN] : 0.5;
           row.change = Math.abs(ma - mb) < floor ? "same" : ma < mb ? "better" : "worse";
         }
-        // Switched sides of the line (turned out → in) at the same severity: counted as the same.
+        // Switched sides of the line (turned out → in, left → right): a real change even at the same size.
+        if (row.change === "same" && RANK[y.severity] > 0) {
+          const db = sideOf(x.value), da = sideOf(y.value);
+          if (db && da && db !== da) row.change = "flipped";
+        }
       }
       rows.push(row);
     }
   }
-  const order: Record<Change, number> = { better: 0, worse: 1, new: 2, gone: 3, same: 4 };
+  const order: Record<Change, number> = { better: 0, worse: 1, flipped: 2, new: 3, gone: 4, same: 5, unmeasured: 6 };
   return rows.sort((p, q) => order[p.change] - order[q.change]);
 }
 
 /** "3 better, 1 worse, 4 about the same". */
 export function compareSummary(rows: CompareRow[]): string {
   const n = (c: Change[]) => rows.filter((r) => c.includes(r.change)).length;
-  const better = n(["better", "gone"]), worse = n(["worse", "new"]), same = n(["same"]);
-  const parts = [better && `${better} better`, worse && `${worse} worse`, same && `${same} about the same`].filter(Boolean);
+  const better = n(["better", "gone"]), worse = n(["worse", "new"]), flipped = n(["flipped"]), same = n(["same"]);
+  const parts = [better && `${better} better`, worse && `${worse} worse`, flipped && `${flipped} switched side`, same && `${same} about the same`].filter(Boolean);
   return parts.length ? parts.join(", ") : "Nothing measured in both";
 }
 
@@ -137,11 +142,30 @@ export function compareSummary(rows: CompareRow[]): string {
 export function compareText(before: Moment, after: Moment, rows: CompareRow[], day: (d: string) => string): string {
   const lines = [`Posture: ${day(before.date)} → ${day(after.date)}`, compareSummary(rows), ""];
   for (const r of rows) {
-    if (r.change === "same" && (r.after?.severity ?? "ok") === "ok") continue;
-    const word = { better: "better", worse: "worse", new: "new", gone: "fixed", same: "same" }[r.change];
+    if (r.change === "unmeasured" || (r.change === "same" && (r.after?.severity ?? "ok") === "ok")) continue;
+    const word = { better: "better", worse: "worse", new: "new", gone: "fixed", same: "same", flipped: "switched side", unmeasured: "" }[r.change];
     lines.push(`- ${r.label} (${r.view}): ${r.before?.value ?? "OK"} → ${r.after?.value ?? (r.change === "gone" ? "OK" : "–")}, ${word}`);
   }
+  const missing = unmeasured(before, after, day);
+  if (missing.length) lines.push("", ...missing.map((m) => `Not measured on ${m.date}: ${m.views.join(", ")}`));
   return lines.join("\n").trim();
+}
+
+/** Which side of the line a value is on ("4° out" → "out"), or null when it doesn't say. */
+export function sideOf(value: string): string | null {
+  const m = value.toLowerCase().match(/\b(in|out|left|right|forward|back)\b/);
+  return m ? m[1] : null;
+}
+
+/** Views checked on one date but not the other: they can't be compared, so they're listed apart. */
+export function unmeasured(before: Moment, after: Moment, day: (d: string) => string = (d) => d): { date: string; views: CheckView[] }[] {
+  const all: CheckView[] = ["front", "side", "back", "feet"];
+  const out: { date: string; views: CheckView[] }[] = [];
+  const noB = all.filter((v) => after.views[v] && !before.views[v]);
+  const noA = all.filter((v) => before.views[v] && !after.views[v]);
+  if (noB.length) out.push({ date: day(before.date), views: noB });
+  if (noA.length) out.push({ date: day(after.date), views: noA });
+  return out;
 }
 
 /** Straight-line blend of two point sets (0 = a, 1 = b). */

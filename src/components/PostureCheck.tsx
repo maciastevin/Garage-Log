@@ -4,7 +4,7 @@ import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
 import { analyzePosture, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { suggestFeet } from "../lib/feetLook";
-import { checkDays, compareMoments, compareSummary, compareText, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
+import { checkDays, compareMoments, compareSummary, compareText, unmeasured, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
 import { packWorld, planeSource, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
@@ -270,7 +270,7 @@ function History({ logs }: { logs: LogEntry[] }) {
   );
 }
 
-const CHANGE_TEXT: Record<CompareRow["change"], string> = { better: "Better", worse: "Worse", same: "About the same", new: "New", gone: "Fixed" };
+const CHANGE_TEXT: Record<CompareRow["change"], string> = { better: "Better", worse: "Worse", same: "About the same", new: "New", gone: "Fixed", flipped: "Switched side", unmeasured: "Not compared" };
 
 /** Before and after: pick two dates, see what moved, morph the 3D figure between them. */
 function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
@@ -285,7 +285,8 @@ function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
   const rows = useMemo(() => compareMoments(before, after), [before, after]);
   const wb = momentWorlds(before), wa = momentWorlds(after);
   const can3d = Object.keys(wb).length > 0 && Object.keys(wa).length > 0;
-  const changed = rows.filter((r) => r.change !== "same");
+  const changed = rows.filter((r) => r.change !== "same" && r.change !== "unmeasured");
+  const missing = unmeasured(before, after, (d) => formatDay(d, false));
   const steady = rows.filter((r) => r.change === "same");
   const day = (d: string) => formatDay(d, false);
 
@@ -338,7 +339,8 @@ function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
           {can3d && <button className="posture-3d-btn primary" onClick={() => setShow3d(true)}>See the change in 3D</button>}
           {changed.length > 0 && (<><h3 className="posture-h">What changed</h3><ul className="posture-compare-list">{changed.map(row)}</ul></>)}
           {steady.length > 0 && (<><h3 className="posture-h">About the same</h3><ul className="posture-compare-list">{steady.map(row)}</ul></>)}
-          {rows.length === 0 && <p className="muted">These dates share no newer check of the same view. Take a check of a view you've done before, then compare.</p>}
+          {missing.map((m) => <p key={m.date} className="muted posture-note">Not measured on {m.date}: {m.views.join(", ")}. Take that view to compare it.</p>)}
+          {changed.length + steady.length === 0 && <p className="muted">These dates share no newer check of the same view. Take a check of a view you've done before, then compare.</p>}
           <div className="actions">
             <button onClick={share}>Share summary</button>
           </div>
@@ -416,6 +418,8 @@ function Result({ stage, onRetake, onNext }: {
         findings: result.findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail })),
         ...(stage.world ? { world: stage.world } : {}),
         ...(stage.image ? { image: stage.image } : {}),
+        cameraTilt: result.cameraTilt,
+        ...(result.warnings.length ? { warnings: result.warnings } : {}),
       },
     });
     setSaved(true);

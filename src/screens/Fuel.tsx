@@ -11,6 +11,7 @@ import { dailyReadings, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
 import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
 import { showWeight } from "../lib/units";
+import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
 import "./Fuel.css";
 
@@ -437,23 +438,29 @@ function MealForm({
   const [carbs, setCarbs] = useState(prefill?.carbsG != null ? String(prefill.carbsG) : "");
   const [fat, setFat] = useState(prefill?.fatG != null ? String(prefill.fatG) : "");
   const [time, setTime] = useState(defaultTime ?? nowTime());
-  const [save, setSave] = useState(true);
+  // Off by default: a one-off (or a typo) shouldn't become a one-tap food.
+  const [save, setSave] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const n = (v: string) => {
     const x = parseFloat(v);
-    return v.trim() && Number.isFinite(x) && x >= 0 ? Math.round(x) : undefined;
+    return !v.trim() ? undefined : Number.isFinite(x) ? Math.round(x) : NaN;
   };
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const k = n(kcal);
     if (!name.trim()) return setErr("Name the meal.");
-    if (k == null) return setErr("Enter the calories.");
+    const m = { kcal: k, proteinG: n(protein), carbsG: n(carbs), fatG: n(fat) };
+    if (Object.values(m).some((v) => Number.isNaN(v))) return setErr("Calories and grams are numbers.");
+    const c = checkMeal(m);
+    if (c.error) return setErr(c.error);
+    if (c.confirm && ask !== c.confirm) return setAsk(c.confirm);
     setErr(null);
     setBusy(true);
     try {
-      await onSave({ title: name.trim(), kcal: k, proteinG: n(protein) ?? 0, carbsG: n(carbs), fatG: n(fat), time: time || undefined }, save);
+      await onSave({ title: name.trim(), kcal: k ?? 0, proteinG: m.proteinG ?? 0, carbsG: m.carbsG, fatG: m.fatG, time: time || undefined }, save);
     } finally {
       setBusy(false);
     }
@@ -469,11 +476,11 @@ function MealForm({
         </label>
         <label className="set">
           <span>Calories</span>
-          <input inputMode="numeric" value={kcal} onChange={(e) => setKcal(e.target.value)} />
+          <input inputMode="numeric" value={kcal} onChange={(e) => { setKcal(e.target.value); setErr(null); setAsk(null); }} />
         </label>
         <label className="set">
           <span>Protein (g)</span>
-          <input inputMode="numeric" value={protein} onChange={(e) => setProtein(e.target.value)} />
+          <input inputMode="numeric" value={protein} onChange={(e) => { setProtein(e.target.value); setErr(null); setAsk(null); }} />
         </label>
         <label className="set">
           <span>Time</span>
@@ -481,18 +488,19 @@ function MealForm({
         </label>
         <label className="set">
           <span>Carbs (g)</span>
-          <input inputMode="numeric" value={carbs} onChange={(e) => setCarbs(e.target.value)} placeholder="optional" />
+          <input inputMode="numeric" value={carbs} onChange={(e) => { setCarbs(e.target.value); setErr(null); setAsk(null); }} placeholder="optional" />
         </label>
         <label className="set">
           <span>Fat (g)</span>
-          <input inputMode="numeric" value={fat} onChange={(e) => setFat(e.target.value)} placeholder="optional" />
+          <input inputMode="numeric" value={fat} onChange={(e) => { setFat(e.target.value); setErr(null); setAsk(null); }} placeholder="optional" />
         </label>
         <label className="toggle span">
           <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Save to my foods for one-tap logging
         </label>
-        {err && <p className="error span">{err}</p>}
+        {err && <p className="error span" role="alert">{err}</p>}
+        {ask && !err && <p className="warn span" role="alert">{ask}</p>}
         <div className="actions span">
-          <button type="submit" className="primary" disabled={busy}>Save meal</button>
+          <button type="submit" className="primary" disabled={busy}>{ask ? "Save anyway" : "Save meal"}</button>
           <button type="button" className="link-btn" onClick={onCancel}>Cancel</button>
         </div>
       </div>

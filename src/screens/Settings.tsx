@@ -1,3 +1,4 @@
+import { formatDay, localDayOf, localToday } from "../engine/dates";
 import { useEffect, useState } from "react";
 import "./Settings.css";
 import { CloseIcon, PersonIcon } from "../components/Icons";
@@ -155,7 +156,7 @@ function GoalsSection() {
   const [target, setTarget] = useState("");
   const [date, setDate] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
 
   async function add() {
     const t = parseFloat(target);
@@ -498,7 +499,7 @@ function DriveSection() {
         <>
           {sheet.url.startsWith("https://") && <p><a href={sheet.url} target="_blank" rel="noreferrer">Open the Garage Log sheet</a></p>}
           <p className="mono muted">
-            {st.state === "syncing" ? "Syncing…" : sheet.lastSyncAt ? `Last synced ${sheet.lastSyncAt.slice(0, 16).replace("T", " ")} UTC` : "Not synced yet"}
+            {st.state === "syncing" ? "Syncing…" : sheet.lastSyncAt ? `Last synced ${formatDay(localDayOf(sheet.lastSyncAt))}, ${new Date(sheet.lastSyncAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Not synced yet"}
             {st.state === "ok" && (st.lastAdded || st.lastEdited) ? ` · from the sheet: ${st.lastAdded ?? 0} new, ${st.lastEdited ?? 0} edited` : ""}
           </p>
           <p className="muted">
@@ -622,7 +623,7 @@ function DataSection() {
       <div className="actions">
         <button
           onClick={async () => {
-            const day = new Date().toISOString().slice(0, 10);
+            const day = localToday();
             setMsg(await saveFile(`garage-log-backup-${day}.json`, JSON.stringify({ version: 2, ...state }, null, 2), "application/json"));
           }}
         >
@@ -630,7 +631,7 @@ function DataSection() {
         </button>
         <button
           onClick={async () => {
-            const day = new Date().toISOString().slice(0, 10);
+            const day = localToday();
             setMsg(await saveFile(`garage-log-${day}.csv`, toCsv([SHEET_HEADER, ...logsToRows(state.logs, state.settings.weightUnit)]), "text/csv"));
           }}
         >

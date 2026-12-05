@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
-import { addDays, daysBetween, formatDay, inRange, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
+import { addDays, daysBetween, formatDay, inRange, localDayOf, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
 import { doneOn } from "./Today";
 import type { PlanItem } from "../data/model";
 import { moveSession, swapSessions, weekBalance, balanceShares } from "../engine/plan";
@@ -233,7 +233,7 @@ function ClaudePanel() {
       <ul className="plain small">
         {activity.map((a) => (
           <li key={a.id}>
-            <span className="mono muted">{formatDay(a.at.slice(0, 10), false)}{a.who === "me" ? "" : ` · ${a.who === "claude" ? "Claude" : a.who}`}</span> {a.text}
+            <span className="mono muted">{formatDay(localDayOf(a.at), false)}{a.who === "me" ? "" : ` · ${a.who === "claude" ? "Claude" : a.who}`}</span> {a.text}
           </li>
         ))}
       </ul>

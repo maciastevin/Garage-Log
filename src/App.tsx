@@ -52,7 +52,7 @@ function Shell() {
     <LearnNav.Provider value={openLearn}>
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu: Learn, Body, Settings">
+        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} disabled={loading} aria-label="Menu: Learn, Body, Settings">
           <MenuIcon />
         </button>
         <span className="brand"><Mark size={28} />Garage Log</span>
@@ -65,7 +65,7 @@ function Shell() {
         <button className="icon-btn" onClick={() => setAskOpen(true)} aria-label="Note for Claude">
           <NoteIcon />
         </button>
-        <button className="icon-btn" onClick={() => setSettingsOpen(true)} aria-label="Profile and settings">
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} disabled={loading} aria-label="Profile and settings">
           <PersonIcon />
         </button>
       </header>

@@ -1,3 +1,4 @@
+import { localToday } from "../engine/dates";
 import { useEffect, useRef } from "react";
 import type { McpLike } from "../data/backend";
 import type { AppState, Settings } from "../data/model";
@@ -25,7 +26,7 @@ export async function runBackup(mcp: McpLike, state: AppState): Promise<NonNulla
     folderId = findId(made.payload) ?? undefined;
     if (!folderId) throw { code: "tool_error", message: "Drive made the backup folder but didn't return its id." };
   }
-  const day = new Date().toISOString().slice(0, 10);
+  const day = localToday();
   const res = await mcp.callTool(DRIVE, "create_file", {
     title: `Garage Log backup ${day}.json`,
     parentId: folderId,

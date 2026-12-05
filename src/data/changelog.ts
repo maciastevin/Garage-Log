@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-inputs",
+    date: "2026-12-05",
+    title: "Numbers you can trust",
+    items: [
+      "Editing a weigh-in or run in Log uses your units (kg, km), and fields you don't touch stay exactly as saved.",
+      "Meals, weigh-ins and runs refuse typos like 99,999 kcal or 1,850 lb, and ask before a very big meal.",
+      "Save to my foods now starts off, so a one-off meal doesn't become a saved food.",
+      "Meal times in Log use a time picker, and dates no longer jump to tomorrow after 6 pm.",
+    ],
+  },
+  {
     id: "2026-12-05-right-day",
     date: "2026-12-05",
     title: "Workouts log on the right day",

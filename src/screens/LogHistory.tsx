@@ -82,10 +82,10 @@ export default function LogHistory() {
 
       <div className="chips-row">
         {FILTERS.map((f) => (
-          <button key={f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
+          <button key={f.id} aria-pressed={filter === f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
         ))}
         {day && (
-          <button className="chip on" onClick={() => setDay(null)} aria-label="Show all days">{formatDay(day)} ✕</button>
+          <button className="chip on" onClick={() => setDay(null)} aria-label={`${formatDay(day)}, show all days`}>{formatDay(day)} ✕</button>
         )}
       </div>
       {groups.length === 0 && <p className="muted">{day ? "Nothing logged that day." : "Nothing logged yet. Sessions, runs, meals and weigh-ins show up here as you log them."}</p>}
@@ -325,7 +325,7 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
           ) : (
             <p className="muted span">Later sessions already built on these sets, so only the date and note can change here.</p>
           ))}
-        <input className="note span" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+        <label className="set span"><span>Note</span><input className="note" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         {log.kind === "strength" && rerun && <p className="muted span">Changing sets re-runs the progression for {log.exerciseName}.</p>}
         {msg && <p className="saved span">✓ {msg}</p>}
         {err && <p className="error span" role="alert">{err}</p>}
@@ -365,7 +365,7 @@ function AddEntry({ onDone }: { onDone: () => void }) {
       </div>
       <div className="chips-row">
         {kinds.map(([k, label]) => (
-          <button key={k} className={kind === k ? "chip on" : "chip"} onClick={() => setKind(k)}>{label}</button>
+          <button key={k} aria-pressed={kind === k} className={kind === k ? "chip on" : "chip"} onClick={() => setKind(k)}>{label}</button>
         ))}
       </div>
       {kind === "run" && <RunForm settings={state.settings} onSave={async (r) => { await actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined }); onDone(); }} />}

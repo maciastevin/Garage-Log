@@ -148,7 +148,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         <h2>Strength</h2>
         <div className="chips-row">
           {exercises.map((e) => (
-            <button key={e.id} className={e.id === ex?.id ? "chip on" : "chip"} onClick={() => setExId(e.id)}>{e.name}</button>
+            <button key={e.id} aria-pressed={e.id === ex?.id} className={e.id === ex?.id ? "chip on" : "chip"} onClick={() => setExId(e.id)}>{e.name}</button>
           ))}
         </div>
         {ex && (

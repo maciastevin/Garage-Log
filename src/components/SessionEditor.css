@@ -23,5 +23,5 @@
 .plan-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .plan-tools button { flex: 1 1 auto; }
 .copy-week { margin: 0 0 12px; border-color: var(--line); }
-.add-day { display: block; min-height: 44px; padding: 0; margin-top: 2px; font-size: var(--fs-sm); }
+.add-day { display: block; width: 100%; text-align: left; min-height: 44px; padding: 0; margin-top: 2px; font-size: var(--fs-sm); }
 .day-body { min-width: 0; }

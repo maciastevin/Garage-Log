@@ -117,7 +117,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
       <Chips label="Energy" options={FEEL} value={r.feel} onPick={(v) => setR({ ...r, feel: v })} />
       <Chips label="Pain or a weird feeling" options={PAIN} value={r.pain} onPick={(v) => setR({ ...r, pain: v })} />
       {r.pain && r.pain !== "none" && (
-        <input className="note" placeholder="Where? (e.g. left elbow)" value={r.painWhere ?? ""} onChange={(e) => setR({ ...r, painWhere: e.target.value })} />
+        <input className="note" aria-label="Where does it hurt?" placeholder="Where? (e.g. left elbow)" value={r.painWhere ?? ""} onChange={(e) => setR({ ...r, painWhere: e.target.value })} />
       )}
       <div className="actions">
         <button disabled={!r.feel || busy} onClick={save}>{busy ? "Saving…" : "Save readiness"}</button>

@@ -118,7 +118,7 @@ export function PhotoCapture({ onClose }: { onClose: () => void }) {
         <LockLine />
         <div className="pose-steps">
           {POSES.map((p, k) => (
-            <button key={p} className={k === i ? "chip on" : shots[p] ? "chip done-chip" : "chip"} onClick={() => setI(k)}>
+            <button key={p} aria-pressed={k === i} className={k === i ? "chip on" : shots[p] ? "chip done-chip" : "chip"} onClick={() => setI(k)}>
               {shots[p] ? "✓ " : ""}
               {p}
             </button>

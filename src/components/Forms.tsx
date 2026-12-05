@@ -69,7 +69,7 @@ export function RunForm({
       <div className="span">
         <EffortPicker value={effort} onPick={(v) => setEffort(effort === v ? undefined : v)} />
       </div>
-      <input className="note span" placeholder="How it felt (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="set span"><span>Note (optional)</span><input className="note" placeholder="How it felt" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
         <button type="submit" className={primary ? "primary" : undefined} disabled={busy}>{submitLabel}</button>
@@ -196,7 +196,7 @@ export function WeighInForm({
           </label>
         </>
       )}
-      {!compact && <input className="note span" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />}
+      {!compact && <label className="set span"><span>Note (optional)</span><input className="note" value={note} onChange={(e) => setNote(e.target.value)} /></label>}
       {err && <p className="error span">{err}</p>}
       <div className="actions span">
         <button type="submit" className={primary ? "primary" : undefined} disabled={busy}>Log weigh-in</button>

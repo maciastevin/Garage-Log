@@ -1,6 +1,5 @@
 /* Log v2: Strava-style week grid, entries grouped by day */
-.week-grid { padding: 12px 10px 10px; }
-.grid-row { display: grid; grid-template-columns: 54px repeat(7, 1fr) 52px; align-items: center; gap: 2px; }
+.week-grid { padding: 12px 6px 10px; }
 .grid-head span { text-align: center; font-size: var(--fs-xs); padding-bottom: 4px; }
 .grid-week { font-size: var(--fs-xs); white-space: nowrap; }
 .grid-total { font-size: var(--fs-sm); text-align: right; color: var(--text-2); }
@@ -21,7 +20,8 @@
 .entry-card { padding: 12px 14px; margin: 0; }
 .entry-title { font-size: var(--fs-lg); margin: 8px 0 2px; }
 .entry-card p { margin: 4px 0; }
-.grid-row { grid-template-columns: 58px repeat(7, 1fr) 50px; }
+/* No gaps between day cells, so the whole row is tappable; side columns kept narrow to widen the days. */
+.grid-row { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)) 40px; align-items: center; gap: 0; }
 .week-grid .grid-week { font-size: var(--fs-xs); letter-spacing: 0.02em; }
 .week-grid .grid-note { font-size: var(--fs-xs); letter-spacing: 0.04em; }
 .week-grid .grid-total { font-size: var(--fs-xs); letter-spacing: 0.02em; }

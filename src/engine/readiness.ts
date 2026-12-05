@@ -43,7 +43,7 @@ export function adviceFor(r: Readiness): Advice {
   const reasons: string[] = [];
   let intensity = FEEL_INTENSITY[r.feel];
   const shortSleep = r.sleepH != null && r.sleepH <= 6;
-  if (r.feel === "off") reasons.push("Slightly off: about 85% today. Same plan, nothing to failure on extras.");
+  if (r.feel === "off") reasons.push("Slightly off: weights about 10% lighter today. Same plan, nothing to failure on extras.");
   if (r.feel === "fatigued") reasons.push("Clearly tired: about 60% today. 2-Set lifts become a deload (lighter, stop about 5 reps short).");
   if (shortSleep) reasons.push(`${r.sleepH} h sleep: no max tests or hard skill work today.`);
   const kgOff = PAIN_KG[r.pain];
@@ -95,7 +95,7 @@ export const DELOAD_REPS_SHORT = 5;
  * a max test is kept but its instruction says to move it when sleep was short. The lift is marked `light`
  * so finishing it never moves the working weight up from a lighter day.
  */
-export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exercise[]): Workout {
+export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exercise[], unit: "lb" | "kg" = "kg"): Workout {
   if (!advice) return w;
   const blocks = w.blocks.map((b) => {
     if (b.type !== "lift") return b;
@@ -124,7 +124,8 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
       let k = 0;
       for (let i = 0; i < sets.length; i++) if (sets[i].tag === "warmup") sets[i] = { ...sets[i], weightKg: warm[k++] ?? sets[i].weightKg };
     }
-    const lb = (kg: number) => `${kg} kg (${Math.round(kg * 2.2046)} lb)`;
+    // In the user's unit, rounded to a plate step (the "how much lighter" a person loads).
+    const lb = (kg: number) => (unit === "lb" ? `${Math.max(5, Math.round(kg / 0.45359237 / 5) * 5)} lb` : `${kg} kg`);
     const why = deload
       ? `Easy day: deload, ${lb(off)} lighter, stop about ${DELOAD_REPS_SHORT} reps short.`
       : off

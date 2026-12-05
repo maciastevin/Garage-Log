@@ -1,6 +1,6 @@
 import type { LogEntry, PlanItem } from "../data/model";
 import { KG_PER_LB } from "../data/model";
-import { changeOver, dailyReadings, weekChange } from "./body";
+import { changeOver, dailyReadings, isStale, latestAverage, weekChange } from "./body";
 import { addDays, daysBetween } from "./dates";
 import { strengthSeries, weekCompletion, weeklyMiles } from "./stats";
 import type { Exercise } from "./types";
@@ -65,7 +65,7 @@ export function progressInsights(
   // Same number Fuel shows ("vs a week ago"); before there's a week of weigh-ins, the change since the first.
   const readings = dailyReadings(logs.filter((l) => l.date <= today), "weightLb");
   const wc = weekChange(readings, today);
-  const w = wc != null ? { delta: wc, days: 7 } : changeOver(readings);
+  const w = wc != null ? { delta: wc, days: 7 } : isStale(latestAverage(readings), today) ? null : changeOver(readings);
   if (w && w.delta !== 0) {
     const v = weightUnit === "kg" ? Math.round(Math.abs(w.delta) * KG_PER_LB * 10) / 10 : Math.abs(w.delta);
     out.push(`Weight ${w.delta < 0 ? "down" : "up"} ${v} ${weightUnit} ${wc != null ? "vs a week ago" : span(w.days)} (7-day average).`);

@@ -1,3 +1,4 @@
+import { KG_PER_LB } from "../data/model";
 import type { LogEntry, Settings } from "../data/model";
 import { dailyReadings, rollingAverage } from "./body";
 import { addDays, weekStart } from "./dates";
@@ -49,30 +50,35 @@ export function weeklyCheckIn(logs: LogEntry[], settings: Settings, today: strin
   const base = { weekOf, weightNow: now ? Math.round(now.value * 10) / 10 : null, weightChange, goalChange, intakeAvg, intakeDays, currentKcal };
   const keep = (reason: string) => ({ ...base, proposedKcal: null, reason });
 
+  // Shown in the user's unit; stored and computed in lb.
+  const u = settings.weightUnit;
+  const conv = (n: number) => (u === "kg" ? Math.round(n * KG_PER_LB * 10) / 10 : n);
+  const fw = (n: number) => fmt(conv(n));
+  const aw = (n: number) => Math.abs(conv(n));
   if (currentKcal == null) return keep("No calorie target yet. Set one with the calculator in Settings → Targets.");
   if (intakeDays < 4) return keep(`Only ${intakeDays} day${intakeDays === 1 ? "" : "s"} of meals logged this week. Log 4+ days to adjust.`);
   if (weightChange == null) return keep("Not enough weigh-ins to see a trend. Weigh in most mornings.");
   if (intakeAvg != null && Math.abs(intakeAvg - currentKcal) > currentKcal * 0.1) {
-    return keep(`You averaged ${intakeAvg.toLocaleString()} kcal against ${currentKcal.toLocaleString()}. Hit the target for a week before changing it.`);
+    return keep(`You averaged ${intakeAvg.toLocaleString("en-US")} kcal against ${currentKcal.toLocaleString("en-US")}. Hit the target for a week before changing it.`);
   }
   const clamp = (k: number) => r25(Math.max(currentKcal - MAX_STEP, Math.min(currentKcal + MAX_STEP, k)));
   const tdee = measuredTdee(logs, today);
   if (tdee && goalChange != null) {
     const target = clamp(tdee.tdee + (goalChange * 3500) / 7);
-    if (Math.abs(target - currentKcal) < 50) return keep(`On pace (${fmt(weightChange)} lb vs ${fmt(goalChange)} goal). Measured maintenance ≈ ${tdee.tdee.toLocaleString()} kcal.`);
-    return { ...base, proposedKcal: target, reason: `Measured maintenance ≈ ${tdee.tdee.toLocaleString()} kcal over ${tdee.intakeDays} logged days; ${target.toLocaleString()} keeps your ${fmt(goalChange)} lb/week pace.` };
+    if (Math.abs(target - currentKcal) < 50) return keep(`On pace (${fw(weightChange)} ${u} vs ${fw(goalChange)} ${u} goal). Measured maintenance ≈ ${tdee.tdee.toLocaleString("en-US")} kcal.`);
+    return { ...base, proposedKcal: target, reason: `Measured maintenance ≈ ${tdee.tdee.toLocaleString("en-US")} kcal over ${tdee.intakeDays} logged days; ${target.toLocaleString("en-US")} keeps your ${fw(goalChange)} ${u}/week pace.` };
   }
-  if (goalChange == null || goalChange >= 0) return keep(`Weight ${fmt(weightChange)} lb this week. No pace set, so the target stays.`);
+  if (goalChange == null || goalChange >= 0) return keep(`Weight ${fw(weightChange)} ${u} this week. No pace set, so the target stays.`);
   if (weightChange > goalChange * 0.5) {
-    return { ...base, proposedKcal: clamp(currentKcal - 100), reason: weightChange >= 0 ? `Weight ${fmt(weightChange)} lb vs a ${Math.abs(goalChange)} lb/week loss goal: 100 kcal less.` : `Lost ${Math.abs(weightChange)} lb vs a ${Math.abs(goalChange)} lb goal: 100 kcal less.` };
+    return { ...base, proposedKcal: clamp(currentKcal - 100), reason: weightChange >= 0 ? `Weight ${fw(weightChange)} ${u} vs a ${aw(goalChange)} ${u}/week loss goal: 100 kcal less.` : `Lost ${aw(weightChange)} ${u} vs a ${aw(goalChange)} ${u} goal: 100 kcal less.` };
   }
   if (weightChange < goalChange * 1.5) {
-    return { ...base, proposedKcal: clamp(currentKcal + 100), reason: `Lost ${Math.abs(weightChange)} lb, faster than the ${Math.abs(goalChange)} lb goal: 100 kcal more to protect muscle.` };
+    return { ...base, proposedKcal: clamp(currentKcal + 100), reason: `Lost ${aw(weightChange)} ${u}, faster than the ${aw(goalChange)} ${u} goal: 100 kcal more to protect muscle.` };
   }
-  return keep(`On pace: ${fmt(weightChange)} lb vs ${fmt(goalChange)} goal. Same target.`);
+  return keep(`On pace: ${fw(weightChange)} ${u} vs ${fw(goalChange)} ${u} goal. Same target.`);
 }
 
-const fmt = (n: number) => (n > 0 ? `+${n}` : String(n));
+const fmt = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 /** The check-in decision for a week, if made. */
 export function checkinDone(logs: LogEntry[], weekOf: string): LogEntry | undefined {

@@ -3,7 +3,7 @@ import { PhotosSection } from "../components/Photos";
 import { CloseIcon } from "../components/Icons";
 import { KG_PER_LB, type Settings } from "../data/model";
 import { useData } from "../data/store";
-import { changeOver, dailyReadings, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
+import { changeOver, dailyReadings, isStale, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
 import { span } from "../engine/insights";
 import "./Progress.css";
 import { formatDay, localToday } from "../engine/dates";
@@ -78,8 +78,11 @@ export default function Body({ onClose }: { onClose: () => void }) {
           const latest = latestAverage(readings);
           const targetLb = field === "bodyFatPct" ? targets.bodyFatPct : field === "weightLb" ? targets.weightLb : undefined;
           const proj = targetLb != null ? projectTarget(readings, targetLb) : null;
-          const ch = changeOver(readings);
-          const chText = ch
+          const stale = isStale(latest, localToday());
+          const ch = stale ? null : changeOver(readings);
+          const chText = stale
+            ? `No weigh-in since ${formatDay(latest!.date)}. Weigh in to see the trend again.`
+            : ch
             ? ch.delta === 0
               ? `Flat ${span(ch.days)}.`
               : `${ch.delta < 0 ? "Down" : "Up"} ${kind === "mass" ? `${massOut(Math.abs(ch.delta), s)} ${unit}` : `${Math.abs(ch.delta)}%`} ${span(ch.days)}.`
@@ -91,7 +94,7 @@ export default function Body({ onClose }: { onClose: () => void }) {
               <p className="eyebrow">{title}</p>
               <div className="headline">
                 <span className="headline-num">{latest ? conv(latest.value) : "–"}</span>
-                <span className="headline-unit">{unit} · 7-day avg</span>
+                <span className="headline-unit">{unit} · {stale ? `last ${formatDay(latest!.date, false)}` : "7-day avg"}</span>
               </div>
               {chText && <p className="trend-sentence">{chText}</p>}
               {targetLb != null && (

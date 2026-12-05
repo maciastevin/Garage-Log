@@ -1,5 +1,7 @@
 import type { Goal, LogEntry, PlanItem } from "../data/model";
-import { dailyReadings, latestAverage } from "./body";
+import { dailyReadings, isStale, latestAverage, type DayValue } from "./body";
+
+const freshValue = (a: DayValue | null, today: string) => (a && !isStale(a, today) ? a.value : null);
 import { addDays, daysBetween, inRange } from "./dates";
 import { itemQualities, QUALITIES, type Quality } from "./qualities";
 import type { Exercise, ExerciseState } from "./types";
@@ -174,7 +176,7 @@ export function goalProgress(goal: Goal, logs: LogEntry[], exercises: Exercise[]
   let current: number | null = null;
   switch (goal.measure) {
     case "pullups-max":
-      current = bw("pullups");
+      current = bw(exercises.find((e) => e.isPullup)?.id ?? "pullups");
       break;
     case "dips-max":
       current = bw("dips");
@@ -183,10 +185,10 @@ export function goalProgress(goal: Goal, logs: LogEntry[], exercises: Exercise[]
       current = bw("pushups");
       break;
     case "bodyfat":
-      current = latestAverage(dailyReadings(logs, "bodyFatPct"))?.value ?? null;
+      current = freshValue(latestAverage(dailyReadings(logs, "bodyFatPct")), today);
       break;
     case "weight":
-      current = latestAverage(dailyReadings(logs, "weightLb"))?.value ?? null;
+      current = freshValue(latestAverage(dailyReadings(logs, "weightLb")), today);
       break;
     case "longest-run": {
       const from = addDays(today, -27);

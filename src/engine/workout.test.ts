@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
-import { buildWorkout, exerciseRecords, liftResult, newBests, nextUp, nudgeWeightKg, previousSets, progressOf, type Workout, type WorkoutLift } from "./workout";
+import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, previousSets, progressOf, type Workout, type WorkoutLift } from "./workout";
 
 const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
 const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
@@ -133,5 +133,26 @@ describe("planned weights in the user's unit", () => {
     const lb = (kg?: number) => (kg == null ? kg : Math.round(kg / 0.45359237));
     const r = roundPlanToUnit(w, "lb").blocks.find((b) => b.type === "lift") as WorkoutLift;
     expect(r.sets.map((s) => lb(s.weightKg))).toEqual([45, 115, 160, 230, 175]);
+  });
+});
+
+describe("liftLine (Today card = the workout)", () => {
+  const item = { id: "s", kind: "session", area: "Strength", title: "Legs", start: "2026-12-07", end: "2026-12-07", status: "todo", owner: "me", detail: "", results: "" } as PlanItem;
+  const hack = { id: "hack", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } } as Exercise;
+  const pull = { id: "pull", name: "Pull-up", movement: "pull", isPullup: true, state: { method: "bodyweight", testedMax: 14, repsPerSet: 7, needsRetest: false, variation: "full" } } as Exercise;
+  it("reads the work sets of the built workout", () => {
+    const w = buildWorkout(item, [hack, pull], "2026-12-07", "");
+    const lifts = w.blocks.filter((b): b is WorkoutLift => b.type === "lift");
+    expect(liftLine(lifts[0], "lb")).toMatch(/^\d+ lb × 10 · \d+ × 15$/);
+    expect(liftLine(lifts[1], "lb")).toBe("4 × 7");
+  });
+  it("says when today is lighter", () => {
+    const w = buildWorkout(item, [hack], "2026-12-07", "");
+    const b = { ...(w.blocks.find((x) => x.type === "lift") as WorkoutLift), light: { why: "Slightly off" } };
+    expect(liftLine(b, "lb")).toMatch(/lighter today$/);
+  });
+  it("max test and find weight", () => {
+    const w = buildWorkout(item, [pull], "2026-12-07", "", true);
+    expect(liftLine(w.blocks.find((x) => x.type === "lift") as WorkoutLift, "lb")).toBe("max test");
   });
 });

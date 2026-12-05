@@ -4,7 +4,7 @@ import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { WorkoutRunner } from "../components/WorkoutRunner";
 import { GarminAttach } from "../components/GarminAttach";
-import { buildWorkout, progressOf, roundPlanToUnit, workoutId, type Workout } from "../engine/workout";
+import { buildWorkout, liftLine, progressOf, roundPlanToUnit, workoutId, type Workout, type WorkoutLift } from "../engine/workout";
 import { photoDue } from "../engine/photos";
 import { weekDays } from "../engine/week";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
@@ -289,12 +289,12 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
         <button className={`tile${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
           <span className="eyebrow">Weigh-in</span>
           <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "—"}</span>
-          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${weigh.bodyFatPct}% fat` : "✓ logged") : "Tap to log · 15 sec"}</span>
+          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${weigh.bodyFatPct}% fat` : "✓ logged") : "Tap to log · 15 s"}</span>
         </button>
         <MovementTile date={date} isToday={isToday} />
         {isToday && lesson && (
           <button className={`tile${lessonDone ? " done" : ""}${panel === "lesson" ? " open" : ""}`} onClick={() => toggle("lesson")} aria-expanded={panel === "lesson"}>
-            <span className="eyebrow">Learn · {lesson.minutes ?? 2} min</span>
+            <span className="eyebrow">Learn · <span className="unit">{lesson.minutes ?? 2} min</span></span>
             <span className="tile-title">{lesson.title}</span>
             <span className="mono muted">{lessonDone ? "✓ read" : "Tap to read"}</span>
           </button>
@@ -443,6 +443,12 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
   const { state } = useData();
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
+  // The same workout Start workout opens (readiness and unit applied), so the card and the workout agree.
+  const plan = useMemo(() => {
+    const unit = state.settings.weightUnit;
+    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, "", test), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
+    return new Map(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, liftLine(b, unit)]));
+  }, [item, exs, date, test, state.logs, state.settings]);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
   }
@@ -455,7 +461,7 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
           return (
             <li key={ex.id} className={logged ? "done" : ""}>
               <span>{ex.name}</span>
-              <span className="mono muted">{logged ? `✓ ${logged}` : liftPlanLine(ex, test, state.settings.weightUnit)}</span>
+              <span className="mono muted">{logged ? `✓ ${logged}` : plan.get(ex.id) ?? liftPlanLine(ex, test, state.settings.weightUnit)}</span>
             </li>
           );
         })}
@@ -489,7 +495,7 @@ function FreeDay({ date }: { date: string }) {
     const item: PlanItem = { id: "free", kind: "session", area: "Strength", title: "Extra strength", start: date, end: date, status: "todo", owner: "me", detail: "", results: "", exercises: picked };
     const existing = state.workouts.find((w) => w.id === workoutId(item.id, date) && w.status === "active");
     if (existing) return setOpen(existing);
-    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString()), adviceForDay(state.logs, state.settings, date), exs), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString()), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }
@@ -580,7 +586,7 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
     <article className="card">
       <div className="row-between">
         <div>
-          <p className="eyebrow">Weigh-in · 15 sec</p>
+          <p className="eyebrow">Weigh-in · <span className="unit">15 s</span></p>
           <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 4 }}>Scale</h2>
         </div>
         <button className="link-btn" onClick={onOpenBody}>Body trends</button>
@@ -643,7 +649,7 @@ function DailyLesson({ date }: { date: string }) {
     <article className={done ? "card session done" : "card"}>
       <div className="card-head">
         <span className="tags">
-          <span className="tag plain">Learn · {lesson.minutes ?? 2} min</span>
+          <span className="tag plain">Learn · <span className="unit">{lesson.minutes ?? 2} min</span></span>
           <Tags qualities={lesson.qualities} />
         </span>
         {done ? (
@@ -718,7 +724,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
     if (existing && existing.status === "active") return setOpen(existing);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
-    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }

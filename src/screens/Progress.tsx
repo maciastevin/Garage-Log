@@ -5,8 +5,8 @@ import { addDays, localToday } from "../engine/dates";
 import { readyForTwoSet } from "../engine/progression";
 import { activeDays, progressWarmupDaysLeft, strengthSeries, weekCompletion, weeklyMiles } from "../engine/stats";
 import { KM_PER_MI } from "../data/model";
-import { showDistance, showWeight } from "../lib/units";
-import { dailyReadings, latestAverage, projectTarget } from "../engine/body";
+import { kgToLiftUnit, liftLabel, showDistance, showWeight } from "../lib/units";
+import { dailyReadings, isStale, latestAverage, projectTarget } from "../engine/body";
 import { formatDay } from "../engine/dates";
 import { goalProgress, qualityHeadlines, raceReadiness, GOAL_MEASURES } from "../engine/plan";
 import { QualityTag } from "../components/Brand";
@@ -112,7 +112,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
           <h2 style={{ fontSize: "var(--fs-xl)" }}>Race readiness</h2>
           <p className="muted">Longest run in the last 4 weeks against each race.</p>
           {ready.map((r) => (
-            <Meter key={r.id} label={`${r.title} · ${r.days} days`} value={r.longest} target={r.miles} suffix=" mi" />
+            <Meter key={r.id} label={`${r.title} · ${r.days} days`} value={km ? Math.round(r.longest * KM_PER_MI * 10) / 10 : r.longest} target={km ? Math.round(r.miles * KM_PER_MI * 10) / 10 : r.miles} suffix={` ${settings.distanceUnit}`} />
           ))}
         </article>
       )}
@@ -124,7 +124,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
         <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
         <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
-        <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">weight · 7-day avg</span></div>
+        <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">{isStale(weightAvg, today) ? `weight · last ${formatDay(weightAvg!.date, false)}` : "weight · 7-day avg"}</span></div>
       </div>
       )}
 
@@ -154,9 +154,19 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         {ex && (
           <LineChart
             title={`${ex.name} over time`}
-            unit={ex.state.method === "two-set" ? "kg" : "reps"}
+            unit={ex.state.method === "two-set" ? settings.weightUnit : "reps"}
             series={[
-              ...(series.work.length ? [{ name: ex.state.method === "two-set" ? "Top set (kg)" : "Working reps / set", points: series.work.map((p) => ({ x: p.date, y: p.value, label: p.label })) }] : []),
+              ...(series.work.length
+                ? [{
+                    name: ex.state.method === "two-set" ? `Top set (${settings.weightUnit})` : "Working reps / set",
+                    // Stored in kg; drawn in the user's unit, labelled like Log ("230 lb × 10").
+                    points: series.work.map((p) =>
+                      ex.state.method === "two-set"
+                        ? { x: p.date, y: kgToLiftUnit(p.value, settings.weightUnit), label: p.label.replace(/^[\d.]+ kg/, liftLabel(p.value, settings.weightUnit)) }
+                        : { x: p.date, y: p.value, label: p.label }
+                    ),
+                  }]
+                : []),
               ...(series.tests.length ? [{ name: "Tested max", points: series.tests.map((p) => ({ x: p.date, y: p.value, label: p.label })) }] : []),
             ]}
           />
@@ -187,7 +197,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         </div>
         <div className="headline">
           <span className="headline-num">{fatAvg ? fatAvg.value : "–"}</span>
-          <span className="headline-unit">%{weightAvg ? ` · ${showWeight(weightAvg.value, settings)} weight` : ""}</span>
+          <span className="headline-unit">%{weightAvg ? ` · ${showWeight(weightAvg.value, settings)} weight` : ""}{isStale(fatAvg, today) ? ` · last weigh-in ${formatDay(fatAvg!.date, false)}` : ""}</span>
         </div>
         {fatTarget != null && (
           <p className="projection">

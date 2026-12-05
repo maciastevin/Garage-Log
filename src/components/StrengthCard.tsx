@@ -6,7 +6,6 @@ import { BW_REP_CAP, findHeavyWarning, findRepsWarning, prescribe, testInstructi
 import type { Exercise, Prescription, SessionKind, SetResult } from "../engine/types";
 import { isEmptyFind } from "../engine/session";
 import { kgToLiftUnit, liftToKg, planLiftLabel } from "../lib/units";
-import { GuidedWorkout } from "./GuidedWorkout";
 
 /** The prescription for an exercise, forcing a max test in a test session. */
 export function prescriptionFor(ex: Exercise, forceTest: boolean): Prescription {
@@ -22,7 +21,6 @@ export function prescriptionFor(ex: Exercise, forceTest: boolean): Prescription 
 export function StrengthCard({
   exercise,
   forceTest,
-  sound,
   unit = "lb",
   loggedToday,
   nextDay,
@@ -34,7 +32,6 @@ export function StrengthCard({
   emphasize?: boolean;
   exercise: Exercise;
   forceTest: boolean;
-  sound: boolean;
   unit?: "lb" | "kg";
   /** Today's latest log for this lift, as a short line; when set the card shows a done state. */
   loggedToday: string | null;
@@ -55,12 +52,12 @@ export function StrengthCard({
   // this the form redrew as "Set 1 / Set 2" with an empty second set.
   const [formP, setFormP] = useState<Prescription | null>(null);
   const [saving, setSaving] = useState(false);
-  const [guided, setGuided] = useState(false);
   const [quick, setQuick] = useState(false);
   const p: Prescription = quick && formP ? formP : live;
   const [reps, setReps] = useState<string[]>([]);
   const [weights, setWeights] = useState<string[]>([]);
-  const [rir, setRir] = useState("0");
+  // Blank = not tapped: progression counts reps past the target as reserve instead of assuming 0.
+  const [rir, setRir] = useState("");
   const [saved, setSaved] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
@@ -69,7 +66,7 @@ export function StrengthCard({
   const fmt = (kg: number) => planLiftLabel(kg, unit);
   const doneText = loggedToday ?? saved;
   // Logged today: show the result and a muted preview of next time; no start/log buttons.
-  const done = !!doneText && !quick && !guided;
+  const done = !!doneText && !quick;
   const nextPlan =
     p.kind === "work" && p.method === "two-set" && p.sets[0].weightKg != null && p.sets[1].weightKg != null
       ? `set 1 to failure at ${fmt(p.sets[0].weightKg)}, set 2 at ${fmt(p.sets[1].weightKg)}`
@@ -88,7 +85,7 @@ export function StrengthCard({
       setReps(p.sets.map((x) => String(x.targetReps)));
       setWeights(p.sets.map((x) => (x.weightKg != null ? planLiftLabel(x.weightKg, unit).split(" ")[0] : "")));
     }
-    setRir("0");
+    setRir("");
     setWarning(null);
     setFormP(p);
     setQuick(true);
@@ -112,7 +109,13 @@ export function StrengthCard({
       return Number.isFinite(v) && v > 0 ? Math.round(liftToKg(v, unit) * 100) / 100 : undefined;
     };
     let sets: SetResult[];
-    if (p.kind === "test") sets = [{ reps: n[0] }];
+    if (p.kind === "test") {
+      if (!(n[0] > 0)) {
+        setWarning("Enter the reps you got (more than 0) to save the test.");
+        return;
+      }
+      sets = [{ reps: n[0] }];
+    }
     else if (p.kind === "find") {
       // Soft warnings: the first Save shows one, the next Save ("Save anyway") goes past it.
       const heavy = findHeavyWarning(w(0));
@@ -135,7 +138,7 @@ export function StrengthCard({
       sets = p.sets.map((x, i) => ({
         reps: n[i],
         weightKg: p.method === "two-set" ? w(i) ?? x.weightKg : x.weightKg,
-        rir: p.method === "bodyweight" && i === p.sets.length - 1 ? parseInt(rir, 10) || 0 : undefined,
+        rir: p.method === "bodyweight" && i === p.sets.length - 1 && rir.trim() !== "" ? Math.max(0, parseInt(rir, 10) || 0) : undefined,
       }));
     setSaving(true);
     try {
@@ -225,7 +228,7 @@ export function StrengthCard({
           {p.kind === "work" && weighted && <p className="muted">Weight in {unit}, then reps.</p>}
           {p.kind === "work" && p.method === "bodyweight" && (
             <label className="set">
-              <span>Reps left in reserve on the last set</span>
+              <span>Left in tank on the last set (blank if unsure)</span>
               <input inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} />
             </label>
           )}
@@ -243,32 +246,12 @@ export function StrengthCard({
         )
       ) : (
         <div className="actions">
-          {p.kind === "find" ? (
-            <button className={emphasize ? "primary" : undefined} onClick={openQuick}>Log weight</button>
-          ) : (
-            <>
-              <button className={emphasize ? "primary go" : undefined} onClick={() => setGuided(true)}>{p.kind === "test" ? "Start test" : "Start session"}</button>
-              <button onClick={openQuick}>Quick log</button>
-            </>
-          )}
+          <button className={emphasize ? "primary" : undefined} onClick={openQuick}>
+            {p.kind === "find" ? "Log weight" : p.kind === "test" ? "Log test" : "Log sets"}
+          </button>
         </div>
       )}
 
-      {guided && p.kind !== "find" && (
-        <GuidedWorkout
-          exercise={exercise}
-          prescription={p}
-          methodLabel={methodLabel}
-          sound={sound}
-          fmt={fmt}
-          onClose={() => setGuided(false)}
-          onSave={async (sets, note) => {
-            const out = await onSave(p.kind, sets, note);
-            setSaved(out);
-            return out;
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-right-day",
+    date: "2026-12-05",
+    title: "Workouts log on the right day",
+    items: [
+      "A session on a later day can't be started early; tap Move to today instead.",
+      "A past session asks before logging, since it sets your next weights.",
+      "All lifts log in the workout screen, so readiness, rest and test checks always apply. An unplanned lift on a rest day starts there too.",
+    ],
+  },
+  {
     id: "2026-12-04-audit-1",
     date: "2026-12-04",
     title: "Fixes from the full review",

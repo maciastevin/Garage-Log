@@ -12,9 +12,9 @@ import { LessonBody, useOpenLearn } from "./Learn";
 import { StrengthCard } from "../components/StrengthCard";
 import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
-import { addDays, daysBetween, formatDay, inRange, localToday, phaseProgress, weekStart } from "../engine/dates";
+import { addDays, dayRole, daysBetween, formatDay, inRange, localToday, phaseProgress, weekStart } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
-import { doneSummary, exercisesForSession, isTestSession, liftPlanLine, nextSessionFor } from "../engine/session";
+import { doneSummary, exercisesForSession, isTestSession, liftPlanLine } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
@@ -45,6 +45,8 @@ function dayOrder(i: PlanItem): number {
  * card for "Day done", and the summary (with the effort rating) must stay on screen through that.
  */
 const OpenWorkout = createContext<(w: Workout) => void>(() => {});
+/** Jump Today's day picker (e.g. back to today after moving a session there). */
+const PickDay = createContext<(date: string) => void>(() => {});
 
 export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
   const [running, setRunning] = useState<Workout | null>(null);
@@ -95,6 +97,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
   const allDone = sessions.length > 0 && !sessions.some(open);
 
   return (
+    <PickDay.Provider value={setDate}>
     <section className="today">
       <div className="date-nav">
         <div className="date-title">
@@ -153,6 +156,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 
     </section>
+    </PickDay.Provider>
   );
 }
 
@@ -354,6 +358,7 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
   const longDetail = (item.detail?.length ?? 0) > 160;
 
   const appendResult = (line: string) => (item.results ? `${item.results}\n${line}` : line);
+  const future = dayRole(date, localToday()) === "future";
 
   return (
     <article className={done ? "card session done" : next ? "card session next" : "card session"}>
@@ -365,9 +370,9 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         />
         <span className="head-actions">
           {done ? (
-            <button className="status done" onClick={undo} disabled={busy} aria-label="Mark not done">✓ Done</button>
+            <button className="status done" onClick={undo} disabled={busy} aria-pressed={true} title="Tap to undo">✓ Done</button>
           ) : (
-            <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
+            !future && <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
           )}
           {onCollapse && (
             <button className="icon-btn" onClick={onCollapse} aria-label={`Close ${item.title}`}><CloseIcon /></button>
@@ -408,7 +413,8 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         return target && !done ? <p className="run-target">{target}</p> : null;
       })()}
 
-      {item.area === "Run" && !done && (
+      {item.area === "Run" && !done && future && <p className="muted">Log it on the day you run it, or move it to today from Plan.</p>}
+      {item.area === "Run" && !done && !future && (
         <RunForm
           settings={state.settings}
           primary={next}
@@ -434,49 +440,26 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
 }
 
 function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: boolean }) {
-  const { state, actions } = useData();
-  const [full, setFull] = useState(false);
+  const { state } = useData();
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
   if (exs.length === 0) {
     return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
   }
-  // Start workout is the main way in; the card just names the lifts. Full per-lift forms stay one tap away.
-  if (!full) {
-    return (
-      <div className="lift-summary">
-        <ul>
-          {exs.map((ex) => {
-            const logged = lastLogged(state.logs, ex, date, state.settings.weightUnit);
-            return (
-              <li key={ex.id} className={logged ? "done" : ""}>
-                <span>{ex.name}</span>
-                <span className="mono muted">{logged ? `✓ ${logged}` : liftPlanLine(ex, test, state.settings.weightUnit)}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <button className="link-btn" onClick={() => setFull(true)}>Log lifts here instead</button>
-      </div>
-    );
-  }
-  // The session's Start workout is the one amber action; per-lift buttons stay quiet (quick log).
+  // The card names the lifts; Start workout is the one way to log them (sets, rest, readiness, test guards).
   return (
-    <div className="strength-list">
-      {exs.map((ex) => (
-        <StrengthCard
-          key={ex.id}
-          emphasize={false}
-          exercise={ex}
-          forceTest={test}
-          sound={state.settings.restSound}
-          unit={state.settings.weightUnit}
-          loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
-          nextDay={nextDayLabel(state.items, state.exercises, ex, date)}
-          todayLog={lastLoggedEntry(state.logs, ex, date)}
-          onSave={(kind, sets, note, replaceLogId) => actions.logStrength({ exercise: ex, kind, sets, date, note, item, replaceLogId })}
-        />
-      ))}
+    <div className="lift-summary">
+      <ul>
+        {exs.map((ex) => {
+          const logged = lastLogged(state.logs, ex, date, state.settings.weightUnit);
+          return (
+            <li key={ex.id} className={logged ? "done" : ""}>
+              <span>{ex.name}</span>
+              <span className="mono muted">{logged ? `✓ ${logged}` : liftPlanLine(ex, test, state.settings.weightUnit)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -490,20 +473,27 @@ function lastLogged(logs: LogEntry[], ex: Exercise, date: string, unit: "lb" | "
   return l ? doneSummary(l.sessionKind, l.sets ?? [], l.outcome ?? "Logged", unit) : null;
 }
 
-const MOVEMENT_DAY: Record<Exercise["movement"], string> = { pull: "Pull", push: "Push", legs: "Legs" };
-
-/** "Next Legs day (Mon Dec 7)" from the plan, or undefined when no later session has this lift. */
-function nextDayLabel(items: PlanItem[], exercises: Exercise[], ex: Exercise, date: string): string | undefined {
-  const next = nextSessionFor(items, exercises, ex.id, date);
-  return next ? `Next ${MOVEMENT_DAY[ex.movement]} day (${formatDay(next.start)})` : undefined;
-}
-
 function FreeDay({ date }: { date: string }) {
   const { state, actions } = useData();
+  const setOpen = useContext(OpenWorkout);
   const [mode, setMode] = useState<"none" | "run" | "strength">("none");
+  const [picked, setPicked] = useState<string[]>([]);
+  const role = dayRole(date, localToday());
   const planned = state.items.filter((i) => i.kind === "session");
   const started = planned.some((i) => i.start <= date);
   const firstStart = planned.map((i) => i.start).filter((d) => d > date).sort()[0];
+
+  // An unplanned lift today runs in the same workout screen as planned ones (readiness, rest, test guards).
+  async function startFree() {
+    const exs = state.exercises.filter((e) => picked.includes(e.id));
+    const item: PlanItem = { id: "free", kind: "session", area: "Strength", title: "Extra strength", start: date, end: date, status: "todo", owner: "me", detail: "", results: "", exercises: picked };
+    const existing = state.workouts.find((w) => w.id === workoutId(item.id, date) && w.status === "active");
+    if (existing) return setOpen(existing);
+    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString()), adviceForDay(state.logs, state.settings, date), exs), state.settings.weightUnit);
+    await actions.saveWorkout(w);
+    setOpen(w);
+  }
+
   return (
     <article className="card">
       {planned.length === 0 ? (
@@ -519,26 +509,52 @@ function FreeDay({ date }: { date: string }) {
       ) : (
         <>
           <h2>Rest day</h2>
-          <p className="muted">Walk, stretch, sleep. Recovery is when you get stronger. Log something if you did it anyway.</p>
+          <p className="muted">
+            Walk, stretch, sleep. Recovery is when you get stronger.
+            {role === "today" ? " Log something if you did it anyway." : role === "past" ? ` Log something if you did it on ${formatDay(date)}.` : ""}
+          </p>
         </>
       )}
-      <div className="chips-row">
-        {(["run", "strength"] as const).map((m) => (
-          <button key={m} className={mode === m ? "chip on" : "chip"} onClick={() => setMode(mode === m ? "none" : m)}>
-            {m === "run" ? "Run" : "Strength"}
-          </button>
-        ))}
-      </div>
-      {mode === "run" && (
+      {role !== "future" && (
+        <div className="chips-row">
+          {(["run", "strength"] as const).map((m) => (
+            <button key={m} className={mode === m ? "chip on" : "chip"} aria-pressed={mode === m} onClick={() => setMode(mode === m ? "none" : m)}>
+              {m === "run" ? "Run" : "Strength"}
+            </button>
+          ))}
+        </div>
+      )}
+      {role !== "future" && mode === "run" && (
         <RunForm settings={state.settings} onSave={(r) => actions.addLog({ date, kind: "run", title: "Run", ...r, note: r.note || undefined })} />
       )}
-      {mode === "strength" &&
+      {role === "today" && mode === "strength" && (
+        <>
+          <p className="muted">Pick the lifts you're doing:</p>
+          <div className="chips-row">
+            {state.exercises.map((ex) => (
+              <button
+                key={ex.id}
+                className={picked.includes(ex.id) ? "chip on" : "chip"}
+                aria-pressed={picked.includes(ex.id)}
+                onClick={() => setPicked(picked.includes(ex.id) ? picked.filter((x) => x !== ex.id) : [...picked, ex.id])}
+              >
+                {ex.name}
+              </button>
+            ))}
+          </div>
+          <div className="actions">
+            <button className="go secondary-go" disabled={picked.length === 0} onClick={startFree}>Start workout</button>
+          </div>
+        </>
+      )}
+      {role === "past" &&
+        mode === "strength" &&
         state.exercises.map((ex) => (
           <StrengthCard
             key={ex.id}
+            emphasize={false}
             exercise={ex}
             forceTest={false}
-            sound={state.settings.restSound}
             unit={state.settings.weightUnit}
             loggedToday={lastLogged(state.logs, ex, date, state.settings.weightUnit)}
             todayLog={lastLoggedEntry(state.logs, ex, date)}
@@ -690,9 +706,13 @@ function sessionExercises(item: PlanItem, all: Exercise[]): Exercise[] {
 function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string; next: boolean; done: boolean }) {
   const { state, actions } = useData();
   const setOpen = useContext(OpenWorkout);
+  const [confirmPast, setConfirmPast] = useState(false);
+  const pickDay = useContext(PickDay);
   const existing = state.workouts.find((w) => w.id === workoutId(item.id, date));
   const hasContent = item.area === "Strength" || (item.steps?.length ?? 0) > 0;
   if (!hasContent && !existing) return null;
+  const today = localToday();
+  const role = dayRole(date, today);
 
   async function start() {
     if (existing && existing.status === "active") return setOpen(existing);
@@ -711,14 +731,39 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
           <p className="mono muted">Workout · {p?.done}/{p?.total} done{existing.finishedAt ? ` · ${Math.round((Date.parse(existing.finishedAt) - Date.parse(existing.startedAt)) / 60000)} min` : ""}</p>
           <GarminAttach workout={existing} />
         </>
-      ) : (
-        !done && (
+      ) : done ? null : existing || role === "today" ? (
+        <div className="actions">
+          <button className={next && role === "today" ? "primary go" : "go secondary-go"} onClick={start}>
+            {existing ? `Resume workout · ${p?.done}/${p?.total}` : "Start workout"}
+          </button>
+        </div>
+      ) : role === "future" ? (
+        // Logging on a future day would date the work wrong and move the next weights early.
+        item.start === item.end && (
           <div className="actions">
-            <button className={next ? "primary go" : "go secondary-go"} onClick={start}>
-              {existing ? `Resume workout · ${p?.done}/${p?.total}` : "Start workout"}
+            <button
+              className="go secondary-go"
+              onClick={async () => {
+                await actions.changePlan({ updates: [{ id: item.id, patch: { start: today, end: today } }] }, `Moved ${item.title} from ${formatDay(item.start)} to today`, true);
+                pickDay(today);
+              }}
+            >
+              Move to today
             </button>
           </div>
         )
+      ) : confirmPast ? (
+        <div className="confirm-inline" role="alertdialog" aria-label={`Log ${item.title} for ${formatDay(date)}?`}>
+          <p>Log this workout for {formatDay(date)}? It's saved on that day and sets your next weights.</p>
+          <div className="actions">
+            <button className="primary" onClick={start}>Log it for {formatDay(date)}</button>
+            <button onClick={() => setConfirmPast(false)}>Keep</button>
+          </div>
+        </div>
+      ) : (
+        <div className="actions">
+          <button className="go secondary-go" onClick={() => setConfirmPast(true)}>Log it for {formatDay(date)}</button>
+        </div>
       )}
     </>
   );

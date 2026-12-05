@@ -4,7 +4,7 @@ import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
 import { WorkoutRunner } from "../components/WorkoutRunner";
 import { GarminAttach } from "../components/GarminAttach";
-import { buildWorkout, liftLine, progressOf, roundPlanToUnit, workoutId, type Workout, type WorkoutLift } from "../engine/workout";
+import { buildWorkout, liftLine, sessionTitle, progressOf, roundPlanToUnit, workoutId, type Workout, type WorkoutLift } from "../engine/workout";
 import { photoDue } from "../engine/photos";
 import { weekDays } from "../engine/week";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
@@ -14,6 +14,7 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { useData } from "../data/store";
 import { addDays, dayRole, daysBetween, formatDay, inRange, localToday, phaseProgress, weekStart } from "../engine/dates";
 import { cycleDay } from "../engine/progression";
+import { skippedOn } from "../engine/plan";
 import { doneSummary, exercisesForSession, isTestSession, liftPlanLine } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import { itemQualities } from "../engine/qualities";
@@ -82,7 +83,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       : null;
 
   // One next thing per screen: only the first unfinished, single-day session gets the amber action.
-  const open = (s: PlanItem) => s.status !== "skipped" && !doneOn(s, date, state.logs);
+  const open = (s: PlanItem) => !skippedOn(s, date) && !doneOn(s, date, state.logs);
   // While the Sunday check-in card is up, it is the review: the Review session steps back to a row.
   const checkinUp = date === today && checkinDue(state.logs, today) != null;
   const heroOk = (s: PlanItem) => open(s) && !(checkinUp && s.area === "Review");
@@ -120,7 +121,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
       {date === today && <BackOnTrackCard today={today} />}
       {date === today && <CheckInCard today={today} />}
-      {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && s.status !== "skipped") && <ReadinessCard date={date} />}
+      {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && !skippedOn(s, date)) && <ReadinessCard date={date} />}
 
       {twoSetDay && (
         <div className="chips-row">
@@ -223,7 +224,7 @@ const DOW = ["S", "M", "T", "W", "T", "F", "S"];
 function SessionRow({ item, date, onOpen }: { item: PlanItem; date: string; onOpen: () => void }) {
   const { state } = useData();
   const { done, busy, markDone, undo } = useSessionDone(item, date);
-  const skipped = item.status === "skipped";
+  const skipped = skippedOn(item, date);
   const w = state.workouts.find((x) => x.id === workoutId(item.id, date));
   const p = w ? progressOf(w) : null;
   const sub = [
@@ -350,7 +351,7 @@ function useSessionDone(item: PlanItem, date: string) {
 function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: string; next: boolean; onCollapse?: () => void }) {
   const { state, actions } = useData();
   const { done, busy, markDone, undo } = useSessionDone(item, date);
-  const skipped = item.status === "skipped";
+  const skipped = skippedOn(item, date);
   // Done cards collapse to their header row; long session text is clamped to 3 lines.
   const [show, setShow] = useState(false);
   const [more, setMore] = useState(false);
@@ -379,10 +380,10 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
           )}
         </span>
       </div>
-      <h2>{item.title}</h2>
+      <h2>{sessionTitle(item)}</h2>
       {skipped && (
         <p className="muted">
-          Skipped. <button className="link-btn" onClick={() => actions.updateItem(item.id, { status: "todo" })}>Restore</button>
+          Skipped. <button className="link-btn" onClick={() => actions.updateItem(item.id, item.status === "skipped" ? { status: "todo" } : { skippedDays: (item.skippedDays ?? []).filter((x) => x !== date) })}>Restore</button>
         </p>
       )}
       {!skipped && item.area === "Strength" && <LocationSwitch item={item} />}
@@ -689,15 +690,18 @@ function LocationSwitch({ item }: { item: PlanItem }) {
   const exs = exercisesForSession(item.title, state.exercises, item.exercises);
   if (!exs.some((e) => e.variants?.garage || e.variants?.gym)) return null;
   const loc = item.location ?? "gym";
+  // Switching mid-workout would leave the open workout on the other place's lifts.
+  const active = state.workouts.some((w) => w.itemId === item.id && w.status === "active");
   return (
     <div className="segmented loc-switch" role="group" aria-label="Where you're training">
       <div>
         {(["garage", "gym"] as const).map((l) => (
-          <button key={l} className={loc === l ? "on" : ""} aria-pressed={loc === l} onClick={() => actions.updateItem(item.id, { location: l })}>
+          <button key={l} className={loc === l ? "on" : ""} aria-pressed={loc === l} disabled={active && loc !== l} onClick={() => actions.updateItem(item.id, { location: l })}>
             {l === "garage" ? "Garage" : "Gym"}
           </button>
         ))}
       </div>
+      {active && <p className="muted">Finish or discard the workout to switch.</p>}
     </div>
   );
 }

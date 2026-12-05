@@ -180,11 +180,14 @@ export function BackOnTrackCard({ today }: { today: string }) {
   const missed = missedSessions(state.items, today);
   if (hidden || missed.length === 0 || easyModeOn(state.settings, today)) return null;
   const moves = shiftFromMissed(state.items, today);
+  // One miss goes to the first day without another workout (today if it's free).
+  const target = missed.length === 1 ? moves[0]?.patch.start ?? today : today;
+  const when = target === today ? "today" : formatDay(target, false);
   const days = Math.round((Date.parse(today) - Date.parse(missed[0].start)) / 86_400_000);
   async function pickUp() {
     setBusy(true);
     try {
-      const what = moves.length === 1 ? `moved ${missed[0].title} to today` : `moved ${moves.length} sessions ${days} day${days === 1 ? "" : "s"} later so ${missed[0].title} is today`;
+      const what = moves.length === 1 ? `moved ${missed[0].title} to ${when}` : `moved ${moves.length} sessions ${days} day${days === 1 ? "" : "s"} later so ${missed[0].title} is today`;
       await actions.changePlan({ updates: moves }, `Back on track: ${what}`, true);
     } finally {
       setBusy(false);
@@ -197,11 +200,13 @@ export function BackOnTrackCard({ today }: { today: string }) {
       <h3 className="coach-title">{missed.length === 1 ? `${missed[0].title} from ${days === 1 ? "yesterday" : formatDay(missed[0].start)} is still open` : `${missed.length} sessions missed this week`}</h3>
       <p className="coach-why">
         {missed.length === 1
-          ? "One missed day changes nothing. Do it today; the rest of the plan stays where it is."
+          ? target === today
+            ? "One missed day changes nothing. Do it today; the rest of the plan stays where it is."
+            : `One missed day changes nothing. Today already has a workout, so it goes on ${when}, the next free day; the rest of the plan stays where it is.`
           : `Pick up where you left off: ${missed[0].title} moves to today and the rest of the plan shifts ${days} day${days === 1 ? "" : "s"}, spacing kept. Races and benchmark days stay put.`}
       </p>
       <div className="actions">
-        <button disabled={busy} onClick={pickUp}>{busy ? "Moving…" : missed.length === 1 ? "Do it today" : "Pick up from today"}</button>
+        <button disabled={busy} onClick={pickUp}>{busy ? "Moving…" : missed.length === 1 ? (target === today ? "Do it today" : `Do it ${when}`) : "Pick up from today"}</button>
         {missed.length === 1 && (
           <button className="link-btn" disabled={busy} onClick={() => actions.updateItem(missed[0].id, { status: "done", doneAt: `${missed[0].start}T18:00:00.000Z` })}>I did it, just didn't log it</button>
         )}

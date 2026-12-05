@@ -43,6 +43,8 @@ export interface PlanItem {
   steps?: Step[];
   /** Set when "Change program" skipped this session, so switching back restores it. */
   skippedBy?: "program" | null;
+  /** Multi-day routine: days skipped one at a time ("Skip Mon only"), so one tap never skips the whole block. */
+  skippedDays?: string[];
 }
 
 /** One routine step: "20 squats", "dead hang 20–30 s", "Cat-cows × 10". */

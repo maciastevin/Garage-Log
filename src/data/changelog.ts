@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-plan-edits",
+    date: "2026-12-05",
+    title: "Plan changes do what they say",
+    items: [
+      "Skip one morning of a daily routine without skipping the whole block.",
+      "A missed session moves to the next day without a workout, never onto a day that already has one.",
+      "Copy week now names both weeks, and only shows for a week with sessions.",
+      "Garage or Gym can't be switched in the middle of a workout, and the title says where you are.",
+    ],
+  },
+  {
     id: "2026-12-05-one-number",
     date: "2026-12-05",
     title: "One number for each thing",

@@ -119,7 +119,12 @@ export function buildWorkout(item: PlanItem, exercises: Exercise[], date: string
     ...lifts,
     ...steps.filter((s) => s.section === "finish").map(toEntry),
   ];
-  return { id: workoutId(item.id, date), itemId: item.id, date, title: item.title, area: item.area, status: "active", startedAt: now, blocks };
+  return { id: workoutId(item.id, date), itemId: item.id, date, title: sessionTitle(item), area: item.area, status: "active", startedAt: now, blocks };
+}
+
+/** A session's title where it's done: "Legs (gym)" reads "Legs (garage)" when switched to the garage. */
+export function sessionTitle(item: PlanItem): string {
+  return item.location === "garage" ? item.title.replace(/\bgym\b/i, "garage") : item.title;
 }
 
 /** Section a block belongs to (lifts are main work). */

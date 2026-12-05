@@ -101,12 +101,14 @@ export function CopyWeek({ week, onDone }: { week: string; onDone: () => void })
   const { state, actions } = useData();
   const { creates, removes } = useMemo(() => copyWeek(state.items, week), [state.items, week]);
   const next = addDays(weekStart(week), 7);
+  // Not-done sessions already in the target week: all of them get replaced (same id) or removed.
+  const replaced = state.items.filter((i) => i.kind === "session" && i.start >= next && i.start <= addDays(next, 6) && i.status !== "done").length;
   const [busy, setBusy] = useState(false);
   return (
-    <div className="card copy-week" role="alertdialog" aria-label="Copy this week to next week">
+    <div className="card copy-week" role="alertdialog" aria-label={`Copy the week of ${formatDay(weekStart(week), false)} to the next week`}>
       <p>
-        Copy this week's {creates.length} session{creates.length === 1 ? "" : "s"} to the week of {formatDay(next, false)}? That week's sessions are replaced
-        {removes.length ? `, and ${removes.length} extra one${removes.length === 1 ? "" : "s"} removed` : ""}. Done sessions stay.
+        Copy the week of {formatDay(weekStart(week), false)} ({creates.length} session{creates.length === 1 ? "" : "s"}) to the week of {formatDay(next, false)}?
+        {replaced ? ` Its ${replaced} planned session${replaced === 1 ? " is" : "s are"} replaced.` : ""} Done sessions stay.
       </p>
       <div className="actions">
         <button

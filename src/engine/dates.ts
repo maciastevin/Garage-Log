@@ -56,3 +56,8 @@ export function phaseProgress(start: string, end: string, date: string): string 
 export function dayRole(date: string, today: string): "today" | "past" | "future" {
   return date === today ? "today" : date < today ? "past" : "future";
 }
+
+/** The local calendar day of an ISO timestamp (a 9 pm Central save is that day, not tomorrow in UTC). */
+export function localDayOf(iso: string): string {
+  return localToday(new Date(iso));
+}

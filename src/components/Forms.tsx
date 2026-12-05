@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { Settings } from "../data/model";
 import { EffortPicker } from "./Coach";
 import { distanceToMi, parseMinutes, weightToLb } from "../lib/units";
+import { checkRun, checkWeighIn } from "../engine/inputs";
 
 export function RunForm({
   settings,
@@ -29,6 +30,8 @@ export function RunForm({
     if (!Number.isFinite(d) || d <= 0) return setErr("Enter the distance.");
     const minutes = parseMinutes(time);
     if (time && minutes == null) return setErr("Time looks off. Use 32:15 or 32.");
+    const c = checkRun({ distanceMi: distanceToMi(d, settings), durationMin: minutes, avgHr: hr ? parseInt(hr, 10) || undefined : undefined });
+    if (c.error) return setErr(c.error);
     setErr(null);
     setBusy(true);
     try {
@@ -128,8 +131,9 @@ export function WeighInForm({
     if (n == null) return setErr("Enter your weight.");
     const fat = num(bf);
     const wat = num(water);
-    if ((fat != null && fat >= 70) || (wat != null && wat >= 90)) return setErr("Body fat and water are percentages. Check the numbers.");
     const mus = num(muscle);
+    const c = checkWeighIn({ weightLb: weightToLb(n, settings), bodyFatPct: fat, waterPct: wat, muscleMassLb: mus != null ? weightToLb(mus, settings) : undefined });
+    if (c.error) return setErr(c.error);
     setErr(null);
     setBusy(true);
     try {

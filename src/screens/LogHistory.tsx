@@ -8,8 +8,9 @@ import { RunForm, WeighInForm } from "../components/Forms";
 import { StrengthCard } from "../components/StrengthCard";
 import { canRerun } from "../engine/plan";
 import { localToday } from "../engine/dates";
-import { editedLiftKg, kgToLiftUnit } from "../lib/units";
-import type { LogEntry, LogKind } from "../data/model";
+import { editedLiftKg, editedNumber, kgToLiftUnit, shownNumber } from "../lib/units";
+import { checkMeal, checkRun, checkWeighIn, type Check } from "../engine/inputs";
+import { KG_PER_LB, KM_PER_MI, type LogEntry, type LogKind } from "../data/model";
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
@@ -200,40 +201,66 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
   const rerun = canRerun(log, ex, state.logs);
   const [date, setDate] = useState(log.date);
   const [note, setNote] = useState(log.note ?? "");
-  const [f, setF] = useState<Record<string, string>>(() => ({
-    distanceMi: log.distanceMi != null ? String(log.distanceMi) : "",
-    durationMin: log.durationMin != null ? String(log.durationMin) : "",
-    avgHr: log.avgHr != null ? String(log.avgHr) : "",
-    weightLb: log.weightLb != null ? String(log.weightLb) : "",
-    bodyFatPct: log.bodyFatPct != null ? String(log.bodyFatPct) : "",
-    waterPct: log.waterPct != null ? String(log.waterPct) : "",
-    muscleMassLb: log.muscleMassLb != null ? String(log.muscleMassLb) : "",
-    scale: log.scale ?? "",
-    title: log.title ?? "",
-    kcal: log.kcal != null ? String(log.kcal) : "",
-    proteinG: log.proteinG != null ? String(log.proteinG) : "",
-    time: log.time ?? "",
-  }));
+  // Every number shows in the user's unit; untouched fields keep the stored value exactly.
+  const st = state.settings;
+  const km = st.distanceUnit === "km", kg = st.weightUnit === "kg";
+  const toShownMi = (mi: number) => (km ? mi * KM_PER_MI : mi);
+  const toMi = (v: number) => (km ? v / KM_PER_MI : v);
+  const toShownLb = (lb: number) => (kg ? lb * KG_PER_LB : lb);
+  const toLb = (v: number) => (kg ? v / KG_PER_LB : v);
+  const shown: Record<string, string> = {
+    distanceMi: shownNumber(log.distanceMi, toShownMi),
+    durationMin: shownNumber(log.durationMin),
+    avgHr: shownNumber(log.avgHr),
+    weightLb: shownNumber(log.weightLb, toShownLb),
+    bodyFatPct: shownNumber(log.bodyFatPct),
+    waterPct: shownNumber(log.waterPct),
+    muscleMassLb: shownNumber(log.muscleMassLb, toShownLb),
+    kcal: shownNumber(log.kcal),
+    proteinG: shownNumber(log.proteinG),
+    carbsG: shownNumber(log.carbsG),
+    fatG: shownNumber(log.fatG),
+  };
+  const [f, setF] = useState<Record<string, string>>(() => ({ ...shown, scale: log.scale ?? "", title: log.title ?? "", time: log.time ?? "" }));
   const [reps, setReps] = useState<string[]>((log.sets ?? []).map((x) => String(x.reps)));
   const shownWts = (log.sets ?? []).map((x) => (x.weightKg != null ? String(kgToLiftUnit(x.weightKg, unit)) : ""));
   const [wts, setWts] = useState<string[]>(shownWts);
   const [msg, setMsg] = useState<string | null>(null);
-  const num = (k: string) => {
-    const v = parseFloat(f[k]);
-    return f[k].trim() && Number.isFinite(v) ? v : undefined;
-  };
-  const field = (k: string, label: string, mode: "decimal" | "text" = "decimal") => (
+  const [err, setErr] = useState<string | null>(null);
+  const [askBig, setAskBig] = useState<string | null>(null);
+  const num = (k: string, toStored?: (n: number) => number) => editedNumber((log as unknown as Record<string, number | undefined>)[k], shown[k] ?? "", f[k] ?? "", toStored);
+  const field = (k: string, label: string, mode: "decimal" | "text" | "time" = "decimal") => (
     <label className="set" key={k}>
       <span>{label}</span>
-      <input inputMode={mode} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      {mode === "time" ? (
+        <input type="time" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+      ) : (
+        <input inputMode={mode} value={f[k]} onChange={(e) => { setF({ ...f, [k]: e.target.value }); setErr(null); setAskBig(null); }} />
+      )}
     </label>
   );
 
   async function save() {
     const base: Partial<LogEntry> = { date, note: note.trim() || undefined };
-    if (log.kind === "run") Object.assign(base, { distanceMi: num("distanceMi"), durationMin: num("durationMin"), avgHr: num("avgHr") });
-    if (log.kind === "weigh-in") Object.assign(base, { weightLb: num("weightLb"), bodyFatPct: num("bodyFatPct"), waterPct: num("waterPct"), muscleMassLb: num("muscleMassLb"), scale: f.scale.trim() || undefined });
-    if (log.kind === "meal") Object.assign(base, { title: f.title.trim() || log.title, kcal: num("kcal") ?? 0, proteinG: num("proteinG") ?? 0, time: f.time || undefined });
+    let check: Check = {};
+    if (log.kind === "run") {
+      const r = { distanceMi: num("distanceMi", toMi), durationMin: num("durationMin"), avgHr: num("avgHr") };
+      check = checkRun(r);
+      Object.assign(base, r);
+    }
+    if (log.kind === "weigh-in") {
+      const w = { weightLb: num("weightLb", toLb), bodyFatPct: num("bodyFatPct"), waterPct: num("waterPct"), muscleMassLb: num("muscleMassLb", toLb) };
+      check = checkWeighIn(w);
+      Object.assign(base, w, { scale: f.scale.trim() || undefined });
+    }
+    if (log.kind === "meal") {
+      const m = { kcal: num("kcal"), proteinG: num("proteinG") ?? 0, carbsG: num("carbsG"), fatG: num("fatG") };
+      check = checkMeal(m);
+      Object.assign(base, m, { title: f.title.trim() || log.title, time: f.time || undefined });
+    }
+    if (Object.values(base).some((v) => typeof v === "number" && Number.isNaN(v))) return setErr("That isn't a number. Check the fields.");
+    if (check.error) return setErr(check.error);
+    if (check.confirm && askBig !== check.confirm) return setAskBig(check.confirm);
     await actions.updateLog(log.id, base);
     if (log.kind === "strength" && rerun && log.sets) {
       const sets = log.sets.map((x, i) => ({
@@ -258,9 +285,9 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
           <span>Date</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-        {log.kind === "run" && [field("distanceMi", "Distance (mi)"), field("durationMin", "Minutes"), field("avgHr", "Avg HR")]}
-        {log.kind === "weigh-in" && [field("weightLb", "Weight (lb)"), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", "Muscle (lb)"), field("scale", "Scale", "text")]}
-        {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("time", "Time (HH:MM)", "text")]}
+        {log.kind === "run" && [field("distanceMi", `Distance (${st.distanceUnit})`), field("durationMin", "Minutes"), field("avgHr", "Avg HR")]}
+        {log.kind === "weigh-in" && [field("weightLb", `Weight (${st.weightUnit})`), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", `Muscle (${st.weightUnit})`), field("scale", "Scale", "text")]}
+        {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("carbsG", "Carbs (g)"), field("fatG", "Fat (g)"), field("time", "Time", "time")]}
         {log.kind === "strength" &&
           (rerun ? (
             (log.sets ?? []).map((x, i) => (
@@ -278,8 +305,10 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
         <input className="note span" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
         {log.kind === "strength" && rerun && <p className="muted span">Changing sets re-runs the progression for {log.exerciseName}.</p>}
         {msg && <p className="saved span">✓ {msg}</p>}
+        {err && <p className="error span" role="alert">{err}</p>}
+        {askBig && <p className="warn span" role="alert">{askBig}</p>}
         <div className="actions span">
-          {msg ? <button onClick={onDone}>Close</button> : <button className="primary" onClick={save}>Save</button>}
+          {msg ? <button onClick={onDone}>Close</button> : <button className="primary" onClick={save}>{askBig ? "Save anyway" : "Save"}</button>}
           {!msg && <button className="link-btn" onClick={onDone}>Cancel</button>}
         </div>
       </div>
@@ -293,7 +322,9 @@ function AddEntry({ onDone }: { onDone: () => void }) {
   const [date, setDate] = useState(localToday());
   const [kind, setKind] = useState<"run" | "weigh-in" | "meal" | "mobility" | "strength">("run");
   const [exId, setExId] = useState(state.exercises[0]?.id ?? "");
-  const [meal, setMeal] = useState({ title: "", kcal: "", proteinG: "" });
+  const [meal, setMeal] = useState({ title: "", kcal: "", proteinG: "", time: "" });
+  const [mealErr, setMealErr] = useState<string | null>(null);
+  const [mealAsk, setMealAsk] = useState<string | null>(null);
   const [mob, setMob] = useState("Mobility");
   const ex = state.exercises.find((e) => e.id === exId);
   const kinds = [
@@ -320,17 +351,25 @@ function AddEntry({ onDone }: { onDone: () => void }) {
         <div className="grid-form">
           <label className="set span"><span>Meal</span><input value={meal.title} onChange={(e) => setMeal({ ...meal, title: e.target.value })} /></label>
           <label className="set"><span>Calories</span><input inputMode="numeric" value={meal.kcal} onChange={(e) => setMeal({ ...meal, kcal: e.target.value })} /></label>
-          <label className="set"><span>Protein (g)</span><input inputMode="numeric" value={meal.proteinG} onChange={(e) => setMeal({ ...meal, proteinG: e.target.value })} /></label>
+          <label className="set"><span>Protein (g)</span><input inputMode="numeric" value={meal.proteinG} onChange={(e) => { setMeal({ ...meal, proteinG: e.target.value }); setMealErr(null); }} /></label>
+          <label className="set"><span>Time</span><input type="time" value={meal.time} onChange={(e) => setMeal({ ...meal, time: e.target.value })} /></label>
+          {mealErr && <p className="error span" role="alert">{mealErr}</p>}
+          {mealAsk && <p className="warn span" role="alert">{mealAsk}</p>}
           <div className="actions span">
             <button
               className="primary"
-              disabled={!meal.title.trim() || !(parseFloat(meal.kcal) >= 0)}
+              disabled={!meal.title.trim() || !meal.kcal.trim()}
               onClick={async () => {
-                await actions.logMeal({ date, title: meal.title.trim(), kcal: Math.round(parseFloat(meal.kcal)), proteinG: Math.round(parseFloat(meal.proteinG) || 0) });
+                const kcal = Math.round(parseFloat(meal.kcal));
+                const proteinG = meal.proteinG.trim() ? Math.round(parseFloat(meal.proteinG)) : 0;
+                const c = Number.isNaN(kcal) || Number.isNaN(proteinG) ? { error: "Calories and protein are numbers." } : checkMeal({ kcal, proteinG });
+                if (c.error) return setMealErr(c.error);
+                if (c.confirm && mealAsk !== c.confirm) return setMealAsk(c.confirm);
+                await actions.logMeal({ date, title: meal.title.trim(), kcal, proteinG, time: meal.time || undefined });
                 onDone();
               }}
             >
-              Save meal
+              {mealAsk ? "Save anyway" : "Save meal"}
             </button>
           </div>
         </div>

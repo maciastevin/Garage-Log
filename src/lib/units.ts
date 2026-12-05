@@ -65,3 +65,19 @@ export function editedLiftKg(storedKg: number, shownText: string, typedText: str
   if (!Number.isFinite(n) || n < 0) return storedKg;
   return Math.round(liftToKg(n, unit) * 100) / 100;
 }
+
+/**
+ * Any edited number shown in the user's unit: unchanged text keeps the stored value exactly (no lb → kg → lb drift),
+ * blank clears it, changed text is converted back with `toStored`. NaN means the text isn't a number.
+ */
+export function editedNumber(stored: number | undefined, shownText: string, typedText: string, toStored: (n: number) => number = (n) => n): number | undefined {
+  if (typedText.trim() === shownText.trim()) return stored;
+  if (!typedText.trim()) return undefined;
+  const n = parseFloat(typedText);
+  return Number.isFinite(n) ? toStored(n) : NaN;
+}
+
+/** A stored number shown for editing in the user's unit, to 1 decimal place. */
+export function shownNumber(stored: number | undefined, toShown: (n: number) => number = (n) => n): string {
+  return stored == null ? "" : String(Math.round(toShown(stored) * 10) / 10);
+}

@@ -53,6 +53,16 @@ export function ProgramSheet({ week, onClose }: { week: string; onClose: () => v
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll editor">
+        {!state.items.some((i) => i.kind === "session") ? (
+          <section className="ed-block">
+            <p>There's no plan to change yet.</p>
+            <p className="muted">Make one with Get started on Today (pick how many days you train), then come back here to switch programs.</p>
+            <div className="actions">
+              <button onClick={onClose}>Close</button>
+            </div>
+          </section>
+        ) : (
+        <>
         <div className="program-list" role="radiogroup" aria-label="Program">
           {PROGRAMS.map((p) => (
             <button key={p.id} role="radio" aria-checked={programId === p.id} className={`program${programId === p.id ? " on" : ""}`} onClick={() => pickProgram(p.id)}>
@@ -93,6 +103,8 @@ export function ProgramSheet({ week, onClose }: { week: string; onClose: () => v
           <button onClick={onClose}>Cancel</button>
         </div>
         <p className="muted small">Claude gets a note to update the plan doc to match.</p>
+        </>
+        )}
       </div>
     </div>
   );

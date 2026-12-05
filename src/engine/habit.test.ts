@@ -47,6 +47,7 @@ describe("up next", () => {
   it("week line", () => {
     expect(weekLine({ done: 2, planned: 5 }, 0)).toBe("2 of 5 this week, 3 to go.");
     expect(weekLine({ done: 5, planned: 5 }, 3)).toBe("All 5 sessions done this week. 3 weeks in a row on plan.");
+    expect(weekLine({ done: 1, planned: 1 }, 0)).toBe("This week's session is done.");
   });
 });
 

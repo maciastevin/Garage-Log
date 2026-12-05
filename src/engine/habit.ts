@@ -64,7 +64,12 @@ export function whenLabel(date: string, inDays: number): string {
 /** One line for the week so far, said the way a coach would. */
 export function weekLine(t: { done: number; planned: number }, streak: number): string {
   const left = t.planned - t.done;
-  const week = left <= 0 ? `All ${t.planned} sessions done this week.` : `${t.done} of ${t.planned} this week, ${left} to go.`;
+  const week =
+    left <= 0
+      ? t.planned === 1
+        ? "This week's session is done."
+        : `All ${t.planned} sessions done this week.`
+      : `${t.done} of ${t.planned} this week, ${left} to go.`;
   if (streak >= 2) return `${week} ${streak} weeks in a row on plan.`;
   return week;
 }

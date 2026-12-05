@@ -29,7 +29,25 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const { state, actions } = useData();
   const unit = state.settings.weightUnit;
   const [w, setW] = useState<Workout>(initial);
-  const [rest, setRest] = useState<{ endAt: number; total: number; label: string; at?: { block: number; set: number } } | null>(null);
+  // Kept on this device per workout, so Close → Resume picks the rest timer back up.
+  const restKey = `garage-log:rest:${w.id}`;
+  const [rest, setRestState] = useState<{ endAt: number; total: number; label: string; at?: { block: number; set: number } } | null>(() => {
+    try {
+      const r = JSON.parse(localStorage.getItem(restKey) ?? "null");
+      return r && r.endAt > Date.now() - 3000 ? r : null;
+    } catch {
+      return null;
+    }
+  });
+  const setRest = (r: typeof rest) => {
+    setRestState(r);
+    try {
+      if (r) localStorage.setItem(restKey, JSON.stringify(r));
+      else localStorage.removeItem(restKey);
+    } catch {
+      /* storage off: the timer still runs while open */
+    }
+  };
   const [now, setNow] = useState(Date.now());
   const [summary, setSummary] = useState<{ lift: string; outcome: string; bests: string[] }[] | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -86,6 +104,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
       if (state.settings.restSound) beep();
       navigator.vibrate?.([200, 100, 200]);
     }
+    // "Go" shows for 3 s, then the timer gets out of the way of Up next.
+    if (rest && restLeft <= -3) setRest(null);
   }, [rest, restLeft, state.settings.restSound]);
 
   const prog = progressOf(w);
@@ -187,7 +207,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             {block && block.done > 0 && <p className="finish-block">Session {block.done} of {block.planned} in the {block.name}.</p>}
             {next && <p className="finish-next">Up next · {whenLabel(next.date, next.inDays)}: {next.title}</p>}
           </section>
-          {summary.length === 0 && <p className="muted">Routine logged. Session marked done.</p>}
+          {summary.length === 0 && <p className="muted">{lifts.length ? "No lifts logged. Session marked done." : "Routine logged. Session marked done."}</p>}
           {summary.map((s) => (
             <article key={s.lift} className="card">
               <div className="row-between">
@@ -444,8 +464,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
           <div className="rest-bar-fill" style={{ width: `${Math.min(100, ((rest.total - Math.max(0, restLeft)) / rest.total) * 100)}%` }} />
           <span className="rest-bar-clock">{restLeft > 0 ? clock(restLeft) : "Go"}</span>
           <span className="rest-bar-label">{rest.label}</span>
-          <button onClick={() => setRest({ ...rest, endAt: rest.endAt - 30_000, total: Math.max(30, rest.total - 30) })} aria-label="30 seconds less">−30</button>
-          <button onClick={() => setRest({ ...rest, endAt: rest.endAt + 30_000, total: rest.total + 30 })} aria-label="30 seconds more">+30</button>
+          <button onClick={() => setRest({ ...rest, endAt: Math.max(Date.now(), rest.endAt - 30_000), total: Math.max(30, rest.total - 30) })} aria-label="30 seconds less">−30 s</button>
+          <button onClick={() => setRest({ ...rest, endAt: rest.endAt + 30_000, total: rest.total + 30 })} aria-label="30 seconds more">+30 s</button>
           <button onClick={() => setRest(null)} aria-label="Hide rest timer"><CloseIcon /></button>
         </div>
       )}

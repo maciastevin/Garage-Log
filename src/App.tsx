@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Mark } from "./components/Brand";
 import { ChartIcon, FuelIcon, ListIcon, MenuIcon, NoteIcon, PersonIcon, PlanIcon, TodayIcon } from "./components/Icons";
 import { AskClaudeSheet } from "./components/AskClaude";
@@ -35,6 +35,13 @@ export default function App() {
 
 function Shell() {
   const { runtime, loading, stale, error, setError } = useData();
+  // If the database never answers, say so instead of showing grey boxes forever.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 12_000);
+    return () => clearTimeout(t);
+  }, [loading]);
   useGarminSync();
   useSheetSync();
   useAutoBackup();
@@ -83,6 +90,12 @@ function Shell() {
       <main className="content">
         {loading ? (
           <div className="loading">
+            {slow && (
+              <div className="banner" role="alert">
+                <span>Still loading your data. Check your connection, then try again.</span>
+                <button className="link-btn" onClick={() => location.reload()}>Try again</button>
+              </div>
+            )}
             <div className="skeleton" />
             <div className="skeleton short" />
             <div className="skeleton" />

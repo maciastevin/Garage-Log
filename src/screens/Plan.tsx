@@ -250,6 +250,7 @@ function RoadToBeast({ phases, milestones, today }: { phases: PlanItem[]; milest
     <>
       <article className="card">
         <h2>Phases</h2>
+        {phases.length === 0 && <p className="muted">No phases yet. A plan from Get started, or one Claude builds with you, adds them here.</p>}
         <ol className="phases">
           {phases.map((p) => {
             const now = inRange(today, p.start, p.end);

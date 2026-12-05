@@ -51,8 +51,7 @@ test("Every screen's controls are big enough and labelled", async ({ page }) => 
   await tab("Log");
   await page.getByRole("button", { name: "Edit" }).first().click();
   await check("Log edit");
-  await page.locator(".menu-btn").click();
-  await page.locator(".menu-item", { hasText: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   for (const g of await page.locator(".settings-group-title").all()) await g.click();
   await check("Settings");
   await page.keyboard.press("Escape");

@@ -159,12 +159,12 @@ function SuggestTopic({ initial }: { initial: string }) {
         <form className="suggest-form" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <input autoFocus value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="e.g. rope climb technique, eating before a race" aria-label="Topic" />
           <div className="actions">
-            <button type="submit" disabled={busy || !topic.trim()}>{busy ? "Sending…" : "Send to Claude"}</button>
+            <button type="submit" disabled={busy || !topic.trim()}>{busy ? "Saving…" : "Save for Claude"}</button>
             <button type="button" className="link-btn" onClick={() => setOpen(false)}>Cancel</button>
           </div>
         </form>
       )}
-      {sent && <p className="saved">Sent. Claude adds the card next time it checks the Garage Log.</p>}
+      {sent && <p className="saved">Saved. Claude adds the card next time it checks the Garage Log.</p>}
       {pending.length > 0 && (
         <ul className="suggest-pending">
           {pending.map((p, i) => <li key={i}><span className="mono muted">Asked</span> {p}</li>)}
@@ -174,8 +174,8 @@ function SuggestTopic({ initial }: { initial: string }) {
   );
 }
 
-/** Top-bar hamburger menu: Learn first (decided Nov 30), then Body and Settings. */
-export function MenuSheet({ onClose, onLearn, onBody, onSettings }: { onClose: () => void; onLearn: () => void; onBody: () => void; onSettings: () => void }) {
+/** Top-bar hamburger menu: Learn first (decided Nov 30), then Body and Posture check. Settings lives on the profile icon only. */
+export function MenuSheet({ onClose, onLearn, onBody, onPosture }: { onClose: () => void; onLearn: () => void; onBody: () => void; onPosture: () => void }) {
   const item = (label: string, hint: string, fn: () => void) => (
     <button className="menu-item" onClick={() => { onClose(); fn(); }}>
       <span className="menu-label">{label}</span>
@@ -188,7 +188,7 @@ export function MenuSheet({ onClose, onLearn, onBody, onSettings }: { onClose: (
         <DialogKeys onClose={onClose} />
         {item("Learn", "Lesson cards: how and why", onLearn)}
         {item("Body", "Weigh-ins, trends, progress photos", onBody)}
-        {item("Settings", "Targets, exercises, Google Sheet, Garmin", onSettings)}
+        {item("Posture check", "Photo of how you stand, with exercises", onPosture)}
       </nav>
     </div>
   );

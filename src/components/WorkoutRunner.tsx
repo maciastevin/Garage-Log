@@ -1,4 +1,5 @@
 import { DialogKeys } from "./DialogKeys";
+import { WhatsThis } from "./WhatsThis";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/store";
 import { exerciseRecords, liftResult, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
@@ -268,11 +269,12 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                 <article key={b.exerciseId} className="card lift-card">
                   <div className="row-between">
                     <div>
-                      <p className="method">{b.method === "two-set" ? "2-Set Method" : "Bodyweight Method"} · {b.kind === "find" ? "find weight" : b.kind === "test" ? "max test" : `rest ${b.restMinutes[0]}–${b.restMinutes[1]} min`}</p>
+                      <p className="method">{b.method === "two-set" ? "2-Set Method" : "Bodyweight Method"} · {b.kind === "find" ? "find your weight" : b.kind === "test" ? "max test" : `rest ${b.restMinutes[0]}–${b.restMinutes[1]} min`}</p>
                       <h3 className="lift-name">{b.name}</h3>
                     </div>
                     <HowLink exerciseId={b.exerciseId} />
                   </div>
+                  {w.blocks.find((x) => x.type === "lift" && x.method === b.method) === b && <WhatsThis term={b.method === "two-set" ? "twoSet" : "bodyweight"} />}
                   {(rec?.heaviest || rec?.mostReps) && (
                     <p className="mono muted">
                       Best: {rec.heaviest ? `${kgToLiftUnit(rec.heaviest.weightKg, unit)} ${unit} × ${rec.heaviest.reps}` : `${rec.mostReps!.reps} reps`}

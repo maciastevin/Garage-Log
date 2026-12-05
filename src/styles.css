@@ -514,3 +514,8 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .confirm-inline.compact p { margin: 0 0 6px; }
 .meal .confirm-inline.compact { grid-column: 1 / -1; }
 .link-btn.danger-link.meal-delete { margin-top: 0; }
+
+/* "What's this?" definitions (src/components/WhatsThis.tsx) */
+.whats-this { display: block; }
+.whats-this .link-btn { font-size: var(--fs-sm); }
+.whats-this-text { display: block; margin: 0 0 8px; font-size: var(--fs-body-sm); color: var(--text-2); }

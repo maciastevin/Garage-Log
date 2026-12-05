@@ -12,6 +12,26 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-first-ten",
+    date: "2026-12-05",
+    title: "Easier to start",
+    items: [
+      "Plan opens on the week your plan starts, not an empty week, and says when it starts.",
+      "\"What's this?\" explains max test, find your weight, test day, the two methods and readiness where they first appear.",
+      "The Learn card for today matches today's lifts. Plan's second tab is now Season, with your next race on top.",
+      "One way into Settings (the profile icon); the menu has Learn, Body and Posture check.",
+    ],
+  },
+  {
+    id: "2026-12-05-reachable",
+    date: "2026-12-05",
+    title: "Easier to tap",
+    items: [
+      "Small links and buttons are bigger, the 0–10 effort rating is two rows, and the Log grid's days are wider.",
+      "Every note and input box is labelled.",
+    ],
+  },
+  {
     id: "2026-12-05-honest",
     date: "2026-12-05",
     title: "Says what actually happened",

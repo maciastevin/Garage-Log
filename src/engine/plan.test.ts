@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Goal, LogEntry, PlanItem } from "../data/model";
 import { applyStrength, defaultExercises } from "./session";
-import { canRerun, goalProgress, moveSession, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
+import { canRerun, goalProgress, moveSession, nextRace, openingWeek, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
 import type { Exercise } from "./types";
 
 const item = (p: Partial<PlanItem>): PlanItem => ({
@@ -121,5 +121,33 @@ describe("skipping one day of a routine", () => {
     const less = weekBalance([routine], "2026-12-07", () => []).total;
     expect(full - less).toBeGreaterThan(0);
     expect(less).toBeGreaterThan(0);
+  });
+});
+
+describe("openingWeek", () => {
+  it("opens this week when it has a session", () => {
+    expect(openingWeek([item({ start: "2026-12-09", end: "2026-12-09" })], "2026-12-07")).toEqual({ week: "2026-12-07", startsOn: null });
+  });
+  it("jumps to the plan's first week when this week is empty", () => {
+    const items = [item({ start: "2026-12-14", end: "2026-12-14" }), item({ start: "2026-12-16", end: "2026-12-16" })];
+    expect(openingWeek(items, "2026-12-10")).toEqual({ week: "2026-12-14", startsOn: "2026-12-14" });
+  });
+  it("counts a routine that started earlier and runs through this week", () => {
+    expect(openingWeek([item({ start: "2026-11-30", end: "2026-12-27" })], "2026-12-10")?.startsOn).toBeNull();
+  });
+  it("is null with no sessions ahead", () => {
+    expect(openingWeek([item({ start: "2026-11-02", end: "2026-11-02" })], "2026-12-10")).toBeNull();
+  });
+});
+
+describe("nextRace", () => {
+  it("picks the soonest race not yet past", () => {
+    const items = [
+      item({ id: "a", kind: "milestone", area: "Race", title: "Old 5K", start: "2026-10-01", end: "2026-10-01" }),
+      item({ id: "b", kind: "milestone", area: "Race", title: "Beast", start: "2027-10-16", end: "2027-10-17" }),
+      item({ id: "c", kind: "milestone", area: "Race", title: "Super", start: "2027-05-15", end: "2027-05-15" }),
+      item({ id: "d", kind: "milestone", area: "Strength", title: "Re-test", start: "2027-01-03", end: "2027-01-03" }),
+    ];
+    expect(nextRace(items, "2026-12-07")?.title).toBe("Super");
   });
 });

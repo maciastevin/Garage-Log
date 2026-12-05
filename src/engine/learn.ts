@@ -20,6 +20,8 @@ export function lessonsForDay(lessons: Lesson[], items: PlanItem[], date: string
     const byEx = l.exerciseIds.filter((id) => exIds.has(id)).length;
     // A card about exactly these lifts beats a general one that lists every lift.
     const focus = byEx > 0 ? byEx / l.exerciseIds.length : 0;
+    // A card written for other lifts ("hack squat first") is wrong for a day without them, even in the same area.
+    if (l.exerciseIds.length > 0 && byEx === 0) return 0;
     const byArea = (l.areas ?? []).some((a) => areas.has(a)) ? 0.5 : 0;
     return focus + byArea;
   };

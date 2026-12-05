@@ -2,7 +2,7 @@ import type { Goal, LogEntry, PlanItem } from "../data/model";
 import { dailyReadings, isStale, latestAverage, type DayValue } from "./body";
 
 const freshValue = (a: DayValue | null, today: string) => (a && !isStale(a, today) ? a.value : null);
-import { addDays, daysBetween, inRange } from "./dates";
+import { addDays, daysBetween, inRange, weekStart } from "./dates";
 import { itemQualities, QUALITIES, type Quality } from "./qualities";
 import type { Exercise, ExerciseState } from "./types";
 
@@ -231,4 +231,26 @@ function sameState(a: ExerciseState, b: ExerciseState): boolean {
 /** A session counts as skipped on `day`: skipped as a whole, or that one day of a multi-day routine. */
 export function skippedOn(item: PlanItem, day: string): boolean {
   return item.status === "skipped" || !!item.skippedDays?.includes(day);
+}
+
+// ---------- First run: where Plan opens ----------
+
+/**
+ * The week Plan opens on: this week if it has a session, else the week of the next session
+ * (a plan made Thursday starts next Monday, so opening on an empty week is a dead end).
+ * Returns null when there is no session from this week on.
+ */
+export function openingWeek(items: PlanItem[], today: string): { week: string; startsOn: string | null } | null {
+  const thisWeek = weekStart(today);
+  const end = addDays(thisWeek, 6);
+  const sessions = items.filter((i) => i.kind === "session" && i.end >= thisWeek);
+  if (!sessions.length) return null;
+  if (sessions.some((i) => i.start <= end)) return { week: thisWeek, startsOn: null };
+  const first = sessions.reduce((a, b) => (b.start < a.start ? b : a)).start;
+  return { week: weekStart(first), startsOn: first };
+}
+
+/** The next race on the calendar (for the Plan tab's season view), else null. */
+export function nextRace(items: PlanItem[], today: string): PlanItem | null {
+  return items.filter((i) => i.kind === "milestone" && i.area === "Race" && i.end >= today).sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
 }

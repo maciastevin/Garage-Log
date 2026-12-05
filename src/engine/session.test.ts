@@ -115,7 +115,7 @@ describe("Today's lift line", () => {
     const work = { id: "h", name: "Hack", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } } as never;
     expect(liftPlanLine(bw, false)).toBe("4 × 5");
     expect(liftPlanLine(bw, true)).toBe("max test");
-    expect(liftPlanLine(find, true)).toBe("find weight");
+    expect(liftPlanLine(find, true)).toBe("find your weight");
     expect(liftPlanLine(work, false, "lb")).toBe("230 lb × 10 · 175 × 15");
   });
 });

@@ -293,7 +293,7 @@ export function roundPlanToUnit(w: Workout, unit: "lb" | "kg"): Workout {
  */
 export function liftLine(b: WorkoutLift, unit: "lb" | "kg"): string {
   if (b.kind === "test") return "max test";
-  if (b.kind === "find") return "find weight";
+  if (b.kind === "find") return "find your weight";
   const work = b.sets.filter((s) => s.tag === "work");
   if (!work.length) return "";
   const show = (kg: number) => (unit === "lb" ? String(Math.round(kg / 0.45359237)) : String(Math.round(kg * 2) / 2));

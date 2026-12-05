@@ -62,7 +62,7 @@ export function StrengthCard({
   const [warning, setWarning] = useState<string | null>(null);
 
   const s = exercise.state;
-  const methodLabel = s.method === "bodyweight" ? "Bodyweight Method" : s.weightKg == null ? "2-Set Method · find weight" : "2-Set Method";
+  const methodLabel = s.method === "bodyweight" ? "Bodyweight Method" : s.weightKg == null ? "2-Set Method · find your weight" : "2-Set Method";
   const fmt = (kg: number) => planLiftLabel(kg, unit);
   const doneText = loggedToday ?? saved;
   // Logged today: show the result and a muted preview of next time; no start/log buttons.

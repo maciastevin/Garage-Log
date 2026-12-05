@@ -46,7 +46,7 @@ export function DataCheckSection() {
                 <p>{i.what}</p>
                 <div className="actions">
                   {asked.has(i.key) ? (
-                    <span className="saved">Sent to Claude</span>
+                    <span className="saved">Saved for Claude</span>
                   ) : (
                     i.fixes.map((f) => (
                       <button key={f.label} disabled={busy === i.key} onClick={() => apply(i.key, f)}>{f.label}</button>
@@ -87,7 +87,7 @@ export function ProblemsSection() {
         ))}
       </ul>
       <div className="actions">
-        <button onClick={send} disabled={sent}>{sent ? "Sent to Claude" : "Send to Claude"}</button>
+        <button onClick={send} disabled={sent}>{sent ? "Saved for Claude" : "Save for Claude"}</button>
         <button className="link-btn" onClick={clearErrors}>Clear</button>
       </div>
     </article>

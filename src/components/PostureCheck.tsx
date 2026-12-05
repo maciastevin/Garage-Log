@@ -497,7 +497,7 @@ function Result({ stage, onRetake, onNext }: {
 
       <div className="actions posture-actions">
         <button className="primary" disabled={saved} onClick={save}>{saved ? "Saved" : "Save this check"}</button>
-        {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Sent to Claude" : "Ask Claude to add to my plan"}</button>}
+        {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Saved for Claude" : "Ask Claude to add to my plan"}</button>}
         {nextView && <button onClick={() => onNext(nextView)}>Take {nextView} view</button>}
         <button className="link-btn" onClick={onRetake}>Retake</button>
       </div>
@@ -639,7 +639,7 @@ function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "
         )}
         <div className="actions posture-actions">
           <button className="primary" disabled={saved} onClick={save}>{saved ? "Saved" : "Save this check"}</button>
-          {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Sent to Claude" : "Ask Claude to add to my plan"}</button>}
+          {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Saved for Claude" : "Ask Claude to add to my plan"}</button>}
           <button className="link-btn" onClick={onRetake}>{stage.url ? "Retake" : "Take a photo"}</button>
           <button className="link-btn" onClick={onBack}>Back</button>
         </div>

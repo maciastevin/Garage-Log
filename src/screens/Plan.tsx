@@ -5,7 +5,7 @@ import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localDayOf, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
 import { doneOn } from "./Today";
 import type { PlanItem } from "../data/model";
-import { moveSession, skippedOn, swapSessions, weekBalance, balanceShares } from "../engine/plan";
+import { moveSession, nextRace, openingWeek, skippedOn, swapSessions, weekBalance, balanceShares } from "../engine/plan";
 import { QUALITIES, type Quality } from "../engine/qualities";
 import { CloseIcon } from "../components/Icons";
 import { ClaudeLabel, Tags } from "../components/Brand";
@@ -18,7 +18,9 @@ export default function Plan() {
   const { state } = useData();
   const today = localToday();
   const [view, setView] = useState<"week" | "road">("week");
-  const [week, setWeek] = useState(weekStart(today));
+  // A plan made late in the week starts next Monday: open on its first week, not seven empty days.
+  const opening = openingWeek(state.items, today);
+  const [week, setWeek] = useState(opening?.week ?? weekStart(today));
   const [acting, setActing] = useState<{ item: PlanItem; day: string } | null>(null);
   const [editing, setEditing] = useState<{ item?: PlanItem; date?: string } | null>(null);
   const [program, setProgram] = useState(false);
@@ -41,7 +43,7 @@ export default function Plan() {
       <div className="segmented view-switch" role="group" aria-label="Plan view">
         <div>
           <button className={view === "week" ? "on" : ""} aria-pressed={view === "week"} onClick={() => setView("week")}>This week</button>
-          <button className={view === "road" ? "on" : ""} aria-pressed={view === "road"} onClick={() => setView("road")}>Road to Beast</button>
+          <button className={view === "road" ? "on" : ""} aria-pressed={view === "road"} onClick={() => setView("road")}>Season</button>
         </div>
       </div>
 
@@ -72,6 +74,12 @@ export default function Plan() {
           )}
         </div>
         {copying && <CopyWeek week={week} onDone={() => setCopying(false)} />}
+        {opening?.startsOn && week < opening.week && (
+          <p className="plan-starts">
+            Your plan starts {formatDay(opening.startsOn)}.{" "}
+            <button className="link-btn" onClick={() => setWeek(opening.week)}>Go to that week</button>
+          </p>
+        )}
         {!state.items.some((i) => i.kind === "session") && (
           <p className="muted">No plan yet. The Get started card on Today makes a 4-week starter plan in one tap; or add sessions day by day below.</p>
         )}
@@ -115,7 +123,7 @@ export default function Plan() {
         </>
       )}
 
-      {view === "road" && <RoadToBeast phases={phases} milestones={milestones} today={today} />}
+      {view === "road" && <Season phases={phases} milestones={milestones} race={nextRace(state.items, today)} today={today} />}
 
       {acting && (
         <SessionActions
@@ -244,10 +252,18 @@ function ClaudePanel() {
   );
 }
 
-/** PL-1 Road to Beast: phases in order, races and milestones, the season timeline. */
-function RoadToBeast({ phases, milestones, today }: { phases: PlanItem[]; milestones: PlanItem[]; today: string }) {
+/** PL-1 Season: the next race, phases in order, races and milestones, the season timeline. */
+function Season({ phases, milestones, race, today }: { phases: PlanItem[]; milestones: PlanItem[]; race: PlanItem | null; today: string }) {
+  const n = race ? daysBetween(today, race.start) : 0;
   return (
     <>
+      {race && (
+        <article className="card">
+          <p className="eyebrow">Next race</p>
+          <h2>{race.title}</h2>
+          <p className="muted">{formatDay(race.start)} · {n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}</p>
+        </article>
+      )}
       <article className="card">
         <h2>Phases</h2>
         {phases.length === 0 && <p className="muted">No phases yet. A plan from Get started, or one Claude builds with you, adds them here.</p>}

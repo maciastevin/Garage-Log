@@ -6,7 +6,7 @@ test.beforeEach(({ page }) => page.setDefaultTimeout(5000));
 test("Escape closes a dialog and focus goes back to the button that opened it", async ({ page }) => {
   await seed(page, { settings, items: {} });
   await page.goto("/");
-  const opener = page.getByRole("button", { name: "Profile and settings" });
+  const opener = page.getByRole("button", { name: "Settings", exact: true });
   await opener.click();
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeFocused();

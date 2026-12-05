@@ -9,7 +9,6 @@ import "./Version.css";
 
 const SEEN_KEY = "garage-log:seen-release";
 
-const builtText = () => (BUILD_TIME ? new Date(BUILD_TIME).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 
 /** The script this page loaded, e.g. "index-Di6G4jC-.js". */
 function loadedBundle(): string | null {
@@ -115,7 +114,8 @@ export function AboutSection() {
   return (
     <article className="card about">
       <h2>About</h2>
-      <p className="mono muted">Version {APP_VERSION}{BUILD_TIME ? ` · built ${builtText()}` : ""}</p>
+      {/* Readable date first; the short commit stays last so Claude can tell which build is live. */}
+      <p className="mono muted">Version {BUILD_TIME ? new Date(BUILD_TIME).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "dev"} · {APP_VERSION}</p>
       <h3 className="sub">{RELEASES[0].title} · {RELEASES[0].date}</h3>
       <ReleaseBody r={RELEASES[0]} />
       {RELEASES.length > 1 && (

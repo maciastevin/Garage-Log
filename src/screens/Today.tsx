@@ -667,9 +667,9 @@ function DailyLesson({ date }: { date: string }) {
           <Tags qualities={lesson.qualities} />
         </span>
         {done ? (
-          <button className="status done" onClick={() => actions.markLessonRead(lesson.id, date, false)} aria-label="Mark not read">✓ Done</button>
+          <button className="status done" onClick={() => actions.markLessonRead(lesson.id, date, false)} aria-pressed={true} title="Tap to undo">✓ Done</button>
         ) : (
-          <button className="status" onClick={() => actions.markLessonRead(lesson.id, date, true)}>Done</button>
+          <button className="status" onClick={() => actions.markLessonRead(lesson.id, date, true)} aria-pressed={false}>Done</button>
         )}
       </div>
       <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 10 }}>{lesson.title}</h2>

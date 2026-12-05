@@ -261,7 +261,7 @@ The done mark is the SVG `<CheckIcon>` everywhere it stands alone (tiles, rows, 
 
 ## 7. Accessibility rules
 
-1. **Targets.** ⚑ The brand says ≥48, while tokens and code use a 44 floor. **Recommendation:** 48 is the default for every control (it is already the base `button/input` height). **44×44 is the hard floor in both width and height**, including link buttons and grid cells (extend the hit area with padding if the visual must stay small). Update the brand doc to "48 default, 44 minimum".
+1. **Targets.** ⚑ The brand says ≥48, while tokens and code use a 44 floor. **Recommendation:** 48 is the default for every control (it is already the base `button/input` height). **44×44 is the hard floor in both width and height**, including link buttons and grid cells (extend the hit area with padding if the visual must stay small). **One exception:** the Log week grid. Seven day cells plus the week label and total can't each be 44 wide on a phone, so the cells are 44 tall, fill their column with no gap (about 32 px wide at 360 px, 38 at 412), and the whole row is tappable. That is above the WCAG 2.5.8 minimum of 24 px. Tapping a week's label is not needed: every day opens on its own. Update the brand doc to "48 default, 44 minimum".
 2. **Dialogs.** Follow §5.5: role, aria-modal, labelled, Escape, focus in, trap, focus back.
 3. **Labels.** Every input has a visible `<label>` (or `aria-label` when the visual label is the surrounding heading). A placeholder is a hint, never the label.
 4. **Toggles.** Every selectable chip, segment or toggle button sets `aria-pressed` (or `aria-selected` in a tablist).

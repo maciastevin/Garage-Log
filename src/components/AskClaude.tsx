@@ -46,6 +46,7 @@ export function AskClaudeSheet({ onClose }: { onClose: () => void }) {
           ref={input}
           rows={3}
           className="note"
+          aria-label="Your note for Claude"
           value={text}
           onChange={(e) => { setText(e.target.value); setSent(false); }}
           placeholder="e.g. My shoulder is sore, adjust Thursday"

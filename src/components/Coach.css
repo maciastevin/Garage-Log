@@ -36,7 +36,8 @@
 .bench-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 6px; }
 .bench-form .coach-why, .bench-form .error { grid-column: 1 / -1; }
 
-.effort-row { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 4px; }
+/* Two rows (0–5, 6–10) so each chip is at least 44 px wide on a 360 px phone. */
+.effort-row { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 6px; }
 .effort-row .chip { min-height: 44px; padding: 0; min-width: 0; font-variant-numeric: tabular-nums; }
 .effort-scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); }
 

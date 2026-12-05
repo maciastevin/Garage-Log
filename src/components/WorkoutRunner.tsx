@@ -285,8 +285,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                     const st = ex ? stallFor(state.logs.filter((l) => l.date < w.date), ex) : null;
                     return st ? <p className="lift-why stall">{st.line}</p> : null;
                   })()}
-                  <div className={b.method === "two-set" ? "set-table weighted" : "set-table"} role="table" aria-label={`${b.name} sets`}>
-                    <div className="set-row head" role="row">
+                  <div className={b.method === "two-set" ? "set-table weighted" : "set-table"} role="group" aria-label={`${b.name} sets`}>
+                    <div className="set-row head" aria-hidden="true">
                       <span>Set</span>
                       <span>Previous</span>
                       {b.method === "two-set" && <span>{unit}</span>}
@@ -303,7 +303,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       const resting = rest && restLeft > 0 && rest.at?.block === i && rest.at.set === si;
                       if (isActive) {
                         return (
-                          <div key={si} ref={activeRef} className="active-set" role="row" aria-label={`Set ${label}, current`}>
+                          <div key={si} ref={activeRef} className="active-set" role="group" aria-label={`Set ${label}, current`}>
                             <div className="active-head">
                               <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
                               <span className="mono muted">
@@ -343,7 +343,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       }
                       return (
                         <div key={si} className="set-row-wrap">
-                        <div className={s.done ? "set-row done" : "set-row"} role="row">
+                        <div className={s.done ? "set-row done" : "set-row"} role="group" aria-label={`Set ${label}`}>
                           <span className={`set-label t-${s.tag}`}>{label}{s.tag === "extra" ? "+" : ""}</span>
                           <span className="mono muted">{pv ? `${pv.weightKg ? `${kgToLiftUnit(pv.weightKg, unit)}×` : ""}${pv.reps}` : "–"}</span>
                           {b.method === "two-set" && (
@@ -365,7 +365,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                             placeholder={s.targetReps != null ? String(s.targetReps) : s.tag === "test" ? "max" : ""}
                             onChange={(e) => editSet(i, si, { reps: parseInt(e.target.value.replace(/\D/g, ""), 10) || undefined })}
                           />
-                          <button className={s.done ? "check on" : "check"} aria-pressed={s.done} aria-label={s.done ? `Undo set ${label}` : `Done: set ${label}`} onClick={() => toggleSet(i, si)}>
+                          <button className={s.done ? "check on" : "check"} aria-pressed={s.done} aria-label={`Set ${label} done`} onClick={() => toggleSet(i, si)}>
                             <CheckIcon />
                           </button>
                           {((lastWork && b.method === "bodyweight") || (s.done && (lastWork || (b.method === "two-set" && (s.tag === "work" || s.tag === "extra"))))) && (
@@ -407,7 +407,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             })}
           </section>
         ))}
-        <textarea className="note" rows={2} placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
+        <textarea className="note" rows={2} aria-label="Note for this workout (optional)" placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
         {/* One Finish at a time: the header button is always there; this big one appears once everything is ticked. */}
         {prog.total > 0 && prog.done === prog.total && (
           <button className="primary big" disabled={finishing} onClick={() => (logsNothing ? setConfirmFinish(true) : finish())}>

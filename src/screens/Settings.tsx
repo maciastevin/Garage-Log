@@ -332,7 +332,7 @@ function ExercisesSection() {
           setName("");
         }}
       >
-        <input placeholder="Add exercise, e.g. Pike push-up" value={name} onChange={(e) => setName(e.target.value)} />
+        <input aria-label="New exercise name" placeholder="Add exercise, e.g. Pike push-up" value={name} onChange={(e) => setName(e.target.value)} />
         <select value={movement} onChange={(e) => setMovement(e.target.value as Movement)} aria-label="Movement">
           <option value="pull">Pull</option>
           <option value="push">Push</option>

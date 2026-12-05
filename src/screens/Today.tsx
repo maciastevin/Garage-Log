@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { WhatsThis } from "../components/WhatsThis";
 import { Tags } from "../components/Brand";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
@@ -442,8 +443,8 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
 
       {item.area === "Review" && !done && (
         <div className="actions">
-          <button onClick={() => actions.addRequest(`Weekly review for the week ending ${date}: read my logs and set next week's numbers.`)}>
-            Ask Claude for the weekly review
+          <button onClick={() => actions.addRequest(`Weekly check-in for the week ending ${date}: read my logs and set next week's numbers.`)}>
+            Ask Claude for the weekly check-in
           </button>
         </div>
       )}
@@ -480,6 +481,17 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
           );
         })}
       </ul>
+      {(() => {
+        // Define each term the first time it shows: the test day itself, else the lines' max test / find your weight.
+        const lines = exs.map((ex) => plan.get(ex.id) ?? liftPlanLine(ex, test, state.settings.weightUnit));
+        if (test) return <WhatsThis term="testDay" />;
+        return (
+          <>
+            {lines.includes("max test") && <WhatsThis term="maxTest" />}
+            {lines.includes("find your weight") && <WhatsThis term="findWeight" />}
+          </>
+        );
+      })()}
     </div>
   );
 }

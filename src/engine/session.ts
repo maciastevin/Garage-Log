@@ -165,7 +165,7 @@ export function liftPlanLine(ex: Exercise, testSession: boolean, unit: "lb" | "k
     if (testSession || s.testedMax == null || s.repsPerSet == null || s.needsRetest) return "max test";
     return `4 × ${s.repsPerSet}`;
   }
-  if (s.weightKg == null) return "find weight";
+  if (s.weightKg == null) return "find your weight";
   const [t1, t2] = twoSetTargets(!!ex.isPullup);
   // Prescriptions show what a gym loads: 5 lb steps (or 0.5 kg), the same as Start workout.
   const show = (kg: number) => (unit === "lb" ? String(Math.round(kg * LB_PER_KG / 5) * 5) : String(Math.round(kg * 2) / 2));

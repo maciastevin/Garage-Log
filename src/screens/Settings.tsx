@@ -1,3 +1,4 @@
+import { LOCAL_LINE } from "../data/glossary";
 import { Confirm } from "../components/Confirm";
 import { DialogKeys } from "../components/DialogKeys";
 import { formatDay, localDayOf, localToday } from "../engine/dates";
@@ -47,14 +48,13 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <p className="muted">
               {cloud ? "Synced: phone, laptop and Claude see the same data." : runtime?.localReason === "dev"
                 ? "Local dev mode: data stays in this browser."
-                : "Signed out: data stays on this device."}
+                : LOCAL_LINE}
             </p>
           </div>
         </article>
 
         <Group title="Profile & units" hint="Name, lb or kg, mi or km">
         <article className="card">
-          <h2>Profile & units</h2>
           <label className="set">
             <span>Display name</span>
             <input defaultValue={s.name ?? ""} placeholder={me?.name || "Your name"} onBlur={(e) => e.target.value !== (s.name ?? "") && actions.saveSettings({ name: e.target.value.trim() || undefined })} />
@@ -69,7 +69,6 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
         <Group title="Training" hint="Rest beep, run heart rate, goals, exercises and level">
         <article className="card">
-          <h2>Training</h2>
           <label className="toggle">
             <input type="checkbox" checked={s.restSound} onChange={(e) => actions.saveSettings({ restSound: e.target.checked })} />
             Beep when rest is over (phones also vibrate)
@@ -374,7 +373,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
       <button className="ex-summary" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>{ex.name}</span>
         <span className="muted">
-          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg != null ? liftLabel(s.weightKg, unit) : "find weight"}`}
+          {s.method === "bodyweight" ? `${s.variation} · ${s.repsPerSet != null ? `4 × ${s.repsPerSet}` : "not tested"}` : `2-Set · ${s.weightKg != null ? liftLabel(s.weightKg, unit) : "find your weight"}`}
         </span>
       </button>
       {open && (
@@ -405,7 +404,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
                 <div className="confirm-inline" role="alertdialog" aria-label={`Switch ${ex.name} to 2-Set?`}>
                   <p>
                     Switch {ex.name} to the 2-Set Method? From the next session it's 2 heavy sets with added weight instead of 4 bodyweight sets
-                    {!unlocked ? ". The program waits until 15 pull-ups and 20 dips" : ""}. You can switch back here.
+                    {!unlocked ? ". The program suggests waiting until you can do 15 pull-ups and 20 dips" : ""}. You can switch back here.
                   </p>
                   <div className="actions">
                     <button onClick={() => { save(convertToTwoSet(ex, Math.max(0, liftToKg(parseFloat(startKg) || 0, unit)))); setConfirmSwitch(false); }}>Switch</button>
@@ -421,7 +420,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
                   <button onClick={() => setConfirmSwitch(true)}>Switch to 2-Set…</button>
                 </div>
               )}
-              {!unlocked && <p className="muted">The program says to switch once you hit 15 pull-ups and 20 dips.</p>}
+              {!unlocked && <p className="muted">The program suggests switching once you can do 15 pull-ups and 20 dips. You can switch earlier.</p>}
             </>
           ) : (
             <>
@@ -619,7 +618,8 @@ function GarminSection() {
 }
 
 function DataSection() {
-  const { state, actions } = useData();
+  const { state, actions, runtime } = useData();
+  const cloud = runtime?.backend.mode === "cloud";
   const [msg, setMsg] = useState<string | null>(null);
 
   return (
@@ -667,7 +667,9 @@ function DataSection() {
       </div>
       {msg && <p className="muted">{msg}</p>}
       <p className="muted">
-        {state.settings.backup?.lastAt
+        {!cloud
+          ? "Automatic Google Drive backups run only when Garage Log is open in Claude. Here, use Download backup."
+          : state.settings.backup?.lastAt
           ? `Automatic backup to Google Drive ("Garage Log Backups") weekly; last on ${new Date(state.settings.backup.lastAt).toLocaleDateString([], { month: "short", day: "numeric" })}.`
           : "An automatic backup goes to Google Drive (\"Garage Log Backups\") once a week."}
         {state.settings.backup?.error ? ` Last try failed: ${state.settings.backup.error}` : ""}

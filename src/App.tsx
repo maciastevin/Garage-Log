@@ -12,6 +12,7 @@ import Body from "./screens/Body";
 import Fuel from "./screens/Fuel";
 import Progress from "./screens/Progress";
 import Settings from "./screens/Settings";
+import { LOCAL_LINE } from "./data/glossary";
 import Today from "./screens/Today";
 import { UpdateBanner, WhatsNew } from "./components/Version";
 import { useAutoBackup } from "./lib/autoBackup";
@@ -47,7 +48,7 @@ function Shell() {
   useAutoBackup();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [bodyOpen, setBodyOpen] = useState(false);
+  const [bodyOpen, setBodyOpen] = useState<false | "body" | "posture">(false);
   const [fuelPhoto, setFuelPhoto] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -59,20 +60,20 @@ function Shell() {
     <LearnNav.Provider value={openLearn}>
     <div className="app">
       <header className="topbar">
-        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} disabled={loading} aria-label="Menu: Learn, Body, Settings">
+        <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} disabled={loading} aria-label="Menu: Learn, Body, Posture check">
           <MenuIcon />
         </button>
         <span className="brand"><Mark size={28} />Garage Log</span>
         <span
           className={`sync ${!runtime || stale ? "syncing" : mode === "cloud" ? "cloud" : "local"}`}
-          title={mode === "cloud" ? "Synced across your devices" : "Saved on this phone. It'll sync when you're back online."}
+          title={mode === "cloud" ? "Synced across your devices" : LOCAL_LINE}
         >
           <span className="sync-text">{!runtime || stale ? "Syncing" : mode === "cloud" ? "Synced" : "On this phone"}</span>
         </span>
         <button className="icon-btn" onClick={() => setAskOpen(true)} aria-label="Note for Claude">
           <NoteIcon />
         </button>
-        <button className="icon-btn" onClick={() => setSettingsOpen(true)} disabled={loading} aria-label="Profile and settings">
+        <button className="icon-btn" onClick={() => setSettingsOpen(true)} disabled={loading} aria-label="Settings">
           <PersonIcon />
         </button>
       </header>
@@ -104,7 +105,7 @@ function Shell() {
           <>
             {tab === "today" && (
               <Today
-                onOpenBody={() => setBodyOpen(true)}
+                onOpenBody={() => setBodyOpen("body")}
                 onOpenFuel={(photo) => {
                   setFuelPhoto(!!photo);
                   setTab("fuel");
@@ -113,7 +114,7 @@ function Shell() {
             )}
             {tab === "fuel" && <Fuel startPhoto={fuelPhoto} onPhotoStarted={() => setFuelPhoto(false)} />}
             {tab === "plan" && <Plan />}
-            {tab === "progress" && <Progress onOpenBody={() => setBodyOpen(true)} />}
+            {tab === "progress" && <Progress onOpenBody={() => setBodyOpen("body")} />}
             {tab === "log" && <LogHistory />}
           </>
         )}
@@ -134,15 +135,15 @@ function Shell() {
       </nav>
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
-      {bodyOpen && <Body onClose={() => setBodyOpen(false)} />}
+      {bodyOpen && <Body onClose={() => setBodyOpen(false)} startPosture={bodyOpen === "posture"} />}
       {learn && <Learn focus={learn.focus} onClose={() => setLearn(null)} />}
       {askOpen && <AskClaudeSheet onClose={() => setAskOpen(false)} />}
       {menuOpen && (
         <MenuSheet
           onClose={() => setMenuOpen(false)}
           onLearn={() => openLearn()}
-          onBody={() => setBodyOpen(true)}
-          onSettings={() => setSettingsOpen(true)}
+          onBody={() => setBodyOpen("body")}
+          onPosture={() => setBodyOpen("posture")}
         />
       )}
     </div>

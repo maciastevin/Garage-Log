@@ -192,7 +192,7 @@ export const LESSON_PACK: Lesson[] = [
     ],
     cues: ["Knees track over the toes.", "Full depth you can control; heels down."],
     mistakes: ["Bouncing out of the bottom.", "Rushing the lowering.", "Training legs the day before a hard pull day."],
-    exerciseIds: ["hackSquat", "lunges", "hamCurl", "squats"],
+    exerciseIds: ["hackSquat", "lunges", "hamCurl"],
     minutes: 2,
     sourceRef: "Bars Eagle 01, 10",
   },

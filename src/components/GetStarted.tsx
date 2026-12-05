@@ -85,6 +85,7 @@ export function GetStarted({ date }: { date: string }) {
         <button className="link-btn" onClick={hide}>Hide</button>
       </div>
       <h2 className="gs-head">Set up Garage Log</h2>
+      <p className="gs-intro">Garage Log plans your strength and running week, adjusts each session to how you feel, and tracks food and body weight toward race day. Four steps, about five minutes.</p>
       <ol className="gs-steps">
         <Step ok={hasPlan} title="Pick how many days you train">
           <div className="coach-chips">
@@ -96,7 +97,7 @@ export function GetStarted({ date }: { date: string }) {
           <button className="primary" disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
         </Step>
         <Step ok={hasTargets} title="Set your calories and protein">
-          <button onClick={() => setCalc(true)}>Open the calculator</button>
+          <button onClick={() => setCalc(true)}>Work out my targets</button>
         </Step>
         <Step ok={hasWeighIn} title="Log a first weigh-in">
           <p className="muted small-text">Use the Weigh-in tile below. Same scale, morning, before food.</p>

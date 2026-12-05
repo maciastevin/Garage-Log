@@ -26,14 +26,14 @@ function massOut(lb: number, s: Settings): number {
 }
 
 /** Body (BD-1): the four scale values as 7-day averages, with target lines and a projected date. */
-export default function Body({ onClose }: { onClose: () => void }) {
+export default function Body({ onClose, startPosture = false }: { onClose: () => void; startPosture?: boolean }) {
   const { state } = useData();
   const s = state.settings;
   const targets = s.targets ?? {};
   const current = scalesUsed(state.logs)[0];
   const changes = scaleChanges(state.logs).slice(-3).reverse();
   const weighIns = state.logs.some((l) => l.kind === "weigh-in");
-  const [posture, setPosture] = useState(false);
+  const [posture, setPosture] = useState(startPosture);
   const lastPosture = state.logs.filter((l) => l.kind === "posture").sort((a, b) => b.date.localeCompare(a.date))[0];
   if (posture) return <PostureCheck onClose={() => setPosture(false)} />;
 

@@ -148,9 +148,9 @@ export function starterPlan(programId: string, from: string): PlanItem[] {
   const end = addDays(mon, 27);
   const at = new Date().toISOString();
   const base = { owner: "me" as const, status: "todo" as const, results: "", updatedAt: at, updatedBy: "app" };
-  const week = (w: number) => (w === 1 ? "Week 1 · test and find weights" : w === 4 ? "Week 4 · easier week" : `Week ${w} · build`);
+  const week = (w: number) => (w === 1 ? "Week 1 · test days" : w === 4 ? "Week 4 · easier week" : `Week ${w} · build`);
   const out: PlanItem[] = [
-    { ...base, id: "s0", kind: "phase", area: "Plan", title: "Starter block · 4 weeks", start: mon, end, detail: "Week 1 tests your numbers, weeks 2–3 build, week 4 eases off. Ask Claude to build the next block from your logs." },
+    { ...base, id: "s0", kind: "phase", area: "Plan", title: "Starter block · 4 weeks", start: mon, end, detail: "Week 1 is test days: a max test on each lift to set your numbers. Weeks 2–3 build, week 4 eases off. Ask Claude to build the next block from your logs." },
   ];
   // Week 1 is a max test; weeks 2–4 are working sets the app builds from that test. Say which, not "test or work".
   const strength: Record<"legs" | "pull" | "push", { title: string; exercises: string[]; detail: string }> = {

@@ -10,3 +10,4 @@
 .gs-step.done .gs-title { color: var(--muted); text-decoration: line-through; }
 .gs-title { margin: 2px 0 0; font-weight: 600; }
 .small-text { font-size: var(--fs-body-sm); margin: 0; }
+.gs-intro { margin: 4px 0 12px; color: var(--text-2); font-size: var(--fs-body-sm); }

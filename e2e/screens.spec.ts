@@ -57,7 +57,7 @@ test("Log, Progress and Learn open", async ({ page }) => {
 test("Settings shows the version and a clean data check", async ({ page }) => {
   await seed(page, { settings });
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile and settings" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText(/^Version /)).toBeVisible();
   // Settings is grouped and closed by default; the data check lives under Connections & backup.
   await expect(page.getByText(/All clear/)).toBeHidden();

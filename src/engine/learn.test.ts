@@ -44,6 +44,13 @@ describe("learn", () => {
     expect(ids).not.toContain("building-mileage");
   });
 
+  it("doesn't offer a card written for other lifts (starter squat day ≠ hack squat leg day)", () => {
+    const items = [item({ id: "s", exercises: ["squats"] })];
+    const ids = lessonsForDay(LESSON_PACK, items, "2026-12-01", exFor).map((l) => l.id);
+    expect(ids).not.toContain("leg-day");
+    expect(ids.length).toBeGreaterThan(0);
+  });
+
   it("picks one card a day without repeats until all are read", () => {
     const pack: Lesson[] = ["a", "b", "c"].map((id, i) => ({ id, order: i, title: id, qualities: ["strength"], summary: "", keyRules: [], cues: [], mistakes: [], exerciseIds: [] }));
     const today = [pack[1]];

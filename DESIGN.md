@@ -245,6 +245,14 @@ The done mark is the SVG `<CheckIcon>` everywhere it stands alone (tiles, rows, 
 | Leave a view | **Close** (icon, `aria-label="Close"`) | "Dismiss", "Hide", "Not now" (pick **Hide** for dismissable cards) |
 | Busy | "{Verb}ing…" with the real ellipsis | "..." |
 
+**Names (one per thing)**
+- Week 1 lift tests: **max test** (bodyweight lifts) and **find your weight** (2-Set lifts). A session holding them is a **test day**. Not "baseline test", "find weight".
+- Training terms get a "What's this?" link (`WhatsThis`, definitions in `src/data/glossary.ts`) where they first appear: Today's lift list, the workout's first lift of each method, the readiness card.
+- **Settings** is the profile icon only; the menu is Learn, Body, Posture check.
+- **Note for Claude** is the thing; buttons that make one say "Ask Claude to …" or "Save for Claude", and the done state says "Saved for Claude" (Claude reads it later, nothing is sent).
+- The Sunday review is the **weekly check-in**. The targets calculator is opened by **Work out my targets**. Plan's views are **This week** and **Season**.
+- Local mode (opened outside Claude) is described by one sentence, `LOCAL_LINE`.
+
 **Units and numbers**
 - Units are lowercase, single-spaced after the number: `lb`, `kg`, `mi`, `km`, `kcal`, `g`, `min`, `s`, `%` (no space). Never "lbs", "sec", "KG".
 - Lifts are stored in kg as lifted. Prescriptions round to the plate step (5 lb / 0.5 kg). ⚑ Logged lift display: CLAUDE.md says "rounds to 5 lb", but `liftLabel` rounds to whole lb. **Recommend that the code wins for logged sets** (show what was lifted) and that CLAUDE.md be corrected. Keep 5-lb rounding for prescriptions.

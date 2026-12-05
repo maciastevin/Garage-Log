@@ -1,4 +1,5 @@
 import { KG_PER_LB } from "../data/model";
+import { WhatsThis } from "./WhatsThis";
 import { useState } from "react";
 import type { Settings } from "../data/model";
 import { useData } from "../data/store";
@@ -102,6 +103,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
           <p className="eyebrow">Readiness · <span className="unit">20 s</span></p>
           <p className="coach-why">{FOCUS_LINE[focus]}</p>
           {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
+          <WhatsThis term="readiness" />
         </div>
         <button onClick={() => setOpen(true)}>Rate readiness</button>
       </article>

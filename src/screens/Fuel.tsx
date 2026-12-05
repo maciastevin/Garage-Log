@@ -1,5 +1,6 @@
+import { Confirm } from "../components/Confirm";
 import { useEffect, useMemo, useState } from "react";
-import { CameraIcon, ChevronLeft, ChevronRight, CloseIcon } from "../components/Icons";
+import { CameraIcon, ChevronLeft, ChevronRight } from "../components/Icons";
 import { ClaudeLabel } from "../components/Brand";
 import { CameraSheet } from "../components/Camera";
 import { TargetsCalculator } from "../components/TargetsCalculator";
@@ -409,12 +410,9 @@ function MealRow({ meal, onDelete }: { meal: LogEntry; onDelete: () => void }) {
         <span className="mono muted meal-macros">{meal.kcal ?? 0} kcal · {meal.proteinG ?? 0} g protein</span>
       </span>
       {confirm ? (
-        <span className="actions" style={{ margin: 0 }}>
-          <button className="danger" onClick={onDelete}>Delete</button>
-          <button onClick={() => setConfirm(false)}>Keep</button>
-        </span>
+        <Confirm compact question={`Delete ${meal.title}?`} action="Delete" onConfirm={onDelete} onKeep={() => setConfirm(false)} />
       ) : (
-        <button className="icon-btn" aria-label={`Delete ${meal.title}`} onClick={() => setConfirm(true)}><CloseIcon /></button>
+        <button className="link-btn danger-link meal-delete" onClick={() => setConfirm(true)} aria-label={`Delete ${meal.title}`}>Delete</button>
       )}
     </li>
   );

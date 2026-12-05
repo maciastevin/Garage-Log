@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-one-amber",
+    date: "2026-12-05",
+    title: "Amber means go",
+    items: [
+      "Amber is now only for the one thing to do next, like Start workout. Links, today markers and the current set are chalk; warnings are a soft tan.",
+      "Every \"are you sure?\" looks the same: the question, then the action and Keep.",
+      "Delete sits on each Log entry (photo sets too) and each meal, instead of hiding behind Edit or a ✕.",
+    ],
+  },
+  {
     id: "2026-12-05-dialogs",
     date: "2026-12-05",
     title: "Back closes what's open",

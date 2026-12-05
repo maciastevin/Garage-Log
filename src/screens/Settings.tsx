@@ -1,3 +1,4 @@
+import { Confirm } from "../components/Confirm";
 import { DialogKeys } from "../components/DialogKeys";
 import { formatDay, localDayOf, localToday } from "../engine/dates";
 import { useEffect, useState } from "react";
@@ -408,7 +409,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
                   </p>
                   <div className="actions">
                     <button onClick={() => { save(convertToTwoSet(ex, Math.max(0, liftToKg(parseFloat(startKg) || 0, unit)))); setConfirmSwitch(false); }}>Switch</button>
-                    <button onClick={() => setConfirmSwitch(false)}>Keep bodyweight</button>
+                    <button onClick={() => setConfirmSwitch(false)}>Keep</button>
                   </div>
                 </div>
               ) : (
@@ -459,12 +460,9 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
           </label>
           <div className="actions">
             {confirmDelete ? (
-              <>
-                <button className="danger" onClick={() => actions.removeExercise(ex.id)}>Delete {ex.name}</button>
-                <button onClick={() => setConfirmDelete(false)}>Keep</button>
-              </>
+              <Confirm question={`Delete ${ex.name}? Its logs stay in Log.`} action={`Delete ${ex.name}`} onConfirm={() => actions.removeExercise(ex.id)} onKeep={() => setConfirmDelete(false)} />
             ) : (
-              <button className="link-btn" onClick={() => setConfirmDelete(true)}>Delete exercise</button>
+              <button className="link-btn danger-link" onClick={() => setConfirmDelete(true)}>Delete exercise</button>
             )}
           </div>
         </div>

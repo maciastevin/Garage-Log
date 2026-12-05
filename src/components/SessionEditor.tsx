@@ -1,3 +1,4 @@
+import { Confirm } from "./Confirm";
 import { DialogKeys } from "./DialogKeys";
 import { useMemo, useState } from "react";
 import { CloseIcon } from "./Icons";
@@ -248,10 +249,7 @@ export function SessionEditor({ item, date, onClose }: { item?: PlanItem; date?:
         </div>
         {!creating && (
           confirmDelete ? (
-            <div className="actions">
-              <button className="danger" disabled={busy} onClick={remove}>Delete for good</button>
-              <button onClick={() => setConfirmDelete(false)}>Keep it</button>
-            </div>
+            <Confirm question="Delete this session? It can't be undone." action="Delete for good" busy={busy} onConfirm={remove} onKeep={() => setConfirmDelete(false)} />
           ) : (
             <button className="link-btn danger-link" onClick={() => setConfirmDelete(true)}>Delete this session</button>
           )

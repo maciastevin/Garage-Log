@@ -1,16 +1,16 @@
 /* Coaching cards: readiness, easy mode, back on track, weekly check-in, load, benchmarks, effort. */
 .card.coach { display: grid; gap: 10px; }
 .card.coach.ready { border-color: var(--good-bg); }
-.card.coach.caution { border-color: #5A4527; }
+.card.coach.caution { border-color: var(--caution-line); }
 .coach-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1.15; margin: 0; }
 .coach-why { margin: 0; color: var(--text-2); font-size: var(--fs-body-sm); line-height: 1.4; }
-.coach-why.warn-text { color: var(--accent); }
+.coach-why.warn-text { color: var(--caution); }
 .coach-q { display: grid; gap: 6px; }
 .coach-q .eyebrow { margin: 0; }
 .coach-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .coach-chips .chip { min-height: 44px; padding: 6px 12px; }
 .coach-sheet { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg); }
-.coach-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; margin: 8px 0; border: 1px solid #5A4527; border-radius: var(--radius-md); font-size: var(--fs-body-sm); color: var(--text-2); }
+.coach-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; margin: 8px 0; border: 1px solid var(--caution-line); border-radius: var(--radius-md); font-size: var(--fs-body-sm); color: var(--text-2); }
 .coach-banner .link-btn { min-height: 44px; }
 
 .checkin-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -24,7 +24,7 @@
 .load-col .mono { font-size: var(--fs-xs); }
 .load-bar { width: 100%; max-width: 44px; border-radius: var(--radius-sm); background: var(--surface-2); align-self: end; }
 .load-bar.now { background: var(--text-2); }
-.load-bar.now.warn { background: var(--accent); }
+.load-bar.now.warn { background: var(--caution); }
 
 .bench-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .bench-list li { border-top: 1px solid var(--line); padding: 8px 0; }
@@ -40,9 +40,9 @@
 .effort-row .chip { min-height: 44px; padding: 0; min-width: 0; font-variant-numeric: tabular-nums; }
 .effort-scale { display: flex; justify-content: space-between; font-size: var(--fs-xs); }
 
-.lift-why { margin: 4px 0 0; font-size: var(--fs-body-sm); color: var(--accent); }
+.lift-why { margin: 4px 0 0; font-size: var(--fs-body-sm); color: var(--caution); }
 .lift-why.stall { color: var(--text-2); }
-.deload-prompt { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid #5A4527; border-radius: var(--radius-md); }
+.deload-prompt { display: grid; gap: 8px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--caution-line); border-radius: var(--radius-md); }
 .deload-prompt p { margin: 0; font-size: var(--fs-body-sm); }
 .rir-chips { display: flex; align-items: center; gap: 4px; grid-column: 1 / -1; padding: 2px 0 6px; }
 .rir-chips .mono { font-size: var(--fs-xs); margin-right: 4px; }
@@ -50,7 +50,7 @@
 .section-head { display: flex; justify-content: space-between; align-items: center; }
 .section-head .link-btn { min-height: 44px; }
 .run-target { margin: 6px 0 0; font-size: var(--fs-body-sm); color: var(--text-2); }
-.run-target.over { color: var(--accent); }
+.run-target.over { color: var(--caution); }
 .garmin-line { display: grid; gap: 4px; }
 .garmin-line .mono { margin: 0; font-size: var(--fs-sm); }
 .readiness-closed { grid-template-columns: 1fr auto; align-items: center; }
@@ -62,5 +62,5 @@
 /* Habit: the week's if-then plan (set at the Sunday check-in). */
 .checkin-ifthen { display: grid; gap: 6px; margin: 12px 0 0; }
 .checkin-ifthen span { font-size: var(--fs-sm); color: var(--text-2); }
-.if-then-line { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; font-size: var(--fs-body-sm); }
+.if-then-line { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--line); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; font-size: var(--fs-body-sm); }
 .if-then-line .tile-label { display: block; margin-bottom: 2px; }

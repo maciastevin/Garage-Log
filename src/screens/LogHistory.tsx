@@ -1,3 +1,4 @@
+import { Confirm } from "../components/Confirm";
 import { Tags } from "../components/Brand";
 import { UnlinkedGarmin } from "../components/GarminAttach";
 import { logQualities } from "../engine/qualities";
@@ -107,13 +108,17 @@ export default function LogHistory() {
                 {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
                 <div className="card-foot">
                   {editing !== l.id && l.kind !== "photo-set" ? <button className="link-btn" onClick={() => setEditing(l.id)}>Edit</button> : <span />}
-                  {editing !== l.id ? null : confirm === l.id ? (
-                    <span className="actions">
-                      <button className="danger" onClick={() => actions.removeLog(l.id).then(() => setConfirm(null))}>Delete for good</button>
-                      <button onClick={() => setConfirm(null)}>Keep</button>
-                    </span>
+                  {/* Delete sits on the entry itself (not only inside Edit), photo sets included. */}
+                  {confirm === l.id ? (
+                    <Confirm
+                      compact
+                      question={l.kind === "photo-set" ? "Delete this photo set from the log? The photos stay in your Drive." : "Delete this entry for good?"}
+                      action="Delete for good"
+                      onConfirm={() => actions.removeLog(l.id).then(() => setConfirm(null))}
+                      onKeep={() => setConfirm(null)}
+                    />
                   ) : (
-                    <button className="link-btn" onClick={() => setConfirm(l.id)}>Delete</button>
+                    <button className="link-btn danger-link" onClick={() => setConfirm(l.id)}>Delete</button>
                   )}
                 </div>
               </li>

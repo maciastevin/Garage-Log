@@ -399,7 +399,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             <p>Discard this workout? Nothing from it is saved.</p>
             <div className="actions">
               <button className="danger" onClick={discard}>Discard</button>
-              <button onClick={() => setConfirmDiscard(false)}>Keep it</button>
+              <button onClick={() => setConfirmDiscard(false)}>Keep</button>
             </div>
           </div>
         ) : (

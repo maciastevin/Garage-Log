@@ -6,7 +6,7 @@
 .posture-note { font-size: var(--fs-sm); margin: 0; }
 .posture-working { display: flex; gap: 12px; align-items: center; }
 .posture-working p { margin: 0; }
-.spinner { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 3px solid var(--surface-2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+.spinner { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 3px solid var(--surface-2); border-top-color: var(--text); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .posture-figure { flex: none; position: relative; margin: 0; border-radius: var(--radius); overflow: hidden; background: #000; }
@@ -16,7 +16,7 @@
 .pl-guide { stroke: rgba(255, 255, 255, 0.85); }
 .pl-find { stroke-linecap: round; }
 .pl-find.sev-ok, .posture-finding.sev-ok .posture-sev { stroke: var(--good); color: var(--good); }
-.pl-find.sev-mild, .posture-finding.sev-mild .posture-sev { stroke: var(--accent); color: var(--accent); }
+.pl-find.sev-mild, .posture-finding.sev-mild .posture-sev { stroke: var(--caution); color: var(--caution); }
 .pl-find.sev-notable, .posture-finding.sev-notable .posture-sev { stroke: var(--danger); color: var(--danger); }
 .pl-find.dim { opacity: 0.25; }
 .pl-joint { fill: var(--bg); stroke: #fff; }
@@ -25,7 +25,7 @@
 .posture-findings, .posture-drills { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .posture-finding { display: grid; justify-content: stretch; justify-items: stretch; align-items: start; gap: 2px; width: 100%; text-align: left; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); border-left-width: 4px; min-height: 44px; font-weight: 400; }
 .posture-finding.sev-ok { border-left-color: var(--good); }
-.posture-finding.sev-mild { border-left-color: var(--accent); }
+.posture-finding.sev-mild { border-left-color: var(--caution); }
 .posture-finding.sev-notable { border-left-color: var(--danger); }
 .posture-finding.on { background: var(--surface-2); }
 .posture-finding-head, .posture-drill-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }

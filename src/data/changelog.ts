@@ -20,6 +20,7 @@ export const RELEASES: Release[] = [
       "Plan shows a daily routine once, with a strip for each day, and finished sessions open with ⋯.",
       "In a workout, Up next jumps to the current set instead of being a second Done, and the last section is called Finisher.",
       "Progress chips show their units, and Log counts lifts logged outside a workout by their sets.",
+      "Closing a posture check you opened from the menu takes you back where you were, not into Body.",
     ],
   },
   {

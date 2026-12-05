@@ -36,7 +36,8 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
   const weighIns = state.logs.some((l) => l.kind === "weigh-in");
   const [posture, setPosture] = useState(startPosture);
   const lastPosture = state.logs.filter((l) => l.kind === "posture").sort((a, b) => b.date.localeCompare(a.date))[0];
-  if (posture) return <PostureCheck onClose={() => setPosture(false)} />;
+  // Opened from the menu, the check is its own place: closing it goes back where you were, not into Body.
+  if (posture) return <PostureCheck onClose={() => (startPosture ? onClose() : setPosture(false))} />;
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Body">

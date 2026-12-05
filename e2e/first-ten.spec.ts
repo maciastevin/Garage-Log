@@ -54,6 +54,10 @@ test("One way into Settings; the menu opens the posture check", async ({ page })
   await expect(page.locator(".menu-item")).toHaveText([/Learn/, /Body/, /Posture check/]);
   await page.locator(".menu-item", { hasText: "Posture check" }).click();
   await expect(page.getByRole("dialog", { name: "Posture check" })).toBeVisible();
+  // Closing it goes back to the screen you were on, not into Body.
+  await page.getByRole("dialog", { name: "Posture check" }).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 });
 
 test("Get started says what the app is for", async ({ page }) => {

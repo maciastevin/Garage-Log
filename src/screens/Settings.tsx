@@ -1,3 +1,4 @@
+import { DialogKeys } from "../components/DialogKeys";
 import { formatDay, localDayOf, localToday } from "../engine/dates";
 import { useEffect, useState } from "react";
 import "./Settings.css";
@@ -32,6 +33,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay settings" role="dialog" aria-modal="true" aria-label="Settings">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <h2>Settings</h2>
         <button className="icon-btn" onClick={onClose} aria-label="Close settings"><CloseIcon /></button>

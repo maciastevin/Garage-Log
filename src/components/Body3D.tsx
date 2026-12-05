@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fromImage, fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, tendonEnds, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
 import { activeDeviations, gaitDeviations, gaitPose, muscleActivity, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
@@ -487,6 +488,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
 
   return (
     <div className="overlay body3d" role="dialog" aria-modal="true" aria-label="Muscles and skeleton in 3D">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Posture check · 3D</p>

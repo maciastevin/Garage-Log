@@ -1,3 +1,4 @@
+import { DialogKeys } from "../components/DialogKeys";
 import { createContext, useContext, useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
 import { CheckIcon, CloseIcon } from "../components/Icons";
@@ -82,6 +83,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Learn">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">{state.lessons.length} cards · {Object.keys(read).length} read</p>
@@ -182,7 +184,8 @@ export function MenuSheet({ onClose, onLearn, onBody, onSettings }: { onClose: (
   );
   return (
     <div className="menu-scrim" onClick={onClose}>
-      <nav className="menu-sheet" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+      <nav className="menu-sheet" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={onClose} />
         {item("Learn", "Lesson cards: how and why", onLearn)}
         {item("Body", "Weigh-ins, trends, progress photos", onBody)}
         {item("Settings", "Targets, exercises, Google Sheet, Garmin", onSettings)}

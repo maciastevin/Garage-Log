@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-dialogs",
+    date: "2026-12-05",
+    title: "Back closes what's open",
+    items: [
+      "Your phone's Back button or gesture now closes the open sheet (Settings, Learn, the workout, the menu) instead of leaving the app.",
+      "On a keyboard, Escape closes it and you land back where you were.",
+      "The page behind an open sheet no longer scrolls.",
+    ],
+  },
+  {
     id: "2026-12-05-plan-edits",
     date: "2026-12-05",
     title: "Plan changes do what they say",

@@ -1,3 +1,4 @@
+import { DialogKeys } from "../components/DialogKeys";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
@@ -334,6 +335,7 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
   return (
     <div className="menu-scrim" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={`Change ${item.title}`} onClick={(e) => e.stopPropagation()}>
+        <DialogKeys onClose={onClose} />
         <div className="row-between">
           <div>
             <p className="eyebrow">{formatDay(day)}</p>

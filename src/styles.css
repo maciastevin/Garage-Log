@@ -500,3 +500,6 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 
 /* Units keep their written case inside uppercased labels (DESIGN.md: units are never uppercased). */
 .unit { text-transform: none; }
+
+/* Dialog containers take focus on open (DialogKeys); the ring belongs on controls, not the whole sheet. */
+[role="dialog"]:focus, [role="alertdialog"]:focus { outline: none; }

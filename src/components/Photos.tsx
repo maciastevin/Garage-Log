@@ -1,3 +1,4 @@
+import { DialogKeys } from "./DialogKeys";
 import { useEffect, useState } from "react";
 import { POSES, type LogEntry, type Pose } from "../data/model";
 import { useData } from "../data/store";
@@ -105,6 +106,7 @@ export function PhotoCapture({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Progress photos">
+        <DialogKeys onClose={onClose} />
       <header className="overlay-head">
         <div>
           <p className="eyebrow">Photo {i + 1} of 3</p>

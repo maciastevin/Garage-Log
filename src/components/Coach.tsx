@@ -183,7 +183,8 @@ export function BackOnTrackCard({ today }: { today: string }) {
   async function pickUp() {
     setBusy(true);
     try {
-      await actions.changePlan({ updates: moves }, `Back on track: moved ${moves.length} sessions ${days} day${days === 1 ? "" : "s"} later so ${missed[0].title} is today`, true);
+      const what = moves.length === 1 ? `moved ${missed[0].title} to today` : `moved ${moves.length} sessions ${days} day${days === 1 ? "" : "s"} later so ${missed[0].title} is today`;
+      await actions.changePlan({ updates: moves }, `Back on track: ${what}`, true);
     } finally {
       setBusy(false);
     }
@@ -194,8 +195,9 @@ export function BackOnTrackCard({ today }: { today: string }) {
       {/* Never miss twice: one open session is normal and gets a calm nudge the next morning, not a warning after three. */}
       <h3 className="coach-title">{missed.length === 1 ? `${missed[0].title} from ${days === 1 ? "yesterday" : formatDay(missed[0].start)} is still open` : `${missed.length} sessions missed this week`}</h3>
       <p className="coach-why">
-        {missed.length === 1 ? "One missed day changes nothing. Do it today and " : `Pick up where you left off: ${missed[0].title} moves to today and `}
-        the rest of the plan shifts {days} day{days === 1 ? "" : "s"}, spacing kept. Races stay put.
+        {missed.length === 1
+          ? "One missed day changes nothing. Do it today; the rest of the plan stays where it is."
+          : `Pick up where you left off: ${missed[0].title} moves to today and the rest of the plan shifts ${days} day${days === 1 ? "" : "s"}, spacing kept. Races and benchmark days stay put.`}
       </p>
       <div className="actions">
         <button disabled={busy} onClick={pickUp}>{busy ? "Moving…" : missed.length === 1 ? "Do it today" : "Pick up from today"}</button>

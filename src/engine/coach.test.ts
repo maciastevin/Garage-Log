@@ -53,7 +53,13 @@ describe("readiness (Barseagle pain and sleep rules)", () => {
   it("takes the pain kilos off 2-Set working sets and says why", () => {
     const x = lift(applyAdvice(w, adviceFor({ feel: "good", pain: "warmup-off" }), [dips, pulls]), "dips");
     expect(work(x).map((s) => s.weightKg)).toEqual([10, 5]);
-    expect(x.light?.why).toMatch(/10 kg lighter/);
+    expect(x.light?.why).toMatch(/10 kg \(22 lb\) lighter/);
+  });
+  it("a niggle on a slightly-off day is never heavier than the slightly-off day alone", () => {
+    const offOnly = work(lift(applyAdvice(w, adviceFor({ feel: "off", pain: "none" }), [dips, pulls]), "dips")).map((s) => s.weightKg!);
+    const both = lift(applyAdvice(w, adviceFor({ feel: "off", pain: "niggle" }), [dips, pulls]), "dips");
+    work(both).forEach((s, i) => expect(s.weightKg!).toBeLessThan(offOnly[i]));
+    expect(both.light?.why).toMatch(/10% lighter, then 5 kg/);
   });
   it("deloads a fatigued day: 7.5 kg lighter and about 5 reps short", () => {
     const x = lift(applyAdvice(w, adviceFor({ feel: "fatigued", pain: "none" }), [dips, pulls]), "pullups");
@@ -124,7 +130,13 @@ describe("weekly check-in", () => {
 
   it("needs a target, meals and a trend first", () => {
     expect(weeklyCheckIn([], DEFAULT_SETTINGS, today).reason).toMatch(/No calorie target/);
-    expect(weeklyCheckIn(meals("2026-12-12", 2, 2200), settings, today).reason).toMatch(/Only 2 days/);
+    expect(weeklyCheckIn(meals("2026-12-11", 2, 2200), settings, today).reason).toMatch(/Only 2 days/);
+  });
+  it("leaves today out: a half-logged Sunday doesn't read as a low day", () => {
+    const logs = [...weighs("2026-11-30", 207, -0.02, 14), ...meals("2026-12-06", 7, 2200), log({ date: today, kind: "meal", kcal: 500 })];
+    const c = weeklyCheckIn(logs, settings, today);
+    expect(c.intakeAvg).toBe(2200);
+    expect(c.reason).not.toMatch(/Hit the target/);
   });
   it("asks to hit the target before changing it", () => {
     const c = weeklyCheckIn([...weighs("2026-11-30", 207, -0.1, 14), ...meals("2026-12-07", 7, 2600)], settings, today);
@@ -235,6 +247,12 @@ describe("back on track", () => {
       { id: "d", patch: { start: "2026-12-07", end: "2026-12-07" } },
       { id: "e", patch: { start: "2026-12-10", end: "2026-12-10" } },
     ]);
+  });
+  it("one miss moves only that session; benchmark days never move", () => {
+    const one = [item("b", "2026-12-04"), item("e", "2026-12-07"), item("bm", "2026-12-08", { title: "Benchmark day" })];
+    expect(shiftFromMissed(one, "2026-12-05")).toEqual([{ id: "b", patch: { start: "2026-12-05", end: "2026-12-05" } }]);
+    const two = [item("b", "2026-12-03"), item("c", "2026-12-04"), item("bm", "2026-12-08", { title: "Benchmark day" })];
+    expect(shiftFromMissed(two, "2026-12-05").map((m) => m.id)).toEqual(["b", "c"]);
   });
 });
 

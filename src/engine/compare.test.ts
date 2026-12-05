@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
-import { checkDays, compareMoments, compareSummary, compareText, lerpPoints, magnitude, momentAt, momentWorlds } from "./compare";
+import { checkDays, compareMoments, compareSummary, compareText, lerpPoints, magnitude, momentAt, momentWorlds, sideOf, unmeasured } from "./compare";
 
 type F = { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail?: string };
 let n = 0;
@@ -58,5 +58,23 @@ describe("before and after", () => {
   });
   it("blends two figures", () => {
     expect(lerpPoints([[0, 0, 0]], [[2, 4, -2]], 0.5)).toEqual([[1, 2, -1]]);
+  });
+  it("a view on only one date is listed as not measured, outside the counts", () => {
+    const before = momentAt(logs, "2026-11-01"), after = momentAt(logs, "2026-12-02");
+    const rows = compareMoments(before, after);
+    expect(rows.filter((r) => r.view === "side").every((r) => r.change === "unmeasured")).toBe(true);
+    expect(compareSummary(rows)).not.toMatch(/same.*(side|feet)/);
+    expect(unmeasured(before, after)).toEqual([{ date: "2026-11-01", views: ["side", "feet"] }]);
+    expect(compareText(before, after, rows, (d) => d)).toContain("Not measured on 2026-11-01: side, feet");
+  });
+  it("a same-size finding on the other side of the line counts as a change", () => {
+    expect(sideOf("12° out")).toBe("out");
+    const flip = [
+      check("2026-10-01", "front", [{ key: "footOut", label: "Left foot", severity: "mild", value: "18° out" }]),
+      check("2026-10-08", "front", [{ key: "footOut", label: "Left foot", severity: "mild", value: "18° in" }]),
+    ];
+    const rows = compareMoments(momentAt(flip, "2026-10-01"), momentAt(flip, "2026-10-08"));
+    expect(rows[0].change).toBe("flipped");
+    expect(compareSummary(rows)).toBe("1 switched side");
   });
 });

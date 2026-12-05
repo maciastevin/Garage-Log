@@ -355,6 +355,7 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
   const [open, setOpen] = useState(false);
   const [startKg, setStartKg] = useState("0");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSwitch, setConfirmSwitch] = useState(false);
   const s = ex.state;
   const save = (next: Exercise) => actions.saveExercise(next);
 
@@ -390,13 +391,26 @@ function ExerciseRow({ ex, unlocked }: { ex: Exercise; unlocked: boolean }) {
                   }}
                 />
               </label>
-              <div className="actions">
-                <label className="set inline">
-                  <span>Start 2-Set at (kg added)</span>
-                  <input inputMode="decimal" value={startKg} onChange={(e) => setStartKg(e.target.value)} />
-                </label>
-                <button onClick={() => save(convertToTwoSet(ex, parseFloat(startKg) || 0))}>Switch to 2-Set</button>
-              </div>
+              {confirmSwitch ? (
+                <div className="confirm-inline" role="alertdialog" aria-label={`Switch ${ex.name} to 2-Set?`}>
+                  <p>
+                    Switch {ex.name} to the 2-Set Method? From the next session it's 2 heavy sets with added weight instead of 4 bodyweight sets
+                    {!unlocked ? ". The program waits until 15 pull-ups and 20 dips" : ""}. You can switch back here.
+                  </p>
+                  <div className="actions">
+                    <button onClick={() => { save(convertToTwoSet(ex, Math.max(0, liftToKg(parseFloat(startKg) || 0, unit)))); setConfirmSwitch(false); }}>Switch</button>
+                    <button onClick={() => setConfirmSwitch(false)}>Keep bodyweight</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="actions">
+                  <label className="set inline">
+                    <span>Start 2-Set at ({unit} added)</span>
+                    <input inputMode="decimal" value={startKg} onChange={(e) => setStartKg(e.target.value)} />
+                  </label>
+                  <button onClick={() => setConfirmSwitch(true)}>Switch to 2-Set…</button>
+                </div>
+              )}
               {!unlocked && <p className="muted">The program says to switch once you hit 15 pull-ups and 20 dips.</p>}
             </>
           ) : (

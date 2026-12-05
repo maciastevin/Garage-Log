@@ -31,16 +31,24 @@ export interface RunImportPlan {
 
 const close = (a: number | undefined, b: number | undefined, tol = 0.15) => a != null && b != null && b > 0 && Math.abs(a - b) / b <= tol;
 
+/** The Garmin ids a deleted log stands for (its own id when it came from Garmin, and any merged activity). */
+export function garminIdsOf(log: Pick<LogEntry, "id" | "source" | "garminActivityId">): string[] {
+  return [log.source === "garmin" ? log.id : "", log.garminActivityId ?? ""].filter(Boolean);
+}
+
 /**
- * Decide what each synced Garmin run does. `runs` are Garmin run logs (id garmin-…); already-known ids are skipped.
+ * Decide what each synced Garmin run does. `runs` are Garmin run logs (id garmin-…); already-known ids are skipped,
+ * and ids in `deleted` (runs you deleted) are never re-created.
  */
-export function planRunImport(runs: LogEntry[], logs: LogEntry[], items: PlanItem[]): RunImportPlan {
+export function planRunImport(runs: LogEntry[], logs: LogEntry[], items: PlanItem[], deleted: string[] = []): RunImportPlan {
   const known = new Set(logs.map((l) => l.id).concat(logs.map((l) => l.garminActivityId ?? "").filter(Boolean)));
+  const gone = new Set(deleted);
   const plan: RunImportPlan = { create: [], merge: [], complete: [] };
   const usedManual = new Set<string>();
   const usedItems = new Set<string>();
   const byId = new Map(logs.map((l) => [l.id, l]));
   for (const r of [...runs].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (gone.has(r.id)) continue; // you deleted it: a sync never brings it back
     if (known.has(r.id)) {
       // Runs saved before moving time was used kept elapsed time; correct them unless edited by hand.
       const old = byId.get(r.id);

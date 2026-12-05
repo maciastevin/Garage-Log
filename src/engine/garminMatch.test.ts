@@ -83,3 +83,15 @@ describe("moving time backfill", () => {
     expect(plan.create).toEqual([]);
   });
 });
+
+describe("deleted Garmin runs stay deleted", () => {
+  it("never re-creates a run you deleted", async () => {
+    const { planRunImport, garminIdsOf } = await import("./garminMatch");
+    const run = { id: "garmin-1", date: "2026-12-03", kind: "run", source: "garmin", distanceMi: 3, durationMin: 25, createdAt: "x" } as never;
+    expect(planRunImport([run], [], [], []).create).toHaveLength(1);
+    expect(planRunImport([run], [], [], ["garmin-1"]).create).toHaveLength(0);
+    expect(garminIdsOf({ id: "garmin-1", source: "garmin" })).toEqual(["garmin-1"]);
+    expect(garminIdsOf({ id: "l-1", source: "app", garminActivityId: "garmin-2" })).toEqual(["garmin-2"]);
+    expect(garminIdsOf({ id: "l-1", source: "app" })).toEqual([]);
+  });
+});

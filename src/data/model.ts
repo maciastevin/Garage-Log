@@ -174,6 +174,10 @@ export interface LogEntry {
     world?: number[];
     /** Photo landmarks (33 × x, y in image-height units). Poses the 3D figure's left–right and height. */
     image?: number[];
+    /** Degrees of phone tilt levelled out using the floor line (2D and 3D both use this one figure). */
+    cameraTilt?: number;
+    /** Photo warnings shown when the check was taken. */
+    warnings?: string[];
   };
 }
 
@@ -208,6 +212,8 @@ export interface Settings {
   /** Drive folder "Garage Log Photos" (BD-4). */
   photosFolderId?: string;
   /** GL-10 two-way backup sheet. rowCounts = rows last written per tab (to clear leftovers). */
+  /** Garmin run ids you deleted, newest last (kept to 200), so a sync never brings them back. */
+  garminDeleted?: string[];
   /** D2: weekly automatic backup to Google Drive (folder "Garage Log Backups"). */
   backup?: { folderId?: string; lastAt?: string; lastFileId?: string; error?: string };
   /** R6: easy runs stay under this heart rate. */

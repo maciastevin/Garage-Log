@@ -298,6 +298,8 @@ function analyzeSide(b: Body): PostureResult {
   return { view: "side", findings, guides, warnings, cameraTilt: 0 };
 }
 
+export const FEET_UNSEEN = "Your feet aren't clear in the photo, so the app can't tell if the phone was level. Step back so both feet and the floor under them are in the shot, then retake.";
+
 /** How far the phone can be tilted and still be corrected, by view. Beyond it, retake. */
 export const MAX_CAMERA_TILT = { front: 6, back: 6, side: 8 } as const;
 
@@ -318,6 +320,12 @@ export function floorTilt(b: Body, view: View): number | null {
   // Point the line left-to-right in the image so the angle reads the same either way.
   const [p, q] = a.x <= c.x ? [a, c] : [c, a];
   return deg(Math.atan2(q.y - p.y, q.x - p.x));
+}
+
+/** Rotates one point about (cx, cy) by +angle (image degrees, y down): undoes rotateBody's turn. */
+export function rotatePoint(q: { x: number; y: number }, angle: number, cx: number, cy: number): { x: number; y: number } {
+  const r = (angle * Math.PI) / 180, dx = q.x - cx, dy = q.y - cy;
+  return { x: cx + dx * Math.cos(r) - dy * Math.sin(r), y: cy + dx * Math.sin(r) + dy * Math.cos(r) };
 }
 
 /** Rotates every point about the feet by -angle (image degrees, y down). */
@@ -341,8 +349,19 @@ export function analyzePosture(raw: Body, view: View): PostureResult {
   const b = fix ? rotateBody(raw, fix) : raw;
   const r = view === "side" ? analyzeSide(b) : analyzeFront(b, view);
   r.cameraTilt = round1(Math.abs(fix));
+  // Every angle is measured against level, so without a trustworthy floor line nothing is graded or saved.
   if (tilt != null && Math.abs(tilt) > max) {
-    r.warnings.unshift(`The phone was tilted about ${Math.round(Math.abs(tilt))}°, too much to correct. Hold it upright (a door frame in the shot should look vertical) and retake.`);
+    return { ...r, findings: [], guides: [], cameraTilt: 0, warnings: [`The phone was tilted about ${Math.round(Math.abs(tilt))}°, too much to correct. Hold it upright (a door frame in the shot should look vertical) and retake.`] };
+  }
+  if (tilt == null && r.findings.length) {
+    return { ...r, findings: [], guides: [], warnings: [...r.warnings, FEET_UNSEEN] };
+  }
+  if (fix) {
+    // Measured on the levelled body; drawn on the photo as taken, so turn the lines back with it.
+    const cx = (raw.lAnkle.x + raw.rAnkle.x) / 2, cy = (raw.lAnkle.y + raw.rAnkle.y) / 2;
+    const back = (q: { x: number; y: number }) => rotatePoint(q, fix, cx, cy);
+    r.guides = r.guides.map((g) => ({ ...g, a: back(g.a), b: back(g.b) }));
+    r.findings = r.findings.map((f) => ({ ...f, lines: f.lines.map((l) => ({ ...l, a: back(l.a), b: back(l.b) })) }));
   }
   return r;
 }

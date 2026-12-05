@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, tendonEnds, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
+import { fromImage, fuseViews, muscleName, muscleStates, segmentFor, segmentTransforms, skinWeights, tendonEnds, toScene, transformPoint, type FindingInput, type Vec3 } from "../engine/anatomy";
 import { activeDeviations, gaitDeviations, gaitPose, muscleActivity, walkTransforms, withFootPosture, type Deviation } from "../engine/gait";
 import { boneOffsets, cmPerUnit, effectsFor, painAnchor, painSpots, type PainSpot } from "../engine/postureEffects";
 import { lerpPoints } from "../engine/compare";
@@ -71,6 +71,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
   const [caption, setCaption] = useState<Deviation[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "nogl">("loading");
   const states = useMemo(() => muscleStates(findings), [findings]);
+  const roughViews = (["front", "back", "side"] as const).filter((v) => views[v] && !fromImage(views[v]));
   const devs = useMemo(() => gaitDeviations(findings, states), [findings, states]);
   const effects = useMemo(() => effectsFor(findings), [findings]);
   const spots = useMemo(() => painSpots(effects), [effects]);
@@ -80,7 +81,8 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
   const fused = useMemo(() => model && fuseViews({
     front: views.front && toScene(views.front), back: views.back && toScene(views.back), side: views.side && toScene(views.side),
   }, model.joints), [model, views]);
-  const offsets = useMemo(() => (model && fused ? boneOffsets(fused.points, model.joints, fused.from, findings, cmPerUnit(model.joints, heightIn)) : []), [model, fused, findings, heightIn]);
+  const rough = roughViews.length > 0;
+  const offsets = useMemo(() => (model && fused && !rough ? boneOffsets(fused.points, model.joints, fused.from, findings, cmPerUnit(model.joints, heightIn)) : []), [model, fused, findings, heightIn, rough]);
   const flagged = Object.entries(states);
   // Before and after: the earlier figure, fused the same way, and its measurements.
   const statesBefore = useMemo(() => (before ? muscleStates(before.findings) : null), [before]);
@@ -579,7 +581,12 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
         {panel === "bones" && (
           <section aria-label="Bone offsets">
             <p className="muted body3d-note">Where your bones sit compared with the reference body scaled to your size{heightIn ? "" : " (add your height in Settings for true centimetres)"}. Amber lines in the standing view run from where the bone would sit to where yours does.</p>
-            <ul className="body3d-offsets">
+            {roughViews.length > 0 && (
+              <p className="banner subtle">
+                Your {roughViews.join(" and ")} check{roughViews.length === 1 ? " was" : "s were"} saved before the app kept the photo's joint positions, so bone offsets from {roughViews.length === 1 ? "it" : "them"} would be guesses. Retake {roughViews.length === 1 ? "that view" : "those views"} to measure.
+              </p>
+            )}
+            {roughViews.length === 0 && <ul className="body3d-offsets">
               {offsets.map((o) => {
                 const was = comparing ? offsetsBefore.find((x) => x.id === o.id) : undefined;
                 const show = (x: typeof o) => x.show ?? `${x.value === 0 ? "0" : x.value} ${x.unit}`;
@@ -591,7 +598,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
                 </li>
                 );
               })}
-            </ul>
+            </ul>}
             {depthNote && <p className="muted body3d-note">Add a side check to measure head, shoulder and hip position front to back.</p>}
             {fused?.from.lateral === "model" && <p className="muted body3d-note">Add a front or back check to measure left–right offsets.</p>}
           </section>

@@ -54,3 +54,14 @@ export function liftToKg(value: number, unit: "lb" | "kg"): number {
 export function kgToLiftUnit(kg: number, unit: "lb" | "kg"): number {
   return unit === "lb" ? Math.round(kg / KG_PER_LB) : Math.round(kg * 2) / 2;
 }
+
+/**
+ * A lift weight after an edit form: unchanged text keeps the stored kilos exactly (a found weight is kept, not
+ * rounded); changed text is converted from the display unit. Blank or invalid text keeps the stored value.
+ */
+export function editedLiftKg(storedKg: number, shownText: string, typedText: string, unit: "lb" | "kg"): number {
+  if (typedText.trim() === shownText.trim()) return storedKg;
+  const n = parseFloat(typedText);
+  if (!Number.isFinite(n) || n < 0) return storedKg;
+  return Math.round(liftToKg(n, unit) * 100) / 100;
+}

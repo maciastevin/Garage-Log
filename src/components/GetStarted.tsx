@@ -1,11 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useData } from "../data/store";
 import { PROGRAMS, starterPlan } from "../engine/planEdit";
 import { TargetsCalculator } from "./TargetsCalculator";
 import { CheckIcon } from "./Icons";
 import "./GetStarted.css";
 
-const KEY = "garage-log:get-started-hidden";
+export const GET_STARTED_KEY = "garage-log:get-started-hidden";
+const KEY = GET_STARTED_KEY;
+const SHOW_EVENT = "garage-log:show-get-started";
+
+/** Undo "Hide" on the setup checklist. */
+export function showGetStarted() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(SHOW_EVENT));
+}
 
 /**
  * First-time user: a short checklist on Today until the basics are set. Each step ticks itself off from the
@@ -20,6 +32,12 @@ export function GetStarted({ date }: { date: string }) {
       return false;
     }
   });
+  // Settings → About can bring the checklist back after Hide.
+  useEffect(() => {
+    const show = () => setHidden(false);
+    window.addEventListener(SHOW_EVENT, show);
+    return () => window.removeEventListener(SHOW_EVENT, show);
+  }, []);
   const [program, setProgram] = useState("four");
   const [busy, setBusy] = useState(false);
   const [calc, setCalc] = useState(false);

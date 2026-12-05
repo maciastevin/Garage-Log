@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-honest",
+    date: "2026-12-05",
+    title: "Says what actually happened",
+    items: [
+      "Finishing without lifts says \"No lifts logged\", and a finished day keeps its result in view (\"next time 235 lb\").",
+      "The rest timer comes back when you close and resume a workout, can't go below zero, and clears itself after Go.",
+      "Readiness shows only when it can change today, with wording for lifting, test and run days. Coaching cards sit below the day's session.",
+      "If loading takes too long, a Try again shows. Empty Progress and Plan screens say what to do next, and Settings → About can bring back the setup checklist.",
+    ],
+  },
+  {
     id: "2026-12-05-one-amber",
     date: "2026-12-05",
     title: "Amber means go",

@@ -35,7 +35,15 @@ function Chips<T extends string | number>({ label, options, value, onPick }: { l
 }
 
 /** R4: the 20-second morning check. Today only; once saved it shows the advice and the rules that fired. */
-export function ReadinessCard({ date }: { date: string }) {
+/** What readiness changes today: lift weights, how hard to push a max test, or a run's effort. */
+export type ReadinessFocus = "weights" | "test" | "run";
+const FOCUS_LINE: Record<ReadinessFocus, string> = {
+  weights: "Sleep, energy and pain set today's weights.",
+  test: "Sleep, energy and pain decide whether today's max test goes ahead.",
+  run: "Sleep, energy and pain set today's run effort.",
+};
+
+export function ReadinessCard({ date, focus = "weights" }: { date: string; focus?: ReadinessFocus }) {
   const { state, actions } = useData();
   const saved = readinessOn(state.logs, date);
   // Garmin sleep/HRV/resting HR, when the connector sends them: prefills sleep and adds a line.
@@ -92,7 +100,7 @@ export function ReadinessCard({ date }: { date: string }) {
       <article className="card coach readiness-closed">
         <div>
           <p className="eyebrow">Readiness · <span className="unit">20 s</span></p>
-          <p className="coach-why">Sleep, energy and pain set today's weights.</p>
+          <p className="coach-why">{FOCUS_LINE[focus]}</p>
           {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
         </div>
         <button onClick={() => setOpen(true)}>Rate readiness</button>

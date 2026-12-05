@@ -208,6 +208,16 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
         {!fatAvg && <p className="muted">Log a weigh-in on Today. Weight, fat, water and muscle trends live in Body.</p>}
       </button>
       )}
+      {!full && !hasBody && (
+        // Empty Progress still points to Body, where photos, posture and scale trends live.
+        <button className="card link" onClick={onOpenBody}>
+          <div className="row-between">
+            <p className="eyebrow">Body</p>
+            <span className="chev mono">Open →</span>
+          </div>
+          <p className="muted">Progress photos, a posture check and your scale trends. Start with a weigh-in or a posture check.</p>
+        </button>
+      )}
     </section>
   );
 }

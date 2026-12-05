@@ -1,3 +1,4 @@
+import { showGetStarted } from "./GetStarted";
 import { DialogKeys } from "./DialogKeys";
 import { useEffect, useState } from "react";
 import { APP_VERSION, BUILD_TIME, RELEASES, type Release } from "../data/changelog";
@@ -110,6 +111,7 @@ export function WhatsNew() {
 /** Settings → About. */
 export function AboutSection() {
   const [all, setAll] = useState(false);
+  const [shown, setShown] = useState(false);
   return (
     <article className="card about">
       <h2>About</h2>
@@ -126,6 +128,8 @@ export function AboutSection() {
             <ReleaseBody r={r} />
           </div>
         ))}
+      <button className="link-btn" onClick={() => { showGetStarted(); setShown(true); }}>Show the setup checklist</button>
+      {shown && <p className="saved">It's back on Today (until every step is done).</p>}
     </article>
   );
 }

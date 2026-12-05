@@ -21,10 +21,10 @@ import { itemQualities } from "../engine/qualities";
 import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
-import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard } from "../components/Coach";
+import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
 import { MovementTile } from "../components/Movement";
-import { adviceForDay, applyAdvice } from "../engine/readiness";
+import { adviceForDay, applyAdvice, readinessOn } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
 import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
@@ -94,6 +94,16 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
   const [openRow, setOpenRow] = useState<string | null>(null);
 
   const hero = sessions.find((s) => s.id === nextId);
+  // Readiness shows only while it can still change something today (or once rated, to show the call).
+  const openTraining = sessions.filter((s) => s.start === s.end && open(s) && (s.area === "Strength" || s.area === "Run"));
+  const openStrength = openTraining.filter((s) => s.area === "Strength");
+  const readinessFocus: ReadinessFocus | null = openStrength.length
+    ? openStrength.every((s) => isTestSession(s.title)) ? "test" : "weights"
+    : openTraining.length
+      ? "run"
+      : readinessOn(state.logs, date)
+        ? "weights"
+        : null;
   const rest = sessions.filter((s) => s !== hero);
   const allDone = sessions.length > 0 && !sessions.some(open);
 
@@ -119,9 +129,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
 
       <EasyModeBanner date={date} />
       {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
-      {date === today && <BackOnTrackCard today={today} />}
-      {date === today && <CheckInCard today={today} />}
-      {date === today && sessions.some((s) => s.start === s.end && (s.area === "Strength" || s.area === "Run") && !skippedOn(s, date)) && <ReadinessCard date={date} />}
+      {date === today && readinessFocus && <ReadinessCard date={date} focus={readinessFocus} />}
 
       {twoSetDay && (
         <div className="chips-row">
@@ -152,6 +160,9 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
         </>
       )}
 
+      {/* Coaching cards come after the day's session, so Start workout stays near the top. */}
+      {date === today && <BackOnTrackCard today={today} />}
+      {date === today && <CheckInCard today={today} />}
       {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
@@ -227,10 +238,12 @@ function SessionRow({ item, date, onOpen }: { item: PlanItem; date: string; onOp
   const skipped = skippedOn(item, date);
   const w = state.workouts.find((x) => x.id === workoutId(item.id, date));
   const p = w ? progressOf(w) : null;
+  // A finished strength day keeps its result in view ("Both targets hit: next time 235 lb").
+  const outcome = done ? state.logs.find((l) => l.date === date && l.itemId === item.id && l.kind === "strength" && l.outcome)?.outcome : undefined;
   const sub = [
     item.area,
-    item.minutes ? `${item.minutes} min` : "",
-    skipped ? "skipped" : w?.status === "active" && p ? `in progress ${p.done}/${p.total}` : item.steps?.length ? `${item.steps.length} steps` : "",
+    outcome ?? (item.minutes ? `${item.minutes} min` : ""),
+    outcome ? "" : skipped ? "skipped" : w?.status === "active" && p ? `in progress ${p.done}/${p.total}` : item.steps?.length ? `${item.steps.length} steps` : "",
   ].filter(Boolean).join(" · ");
   return (
     <div className={`session-row${done ? " done" : ""}`}>

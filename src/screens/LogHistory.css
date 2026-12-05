@@ -7,7 +7,7 @@
 .grid-cell { display: grid; place-items: center; height: 44px; min-height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; }
 .grid-cell:disabled { opacity: 0.25; }
 .grid-cell.selected { border-color: var(--text-2); background: var(--surface-2); }
-.grid-cell.today .grid-dot.s0 { box-shadow: 0 0 0 1.5px var(--accent) inset; width: 10px; height: 10px; }
+.grid-cell.today .grid-dot.s0 { box-shadow: 0 0 0 1.5px var(--text) inset; width: 10px; height: 10px; }
 .grid-dot { display: block; border-radius: 50%; background: var(--good); }
 .grid-dot.s0 { width: 4px; height: 4px; background: var(--line); }
 .grid-dot.s1 { width: 12px; height: 12px; }

@@ -3,7 +3,7 @@
 .calc-choice .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .calc-choice .seg button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px; }
 .calc-choice .seg button small { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
-.calc-choice .seg button.on { border-color: var(--accent); color: var(--accent); background: var(--surface-2); }
+.calc-choice .seg button.on { border-color: var(--text); color: var(--bg); background: var(--text); }
 .calc-logs { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .calc-logs input { width: 22px; height: 22px; min-height: 22px; margin-top: 2px; flex: 0 0 auto; }
 .calc-result { display: flex; flex-direction: column; gap: 10px; margin: 0; }
@@ -14,4 +14,4 @@
 .calc-facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
 .calc-result .small { font-size: var(--fs-body-sm); margin: 0; }
 .calc-open { margin-top: 8px; }
-.calc-warn { display: block; margin-top: 6px; font-size: var(--fs-sm); color: var(--accent); text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
+.calc-warn { display: block; margin-top: 6px; font-size: var(--fs-sm); color: var(--caution); text-transform: none; letter-spacing: 0; font-family: var(--font-body); }

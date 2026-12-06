@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-weigh-in",
+    date: "2026-12-06",
+    title: "Cleaner weigh-in card",
+    items: ["The weigh-in card on Today drops its big \"Scale\" heading."],
+  },
+  {
     id: "2026-12-05-garmin-as-of",
     date: "2026-12-05",
     title: "Garmin calories show their time",

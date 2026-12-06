@@ -1,7 +1,7 @@
 import { DialogKeys } from "../components/DialogKeys";
 import { createContext, useContext, useMemo, useState } from "react";
 import { Tags } from "../components/Brand";
-import { CheckIcon, CloseIcon } from "../components/Icons";
+import { BodyIcon, BookIcon, CheckIcon, ChevronRight, CloseIcon, SpineIcon } from "../components/Icons";
 import type { Lesson } from "../data/lessons";
 import { useData } from "../data/store";
 import { localToday } from "../engine/dates";
@@ -106,7 +106,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
         )}
         <h3 className="sub">Library</h3>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search by exercise or topic" aria-label="Search lessons" />
-        <div className="chips-row">
+        <div className="chips-row scroll">
           <button aria-pressed={quality == null} className={quality == null ? "chip on" : "chip"} onClick={() => setQuality(null)}>All</button>
           {QUALITIES.filter((q) => state.lessons.some((l) => l.qualities.includes(q))).map((q) => (
             <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q[0].toUpperCase() + q.slice(1)}</button>
@@ -176,19 +176,24 @@ function SuggestTopic({ initial }: { initial: string }) {
 
 /** Top-bar hamburger menu: Learn first (decided Nov 30), then Body and Posture check. Settings lives on the profile icon only. */
 export function MenuSheet({ onClose, onLearn, onBody, onPosture }: { onClose: () => void; onLearn: () => void; onBody: () => void; onPosture: () => void }) {
-  const item = (label: string, hint: string, fn: () => void) => (
+  // Design C: icon square, name and hint, chevron.
+  const item = (label: string, hint: string, fn: () => void, icon: React.ReactNode) => (
     <button className="menu-item" onClick={() => { onClose(); fn(); }}>
-      <span className="menu-label">{label}</span>
-      <span className="muted">{hint}</span>
+      <span className="menu-icon" aria-hidden="true">{icon}</span>
+      <span className="menu-text">
+        <span className="menu-label">{label}</span>
+        <span className="muted">{hint}</span>
+      </span>
+      <ChevronRight />
     </button>
   );
   return (
     <div className="menu-scrim" onClick={onClose}>
       <nav className="menu-sheet" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
         <DialogKeys onClose={onClose} />
-        {item("Learn", "Lesson cards: how and why", onLearn)}
-        {item("Body", "Weigh-ins, trends, progress photos", onBody)}
-        {item("Posture check", "Photo of how you stand, with exercises", onPosture)}
+        {item("Learn", "Lesson cards: how and why", onLearn, <BookIcon />)}
+        {item("Body", "Weigh-ins, trends, progress photos", onBody, <BodyIcon />)}
+        {item("Posture check", "Photo of how you stand, with exercises", onPosture, <SpineIcon />)}
       </nav>
     </div>
   );

@@ -120,11 +120,11 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
       {full && <LoadCard today={localToday()} />}
 
       {full && (
-      <div className="tiles">
-        <div className="tile"><span className="tile-num">{recent}</span><span className="tile-label">training days · 4 wk</span></div>
-        <div className="tile"><span className="tile-num">{week.done}/{week.planned}</span><span className="tile-label">sessions this week</span></div>
-        <div className="tile"><span className="tile-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="tile-label">this week</span></div>
-        <div className="tile"><span className="tile-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="tile-label">{isStale(weightAvg, today) ? `weight · last ${formatDay(weightAvg!.date, false)}` : "weight · 7-day avg"}</span></div>
+      <div className="stat-grid">
+        <div className="stat-cell"><span className="eyebrow">Training days</span><span className="stat-num">{recent}</span><span className="stat-sub">last 4 weeks</span></div>
+        <div className="stat-cell"><span className="eyebrow">Sessions</span><span className="stat-num">{week.done}/{week.planned}</span><span className="stat-sub">this week</span></div>
+        <div className="stat-cell"><span className="eyebrow">Running</span><span className="stat-num">{showDistance(miles[miles.length - 1]?.miles ?? 0, settings)}</span><span className="stat-sub">this week</span></div>
+        <div className="stat-cell"><span className="eyebrow">Weight</span><span className="stat-num">{weightAvg ? showWeight(weightAvg.value, settings) : "–"}</span><span className="stat-sub">{isStale(weightAvg, today) ? `last ${formatDay(weightAvg!.date, false)}` : "7-day average"}</span></div>
       </div>
       )}
 
@@ -133,6 +133,11 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
       {(full || hasMaxes) && (
       <article className="card">
         <h2>Road to the 2-Set Method</h2>
+        {/* Design C: the number that unlocks the next method, big */}
+        <div className="goal-hero">
+          <span className="goal-big">{maxOf(pull) ?? 0}</span>
+          <span className="goal-of">of 15 pull-ups in one set</span>
+        </div>
         {unlocked ? (
           <p className="saved">Unlocked. Switch exercises to 2-Set in Settings.</p>
         ) : (

@@ -125,7 +125,12 @@ export default function Plan() {
             const sessions = state.items.filter((i) => i.kind === "session" && i.start === i.end && inRange(d, i.start, i.end));
             return (
               <li key={d} className={d === today ? "day today" : "day"}>
-                <span className="day-name">{formatDay(d)}</span>
+                <span className="day-name">
+                  {/* Design C: weekday small, date big; the full date stays for screen readers */}
+                  <span className="sr-only">{formatDay(d)}</span>
+                  <span className="day-dow" aria-hidden="true">{formatDay(d).slice(0, 3)}</span>
+                  <span className="day-num" aria-hidden="true">{Number(d.slice(8))}</span>
+                </span>
                 <div className="day-body">
                 {sessions.length === 0 ? (
                   <span className="muted">Rest</span>

@@ -42,3 +42,12 @@ export const MenuIcon = () => (
 export const NoteIcon = () => (
   <svg {...base}><path d="M5 5h14v10H10l-4 4v-4H5z" /><path d="M9 9h6M9 12h4" /></svg>
 );
+export const BookIcon = () => (
+  <svg {...base}><path d="M5 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H5zM19 5h-4a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h4z" /></svg>
+);
+export const BodyIcon = () => (
+  <svg {...base}><circle cx="12" cy="5" r="2" /><path d="M7 9h10M12 9v6l-3 6M12 15l3 6" /></svg>
+);
+export const SpineIcon = () => (
+  <svg {...base}><path d="M12 3v18M9 6h6M9 10h6M9 14h6M9 18h6" /></svg>
+);

@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-design-c-2",
+    date: "2026-12-06",
+    title: "New look for Fuel, Body, Progress and Plan",
+    items: [
+      "Fuel: calories left is one big number, with protein, carbs and fat in their own card.",
+      "Body opens on your scale: weight with its 2-week change, then body fat, muscle and water, each with a green or amber change pill.",
+      "Progress: your four numbers sit in a clean grid, and the pull-up goal is big.",
+      "Plan shows each day as a big date; the menu has icons; Log and Learn filters scroll in one row.",
+    ],
+  },
+  {
     id: "2026-12-06-design-c-1",
     date: "2026-12-06",
     title: "New Today and workout layout",

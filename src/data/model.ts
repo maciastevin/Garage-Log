@@ -230,6 +230,9 @@ export interface Settings {
 export interface Targets {
   kcal?: number;
   proteinG?: number;
+  /** Daily carbs and fat goals (g). Set in Settings or by the targets calculator; Fuel draws a bar for each one set. */
+  carbsG?: number;
+  fatG?: number;
   /** Progress photo set every N days (default 14). */
   photoEveryDays?: number;
   /** Body fat % goal for the Body trend line and projection. */

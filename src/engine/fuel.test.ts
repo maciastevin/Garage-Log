@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Food, LogEntry } from "../data/model";
-import { averageIntake, dayTotals, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+import { averageIntake, dayTotals, macroGoalCheck, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
 
 const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
   id: `${date}-${title}`,
@@ -101,5 +101,19 @@ describe("likely duplicate meals", () => {
     expect(likelyDuplicates([mon, tue])).toEqual([]);
     // Two days entered within minutes of each other (a paste or import) still count.
     expect(likelyDuplicates([mon, { ...tue, createdAt: "2026-11-30T13:35:00Z" }])).toHaveLength(1);
+  });
+});
+
+describe("macroGoalCheck", () => {
+  it("adds macros at 4/4/9 kcal per gram", () => {
+    expect(macroGoalCheck({ kcal: 1800, proteinG: 120, carbsG: 170, fatG: 60 })).toEqual({ kcal: 1700, over: false });
+  });
+  it("flags goals that add up to more than 5% over calories", () => {
+    expect(macroGoalCheck({ kcal: 1800, proteinG: 120, carbsG: 250, fatG: 70 })?.over).toBe(true);
+    expect(macroGoalCheck({ kcal: 1800, proteinG: 120, carbsG: 200, fatG: 60 })?.over).toBe(false); // 1,820 is within 5%
+  });
+  it("needs a calorie goal and a carb or fat goal", () => {
+    expect(macroGoalCheck({ proteinG: 120, carbsG: 200 })).toBeNull();
+    expect(macroGoalCheck({ kcal: 1800, proteinG: 120 })).toBeNull();
   });
 });

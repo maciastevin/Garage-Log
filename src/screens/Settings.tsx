@@ -4,6 +4,7 @@ import { DialogKeys } from "../components/DialogKeys";
 import { formatDay, localDayOf, localToday } from "../engine/dates";
 import { useEffect, useState } from "react";
 import "./Settings.css";
+import { applyTheme, readTheme, THEMES, type ThemeId } from "../lib/theme";
 import { CloseIcon, PersonIcon } from "../components/Icons";
 import { TargetsCalculator } from "../components/TargetsCalculator";
 import { KG_PER_LB, type AppState, type Goal, type Settings as SettingsT, type Targets } from "../data/model";
@@ -65,6 +66,10 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           </div>
           <p className="muted">Sets the unit for your body weight and the weights you lift.</p>
         </article>
+        </Group>
+
+        <Group title="Appearance" hint="Try the three new looks">
+        <AppearanceSection />
         </Group>
 
         <Group title="Training" hint="Rest beep, run heart rate, goals, exercises and level">
@@ -281,6 +286,27 @@ function TargetsSection() {
         {field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)}
         {field(`Weight goal (${s.weightUnit})`, "weightLb", toUnit(t.weightLb), fromUnit)}
       </div>
+    </article>
+  );
+}
+
+/** Appearance trial (DESIGN.md §10): saved on this device only, so each phone can try a different look. */
+function AppearanceSection() {
+  const [theme, setTheme] = useState<ThemeId>(() => readTheme());
+  const name = (id: ThemeId) => THEMES.find((t) => t.id === id)!.name;
+  return (
+    <article className="card">
+      <Segmented
+        label="Look"
+        value={name(theme)}
+        options={THEMES.map((t) => t.name)}
+        onChange={(v) => {
+          const id = THEMES.find((t) => t.name === v)!.id;
+          applyTheme(id);
+          setTheme(id);
+        }}
+      />
+      <p className="muted">A trial of three looks from the redesign mock-ups. Only colours, type and corners change. Saved on this phone.</p>
     </article>
   );
 }

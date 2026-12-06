@@ -315,3 +315,26 @@ The done mark is the SVG `<CheckIcon>` everywhere it stands alone (tiles, rows, 
 | Done border | good-bg | `#2F4A35` on session card | **Brand token** |
 | Lift display rounding | (CLAUDE.md) 5 lb | Whole lb for logged sets | **Code** for logged, 5 lb for prescriptions. Fix CLAUDE.md |
 | Error banner colours | Not specified | `#3A2620` / `#F5C9B8` literal | Add `--danger-bg`/`--danger-ink` to brand |
+
+## 10. Appearance trial (Dec 2026)
+
+Three looks from the redesign canvas (https://claude.ai/artifact/LXbqRti9MWS5gkiZNbs9Qb) can be switched in
+Settings → Appearance while Tevin picks one. Garage Bold (everything above) is the default. The choice is saved on
+the device (`localStorage["garage-log:theme"]`), set on `<html data-theme>` before first paint, and updates
+`<meta name="theme-color">`. Code: `src/lib/theme.ts`, token blocks at the top of `src/styles.css`.
+
+Only tokens change; layouts are shared. Every rule above still holds, with these swaps:
+
+| Token | Garage Bold | Calm Signal | Daylight |
+|---|---|---|---|
+| Surfaces | Asphalt / Concrete / Steel | Slate #101418 / #1A2026 / #232B33 | Paper #F3F4F1 / #FFFFFF / #EAECE7 |
+| Accent (one primary action) | Safety Amber #F2B33D | Teal #3CC7B4 | Blue #2350D8 |
+| Type | Barlow Condensed caps, Barlow, JetBrains Mono | Manrope for everything | Plus Jakarta Sans for everything |
+| Caps and tracking (`--caps`, `--track`) | uppercase, 1× | none, 0.25× | none, 0.25× |
+| Radius sm / md / base / lg | 6 / 10 / 14 / 18 | 10 / 14 / 20 / 24 | 10 / 14 / 18 / 22 |
+| Tab bar | flat, chalk active | floating pill, teal active | flat, blue active |
+
+Daylight is a light theme: training-quality colours are darker so tags stay at 4.5:1 on white, and cards get a
+1 px shadow. New CSS must use `var(--caps, uppercase)` and `calc(<n>em * var(--track, 1))` instead of hard
+uppercase and letter-spacing, and colour only through tokens (chart series use `--series-1/2`; the logo mark's amber
+variant follows `--accent`). When a look is chosen, fold it into §2–§4 and remove the other two.

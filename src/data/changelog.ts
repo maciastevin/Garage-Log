@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-looks",
+    date: "2026-12-06",
+    title: "Try three new looks",
+    items: ["Settings → Appearance switches between Garage Bold, Calm Signal (dark slate and teal) and Daylight (light). It's saved on this phone, so try each for a few days and pick a favourite."],
+  },
+  {
     id: "2026-12-06-weigh-in",
     date: "2026-12-06",
     title: "Cleaner weigh-in card",

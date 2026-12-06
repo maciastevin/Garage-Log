@@ -139,3 +139,36 @@ export function macroGoalCheck(t: { kcal?: number; proteinG?: number; carbsG?: n
   const kcal = Math.round((t.proteinG ?? 0) * 4 + (t.carbsG ?? 0) * 4 + (t.fatG ?? 0) * 9);
   return { kcal, over: kcal > t.kcal * 1.05 };
 }
+
+/** Portions offered when logging or changing a meal: share of the serving actually eaten. */
+export const PORTIONS: { value: number; label: string }[] = [
+  { value: 0.25, label: "¼" },
+  { value: 0.5, label: "½" },
+  { value: 0.75, label: "¾" },
+  { value: 1, label: "1" },
+  { value: 1.5, label: "1½" },
+  { value: 2, label: "2" },
+];
+
+export function portionLabel(p: number | undefined): string | null {
+  if (p == null || p === 1) return null;
+  const known = PORTIONS.find((x) => x.value === p)?.label;
+  return `${known ?? formatPortion(p)} serving${p > 1 ? "s" : ""}`;
+}
+
+function formatPortion(p: number): string {
+  return String(Math.round(p * 100) / 100);
+}
+
+export interface MealNumbers { kcal: number; proteinG: number; carbsG?: number; fatG?: number }
+
+/**
+ * Change how much of a meal was eaten. `from` is the portion the numbers are for now (1 for a fresh estimate,
+ * the stored `portion` for a logged meal), `to` the new one. Numbers scale from the full serving and round to
+ * whole kcal and grams; missing carbs or fat stay missing.
+ */
+export function scaleMeal(m: MealNumbers, from: number, to: number): MealNumbers {
+  const f = to / (from > 0 ? from : 1);
+  const r = (v: number | undefined) => (v == null ? undefined : Math.round(v * f));
+  return { kcal: Math.round(m.kcal * f), proteinG: Math.round(m.proteinG * f), carbsG: r(m.carbsG), fatG: r(m.fatG) };
+}

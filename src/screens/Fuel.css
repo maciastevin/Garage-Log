@@ -47,3 +47,10 @@
 .macro-num { font-family: var(--font-mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; }
 .meter-fill.carbs { background: var(--q-speed); }
 .meter-fill.fat { background: var(--q-strength); }
+/* Portions: ¼–2 servings on Claude's estimate and on each logged meal */
+.portion-picker { display: grid; gap: 6px; margin: 4px 0 10px; }
+.portion-picker .muted { font-size: var(--fs-sm); }
+.portion-picker .chips-row { flex-wrap: nowrap; gap: 6px; }
+.portion-picker .chip { flex: 1; min-width: 44px; padding: 0 6px; font-weight: 700; }
+.meal-actions { display: flex; gap: 4px; align-items: center; }
+.meal-amount { grid-column: 1 / -1; }

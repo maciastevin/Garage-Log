@@ -584,18 +584,8 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .routine-mark { font-size: var(--fs-md); line-height: 1; }
 .row-end { display: inline-flex; align-items: center; gap: 4px; }
 
-/* Design C stat row on Today: three numbers between two rules */
-.stat-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 18px 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.stat-wrap { position: relative; display: grid; }
-.stat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 96px; padding: 14px 10px 14px 0; text-align: left; background: transparent; border: 0; border-radius: 0; color: var(--text); font-weight: 400; }
-.stat-row > * + * { border-left: 1px solid var(--line); padding-left: 12px; }
-.stat-row > .stat-wrap + * , .stat-row > * + .stat-wrap { padding-left: 12px; }
-.stat .eyebrow { margin: 0; }
 .stat-num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; font-variant-numeric: tabular-nums; }
 .stat-sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; margin-top: auto; }
-.stat.done .stat-sub { color: var(--good); }
-.stat.open .stat-num { text-decoration: underline; text-underline-offset: 4px; }
-.stat-action { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-md); }
 .tiles:empty { display: none; }
 
 /* Design C (DESIGN.md §10.1): batch 3 */
@@ -615,3 +605,22 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .menu-text { display: grid; gap: 2px; min-width: 0; }
 .menu-item > svg { color: var(--muted); }
 :root[data-theme="calm"] .tag, :root[data-theme="daylight"] .tag { text-transform: capitalize; }
+
+/* Today rings (Design A rings in Design C's layout; DESIGN.md §10.1) */
+.rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; padding: 14px 0 6px; border-top: 1px solid var(--line); }
+.ring-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; background: transparent; border: 0; border-radius: var(--radius-md); color: var(--text); font-weight: 400; text-align: center; }
+.ring { position: relative; width: 72px; height: 72px; display: block; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--surface-2); stroke-width: 7; }
+.ring-fill { fill: none; stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
+.ring-center { position: absolute; inset: 0; display: grid; place-items: center; }
+.ring-center b { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-lg); line-height: 1; font-variant-numeric: tabular-nums; }
+.ring-label { font-weight: 700; font-size: var(--fs-body-sm); }
+.ring-center b.long { font-size: var(--fs-md); }
+.ring-sub { font-size: var(--fs-xs); color: var(--muted); line-height: 1.2; }
+.ring-photo { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.ring-photo svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: reduce) { .ring-fill { transition: none; } }
+/* Design C: Today leads with the date line; readiness (not rated yet) is a ruled row, not a box */
+.card.coach.readiness-closed { background: transparent; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 0; }
+.readiness-closed .garmin-mini { font-size: var(--fs-xs); }

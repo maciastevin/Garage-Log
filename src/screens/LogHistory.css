@@ -32,3 +32,13 @@
 .day-summary-row .mono { font-size: var(--fs-sm); }
 .day-summary-row .chev { color: var(--muted); font-size: var(--fs-lg); }
 .day-summary-line { margin: 0; padding: 0 14px; font-size: var(--fs-sm); }
+
+/* Design C (DESIGN.md §10.1): each day is one list; entries are rows, not separate boxes */
+.day-group .history { gap: 0; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.day-group .history:empty { display: none; }
+.day-group .history > .entry-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 12px 0; }
+.day-group .history > .entry-card + .entry-card { border-top: 1px solid var(--line); }
+.entry-card .entry-title { font-family: var(--font-body); font-weight: 700; font-size: var(--fs-md); text-transform: none; letter-spacing: 0; margin: 6px 0 0; }
+.entry-card .entry-title + p { color: var(--text-2); font-size: var(--fs-body-sm); margin-top: 2px; }
+.entry-card .card-foot { margin-top: 2px; }
+.day-summary-row { border-style: solid; background: var(--surface); }

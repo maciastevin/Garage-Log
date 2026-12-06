@@ -57,6 +57,23 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
   const list = searchLessons(state.lessons, quality, text, state.exercises);
   const focused = focus ? state.lessons.find((l) => l.id === focus) : undefined;
 
+  // Design C: the library is one list of short rows; a row opens into the full card in place.
+  const row = (l: Lesson) => {
+    const isOpen = open === l.id;
+    if (isOpen) return <li key={l.id} className="lesson-open">{card(l)}</li>;
+    const q = l.qualities[0];
+    return (
+      <li key={l.id}>
+        <button className="lesson-row" onClick={() => setOpen(l.id)} aria-expanded={false}>
+          <span className="lesson-row-text">
+            <span className="lesson-row-title">{l.title}</span>
+            <span className="lesson-row-sub">{[q ? q[0].toUpperCase() + q.slice(1) : null, l.minutes ? `${l.minutes} min` : null].filter(Boolean).join(" · ")}</span>
+          </span>
+          {read[l.id] ? <span className="read-pill">Read</span> : <ChevronRight />}
+        </button>
+      </li>
+    );
+  };
   const card = (l: Lesson) => {
     const isOpen = open === l.id;
     return (
@@ -112,7 +129,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
             <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q[0].toUpperCase() + q.slice(1)}</button>
           ))}
         </div>
-        {list.length === 0 ? <p className="muted">No cards match.</p> : list.map(card)}
+        {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{list.map(row)}</ul>}
         <SuggestTopic initial={list.length === 0 ? text : ""} />
       </div>
     </div>

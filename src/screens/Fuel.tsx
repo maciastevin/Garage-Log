@@ -180,16 +180,17 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           ) : <span />}
           <span className="macro-num">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
         </div>
-        <div className="macro-row">
-          <span className="macro-label">Carbs</span>
-          <span />
-          <span className="macro-num">{totals.carbsG} g</span>
-        </div>
-        <div className="macro-row">
-          <span className="macro-label">Fat</span>
-          <span />
-          <span className="macro-num">{totals.fatG} g</span>
-        </div>
+        {([["Carbs", totals.carbsG, targets.carbsG, "carbs"], ["Fat", totals.fatG, targets.fatG, "fat"]] as const).map(([label, eaten, goal, cls]) => (
+          <div className="macro-row" key={label}>
+            <span className="macro-label">{label}</span>
+            {goal ? (
+              <div className="meter-track small" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={eaten}>
+                <div className={`meter-fill ${cls}`} style={{ width: `${Math.min(100, (eaten / goal) * 100)}%` }} />
+              </div>
+            ) : <span />}
+            <span className="macro-num">{eaten}{goal ? ` / ${goal}` : ""} g</span>
+          </div>
+        ))}
         {!targets.kcal && (
           <>
             <p className="muted">No targets yet. Work them out from your body fat goal, or Claude sets them at your weekly review.</p>

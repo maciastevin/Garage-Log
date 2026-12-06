@@ -66,6 +66,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Deleting a Garmin-imported run remembers its Garmin id (the last 200), so the next sync doesn't bring it back.
 - Switching a Bodyweight lift to 2-Set in Settings asks first, takes the start weight in your unit, and writes an activity line.
 
+- Food targets (app rule): calories and protein, plus optional carbs and fat goals in grams. Fuel draws a bar for each goal that's set; a blank goal is just tracked. The targets calculator fills carbs and fat too (fat 0.3 g per lb of body weight, carbs the calories left after protein and fat). Settings warns, without blocking, when protein × 4 + carbs × 4 + fat × 9 is more than 5% over the calorie goal (`macroGoalCheck`).
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

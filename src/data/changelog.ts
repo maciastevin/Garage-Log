@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-macro-goals",
+    date: "2026-12-06",
+    title: "Carb and fat goals",
+    items: [
+      "Settings → Food and body → Targets has carbs and fat goals. Set one and Fuel shows a bar for it.",
+      "Work out my targets now fills in carbs and fat too. If the three add up to more than your calories, Settings says so.",
+    ],
+  },
+  {
     id: "2026-12-06-rings",
     date: "2026-12-06",
     title: "Rings on Today, tidier lists",

@@ -17,7 +17,8 @@ import { mcpErrorText, SHEETS } from "../lib/mcp";
 import { createSheet, requestSheetSync, useSheetStatus } from "../lib/sheetSync";
 import { GARMIN_SERVER, requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { saveFile } from "../lib/download";
-import { kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
+import { formatNum, kgToLiftUnit, liftLabel, liftToKg } from "../lib/units";
+import { macroGoalCheck } from "../engine/fuel";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 import { DataCheckSection, ProblemsSection } from "../components/Health";
 import { AboutSection } from "../components/Version";
@@ -276,12 +277,21 @@ function TargetsSection() {
   return (
     <article className="card">
       <h2>Targets</h2>
-      <p className="muted">Claude sets these at your weekly review. Change them any time, or work them out from your body fat goal.</p>
+      <p className="muted">Claude sets these at your weekly review. Change them any time, or work them out from your body fat goal. Leave carbs or fat blank to just track them.</p>
+      {(() => {
+        // Macros that add up to more than the calorie goal can't all be hit; say so instead of blocking.
+        const c = macroGoalCheck(t);
+        return c?.over ? (
+          <p className="warn-text">Protein, carbs and fat add up to {formatNum(c.kcal)} kcal, more than your {formatNum(t.kcal!)} kcal goal.</p>
+        ) : null;
+      })()}
       <button className="calc-open" onClick={() => setCalc(true)}>Work out my targets</button>
       {calc && <TargetsCalculator onClose={() => setCalc(false)} />}
       <div className="grid-form">
         {field("Calories / day", "kcal", t.kcal)}
         {field("Protein (g) / day", "proteinG", t.proteinG)}
+        {field("Carbs (g) / day", "carbsG", t.carbsG)}
+        {field("Fat (g) / day", "fatG", t.fatG)}
         {field("Photos every (days)", "photoEveryDays", t.photoEveryDays ?? 14)}
         {field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)}
         {field(`Weight goal (${s.weightUnit})`, "weightLb", toUnit(t.weightLb), fromUnit)}

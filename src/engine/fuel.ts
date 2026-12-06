@@ -129,3 +129,13 @@ export function likelyDuplicates(logs: LogEntry[]): { meal: LogEntry; matches: L
   }
   return out;
 }
+
+/**
+ * Calories the macro goals add up to (4 kcal/g protein and carbs, 9 kcal/g fat), and whether that is more than 5%
+ * over the calorie goal, so Settings can warn that they can't all be hit. Null when there's nothing to compare.
+ */
+export function macroGoalCheck(t: { kcal?: number; proteinG?: number; carbsG?: number; fatG?: number }): { kcal: number; over: boolean } | null {
+  if (!t.kcal || (!t.carbsG && !t.fatG)) return null;
+  const kcal = Math.round((t.proteinG ?? 0) * 4 + (t.carbsG ?? 0) * 4 + (t.fatG ?? 0) * 9);
+  return { kcal, over: kcal > t.kcal * 1.05 };
+}

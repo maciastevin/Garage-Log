@@ -61,6 +61,8 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
         ...(s.targets ?? {}),
         kcal: plan.kcal,
         proteinG: plan.proteinG,
+        carbsG: plan.carbsG,
+        fatG: plan.fatG,
         bodyFatPct: gNum,
         weightLb: plan.goalWeightLb,
         calc: { goalBodyFatPct: gNum, pace, job, trainingDays: days, setOn: today },

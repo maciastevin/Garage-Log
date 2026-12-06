@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-design-c-1",
+    date: "2026-12-06",
+    title: "New Today and workout layout",
+    items: [
+      "Today: the week is a row of day bubbles, today's session is big and numbered, and Fuel, Weigh-in and Steps share one row.",
+      "Workout: squares show where you are in each lift, and the current set's weight and reps are much bigger.",
+    ],
+  },
+  {
     id: "2026-12-06-looks",
     date: "2026-12-06",
     title: "Try three new looks",

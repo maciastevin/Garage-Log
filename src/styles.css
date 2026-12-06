@@ -154,7 +154,9 @@ a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; 
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
 .card.session h2 { margin-top: 12px; font-size: var(--fs-2xl); }
-.card.session.next { border: 2px solid var(--text); border-radius: var(--radius-lg); }
+/* Design C: today's next session is the page's hero, not a boxed card */
+.card.session.next { background: transparent; border: 0; box-shadow: none; padding: 8px 0 4px; }
+.card.session.next h2 { font-size: 3.5rem; line-height: 0.95; margin-top: 10px; }
 .card.session.done { border-color: var(--good-bg); }
 .card.session.done h2 { color: var(--muted); }
 .card.claude, .claude-box { border: 1.5px dashed var(--claude); }
@@ -462,9 +464,9 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .rest-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 8px; align-items: center; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); background: var(--surface); border-top: 1px solid var(--line); overflow: hidden; }
 .rest-bar-fill { position: absolute; left: 0; top: 0; height: 3px; background: var(--accent); transition: width 0.4s linear; }
 .rest-bar.ready .rest-bar-fill { background: var(--good); }
-.rest-bar-clock { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); font-variant-numeric: tabular-nums; min-width: 72px; }
+.rest-bar-clock { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-3xl); line-height: 1; font-variant-numeric: tabular-nums; min-width: 72px; }
 .rest-bar.ready .rest-bar-clock { color: var(--good); }
-.rest-bar-label { font-size: var(--fs-body-sm); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-bar-label { font-size: var(--fs-sm); line-height: 1.25; color: var(--text-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rest-bar button { min-height: 44px; min-width: 48px; padding: 0 10px; }
 .tag.pr { color: var(--good); background: var(--good-bg); }
 .garmin-card .garmin-cand { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
@@ -486,16 +488,17 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .week-strip { margin: 10px 0 14px; }
 .week-head { display: flex; align-items: center; justify-content: space-between; margin: 0 -10px 2px; }
 .week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px; min-height: 64px; border-radius: var(--radius-md); background: transparent; border: 1px solid transparent; color: var(--text-2); }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; min-height: 72px; border-radius: var(--radius-md); background: transparent; border: 0; color: var(--text-2); }
 .week-day .dow { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); letter-spacing: calc(0.06em * var(--track, 1)); }
-.week-day .num { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
-.week-day .dot { width: 8px; height: 8px; border-radius: 50%; }
-.week-day.done .dot { background: var(--good); }
-.week-day.partial .dot { background: linear-gradient(90deg, var(--good) 50%, var(--surface-2) 50%); box-shadow: 0 0 0 1px var(--good) inset; }
-.week-day.planned .dot { box-shadow: 0 0 0 1.5px var(--text-2) inset; }
-.week-day.missed .dot { box-shadow: 0 0 0 1.5px var(--danger) inset; }
-.week-day.today .num { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.week-day.selected { background: var(--surface-2); border-color: var(--line); color: var(--text); }
+/* Design C: each day is a bubble — dashed = planned, ring = some done, filled = done, rust = missed. */
+.week-day .num { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 2px solid transparent; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); line-height: 1; font-variant-numeric: tabular-nums; }
+.week-day.planned .num { border: 2px dashed var(--muted); }
+.week-day.partial .num { border-color: var(--good); }
+.week-day.done .num { background: var(--good); border-color: var(--good); color: var(--bg); }
+.week-day.missed .num { border-color: var(--danger); }
+.week-day.today .dow { color: var(--text); font-weight: 700; }
+.week-day.selected .num { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); color: var(--text); }
+.week-day.selected.done .num { color: var(--bg); }
 .week-strip .link-btn { margin-top: 6px; }
 
 .day-done { display: flex; gap: 14px; align-items: center; }
@@ -527,7 +530,9 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .head-actions { display: flex; align-items: center; gap: 4px; }
 .lift-summary ul { list-style: none; margin: 12px 0 4px; padding: 0; border-top: 1px solid var(--line); }
 .lift-summary li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-.lift-summary li span:first-child { font-weight: 600; }
+.lift-summary li { align-items: baseline; }
+.lift-summary .lift-n { flex: none; width: 24px; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--muted); }
+.lift-summary .lift-title { flex: 1; min-width: 0; font-weight: 600; }
 .lift-summary li.done span:last-child { color: var(--good); }
 
 /* Note for Claude: a sheet from the header icon, reachable on every screen. */
@@ -578,3 +583,17 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .routine-day:disabled { opacity: 0.3; }
 .routine-mark { font-size: var(--fs-md); line-height: 1; }
 .row-end { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Design C stat row on Today: three numbers between two rules */
+.stat-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 18px 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stat-wrap { position: relative; display: grid; }
+.stat { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 96px; padding: 14px 10px 14px 0; text-align: left; background: transparent; border: 0; border-radius: 0; color: var(--text); font-weight: 400; }
+.stat-row > * + * { border-left: 1px solid var(--line); padding-left: 12px; }
+.stat-row > .stat-wrap + * , .stat-row > * + .stat-wrap { padding-left: 12px; }
+.stat .eyebrow { margin: 0; }
+.stat-num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.stat-sub { font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; margin-top: auto; }
+.stat.done .stat-sub { color: var(--good); }
+.stat.open .stat-num { text-decoration: underline; text-underline-offset: 4px; }
+.stat-action { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: var(--radius-md); }
+.tiles:empty { display: none; }

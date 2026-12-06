@@ -4,7 +4,7 @@ import { movementOn } from "../engine/recovery";
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** Today tile: Garmin steps and calories burned. Hidden until Garmin sends them for the day. */
-export function MovementTile({ date, isToday }: { date: string; isToday: boolean }) {
+export function MovementTile({ date, isToday, stat }: { date: string; isToday: boolean; stat?: boolean }) {
   const { state } = useData();
   const m = movementOn(state.recovery, date);
   if (!m) return null;
@@ -15,6 +15,16 @@ export function MovementTile({ date, isToday }: { date: string; isToday: boolean
     m.totalKcal != null ? `${fmt(m.totalKcal)} kcal burned in total` : "",
     m.avgSteps != null ? `last 7 days ${fmt(m.avgSteps)} a day` : "",
   ].filter(Boolean).join(" · ");
+  if (stat) {
+    // Design C stat row cell (Today): same numbers as the tile, one short line under.
+    return (
+      <div className={`stat${m.stepPct != null && m.stepPct >= 100 ? " done" : ""}`} title={title} aria-label={`Garmin: ${title}`}>
+        <span className="eyebrow">{m.steps != null ? "Steps" : "Burned"}</span>
+        <span className="stat-num">{m.steps != null ? fmt(m.steps) : fmt(m.activeKcal ?? m.totalKcal!)}</span>
+        <span className="stat-sub">{m.steps != null ? (m.stepGoal ? `${m.stepPct! >= 100 ? "✓ " : ""}of ${fmt(m.stepGoal)}` : "Garmin") : m.activeKcal != null ? "active kcal" : "kcal burned"}</span>
+      </div>
+    );
+  }
   return (
     <div className={`tile${m.stepPct != null && m.stepPct >= 100 ? " done" : ""}`} title={title} aria-label={`Garmin: ${title}`}>
       <span className="eyebrow">{m.steps != null ? "Steps" : "Burned"} · Garmin</span>

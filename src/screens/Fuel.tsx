@@ -150,17 +150,27 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         {date !== today && <button className="link-btn" onClick={() => setDate(today)}>Back to today</button>}
       </div>
 
-      <article className="card fuel-hero">
-        <p className="eyebrow">{kcalLeft == null ? "Eaten" : kcalLeft >= 0 ? "Calories left" : "Over by"}</p>
+      {/* Design C: the number left is the page's hero; macros get their own card below. */}
+      <section className="fuel-hero" aria-label="Calories">
+        <p className="eyebrow">
+          {targets.kcal ? `Eaten ${formatNum(totals.kcal)} of ${formatNum(targets.kcal)} kcal` : "Eaten today"}
+        </p>
         <div className="fuel-big">
           <span className="fuel-num">{formatNum(kcalLeft == null ? totals.kcal : Math.abs(kcalLeft))}</span>
-          <span className="mono muted">{targets.kcal ? `of ${formatNum(targets.kcal)} kcal` : "kcal"}</span>
+          <span className="fuel-word">{kcalLeft == null ? "kcal" : kcalLeft >= 0 ? "left" : "over"}</span>
         </div>
         {targets.kcal ? (
           <div className="meter-track" role="progressbar" aria-label="Calories" aria-valuemin={0} aria-valuemax={targets.kcal} aria-valuenow={totals.kcal}>
             <div className={kcalLeft != null && kcalLeft < -targets.kcal * 0.05 ? "meter-fill over" : "meter-fill"} style={{ width: `${kcalPct}%` }} />
           </div>
         ) : null}
+        {(() => {
+          const g = state.recovery.find((r) => r.date === date);
+          const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today, g?.asOf);
+          return line ? <p className="muted fuel-garmin">{line}</p> : null;
+        })()}
+      </section>
+      <article className="card fuel-macros">
         <div className="macro-row">
           <span className="macro-label">Protein</span>
           {targets.proteinG ? (
@@ -168,14 +178,18 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
               <div className="meter-fill protein" style={{ width: `${proPct}%` }} />
             </div>
           ) : <span />}
-          <span className="mono">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
+          <span className="macro-num">{totals.proteinG}{targets.proteinG ? ` / ${targets.proteinG}` : ""} g</span>
         </div>
-        {(() => {
-          const g = state.recovery.find((r) => r.date === date);
-          const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today, g?.asOf);
-          return line ? <p className="mono muted macro-extra">{line}</p> : null;
-        })()}
-        {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {formatNum(totals.kcal)} kcal</p>}
+        <div className="macro-row">
+          <span className="macro-label">Carbs</span>
+          <span />
+          <span className="macro-num">{totals.carbsG} g</span>
+        </div>
+        <div className="macro-row">
+          <span className="macro-label">Fat</span>
+          <span />
+          <span className="macro-num">{totals.fatG} g</span>
+        </div>
         {!targets.kcal && (
           <>
             <p className="muted">No targets yet. Work them out from your body fat goal, or Claude sets them at your weekly review.</p>

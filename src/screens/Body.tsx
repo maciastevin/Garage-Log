@@ -50,6 +50,7 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll">
+        <ScaleSummary />
         <PhotosSection />
         <article className="card posture-entry">
           <div>
@@ -128,5 +129,55 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
         )}
       </div>
     </div>
+  );
+}
+
+/** Which way is good for each reading while cutting toward the body fat goal (water: neither). */
+const GOOD_WAY: Record<ScaleField, -1 | 1 | 0> = { weightLb: -1, bodyFatPct: -1, muscleMassLb: 1, waterPct: 0 };
+
+/**
+ * Design C (DESIGN.md §10.1): the scale at a glance, like a smart-scale app. Weight leads; the other readings
+ * are tiles with a pill for their 2-week change, coloured by whether it moves toward the goal.
+ */
+function ScaleSummary() {
+  const { state } = useData();
+  const s = state.settings;
+  const today = localToday();
+  const rows = FIELDS.map(({ field, title, kind }) => {
+    const readings = dailyReadings(state.logs, field);
+    const latest = latestAverage(readings);
+    const stale = isStale(latest, today);
+    const ch = latest && !stale ? changeOver(readings) : null;
+    const unit = kind === "pct" ? "%" : s.weightUnit;
+    const out = (v: number) => (kind === "mass" ? massOut(v, s) : Math.round(v * 10) / 10);
+    const delta = ch ? out(ch.delta) : null;
+    const way = GOOD_WAY[field];
+    const tone = delta == null || delta === 0 || way === 0 ? "" : Math.sign(delta) === way ? " good" : " caution";
+    const pill = delta == null ? null : delta === 0 ? "Flat" : `${signed(delta)} ${unit === "%" ? "pts" : unit}`;
+    return { field, title, unit, latest, stale, value: latest ? out(latest.value) : null, pill, tone, days: ch?.days };
+  });
+  const weight = rows.find((r) => r.field === "weightLb")!;
+  if (!weight.latest) return null;
+  const tiles = rows.filter((r) => r.field !== "weightLb" && r.value != null);
+  return (
+    <section className="scale-summary" aria-label="Scale summary">
+      <p className="eyebrow">Weight · {weight.stale ? `last ${formatDay(weight.latest.date, false)}` : "7-day average"}</p>
+      <div className="scale-big">
+        <span className="scale-num">{weight.value}</span>
+        <span className="scale-unit">{weight.unit}</span>
+        {weight.pill && <span className={`scale-pill${weight.tone}`}>{weight.pill}{weight.days && weight.pill !== "Flat" ? ` ${span(weight.days)}` : ""}</span>}
+      </div>
+      {tiles.length > 0 && (
+        <div className="scale-tiles">
+          {tiles.map((t) => (
+            <div key={t.field} className="scale-tile">
+              <span className="scale-tile-label">{t.title}</span>
+              <span className="scale-tile-num">{t.value}<span className="unit">{t.unit === "%" ? "%" : ` ${t.unit}`}</span></span>
+              {t.pill && <span className={`scale-pill${t.tone}`}>{t.pill}</span>}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

@@ -10,3 +10,25 @@
 .trend-sentence { margin: 2px 0 8px; font-size: var(--fs-md); color: var(--text); }
 /* Scroll cue: the strips fade at the right edge, so a clipped chip reads as "more this way". */
 .quality-strip, .goals-strip { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+
+/* Design C (DESIGN.md §10.1): Body opens on the scale at a glance */
+.scale-summary { display: grid; gap: 10px; margin: 4px 0 16px; }
+.scale-summary .eyebrow { margin: 0; }
+.scale-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 10px; }
+.scale-num { font-family: var(--font-display); font-weight: 800; font-size: 4.5rem; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.scale-unit { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-xl); color: var(--muted); }
+.scale-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.scale-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.scale-tile-label { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+.scale-tile-num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.scale-tile-num .unit { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+.scale-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.scale-pill.good { background: var(--good-bg); color: var(--good); }
+.scale-pill.caution { background: transparent; box-shadow: inset 0 0 0 1px var(--caution-line); color: var(--caution); }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0; border-top: 1px solid var(--line); }
+.stat-cell { display: flex; flex-direction: column; gap: 4px; padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.stat-cell:nth-child(2n) { border-left: 1px solid var(--line); padding-left: 12px; }
+.stat-cell .eyebrow { margin: 0; }
+.goal-hero { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 4px; }
+.goal-big { font-family: var(--font-display); font-weight: 800; font-size: 4rem; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.goal-of { color: var(--text-2); font-size: var(--fs-body-sm); }

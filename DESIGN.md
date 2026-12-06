@@ -350,4 +350,15 @@ Tevin chose Design C's layouts ("most useful"); all three looks above still appl
 - **Workout:** each lift shows one square per set (filled = done, outlined = current). The current set's
   steppers stack full-width with 64 px numbers and 96 px −/+ buttons. The rest bar clock is 44 px.
 
-Next batches: Fuel, Progress and Body; then Plan, Log, Learn, Settings, menu and Get started.
+- **Fuel:** calories left is an unboxed hero (88 px number + "left"/"over"), eyebrow "Eaten X of Y kcal", Garmin
+  line in plain text; protein, carbs and fat sit in their own card.
+- **Body:** opens on the scale (`ScaleSummary`): 72 px 7-day weight with a 2-week change pill, then body fat,
+  muscle and water tiles. Pill colour follows the goal direction (`GOOD_WAY`: weight and body fat down, muscle up,
+  water neutral): green toward it, caution ring away, grey flat.
+- **Progress:** the four numbers are a ruled 2×2 stat grid; Road to the 2-Set Method leads with the pull-up max
+  big ("6 of 15 pull-ups in one set").
+- **Plan:** each day is a stacked weekday + big date (today = filled circle); the full date stays for screen
+  readers (`.sr-only`).
+- **Log and Learn:** filter chips are one scrolling row (`.chips-row.scroll`).
+- **Menu:** each item has an icon square, name, hint and chevron.
+- In Calm Signal and Daylight, quality tags are capitalised ("Strength") since those looks drop all-caps.

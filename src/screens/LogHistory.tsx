@@ -80,7 +80,7 @@ export default function LogHistory() {
         <p className="mono muted grid-note">Dot size = training minutes. Tap a day to see it.</p>
       </article>
 
-      <div className="chips-row">
+      <div className="chips-row scroll">
         {FILTERS.map((f) => (
           <button key={f.id} aria-pressed={filter === f.id} className={filter === f.id ? "chip on" : "chip"} onClick={() => setFilter(f.id)}>{f.label}</button>
         ))}

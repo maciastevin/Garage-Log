@@ -287,6 +287,17 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                     const st = ex ? stallFor(state.logs.filter((l) => l.date < w.date), ex) : null;
                     return st ? <p className="lift-why stall">{st.line}</p> : null;
                   })()}
+                  {/* Design C: one square per set, so where you are in the lift reads at a glance. */}
+                  <div className="set-squares" aria-hidden="true">
+                    {(() => {
+                      let n = 0;
+                      return b.sets.map((s, si) => {
+                        const lab = s.tag === "work" || s.tag === "extra" ? String(++n) : TAG_LABEL[s.tag];
+                        const now = up?.block === i && up.set === si;
+                        return <span key={si} className={s.done ? "sq done" : now ? "sq now" : "sq"}>{lab}</span>;
+                      });
+                    })()}
+                  </div>
                   <div className={b.method === "two-set" ? "set-table weighted" : "set-table"} role="group" aria-label={`${b.name} sets`}>
                     <div className="set-row head" aria-hidden="true">
                       <span>Set</span>

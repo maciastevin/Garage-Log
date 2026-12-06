@@ -59,3 +59,15 @@
 button.up-next-bar { width: 100%; min-height: 56px; text-align: left; border-radius: 0; border-width: 1px 0 0; color: var(--text); font: inherit; cursor: pointer; }
 button.up-next-bar .up-next-text { display: grid; flex: 1; min-width: 0; }
 button.up-next-bar .chev { color: var(--muted); font-size: var(--fs-lg); }
+
+/* Design C (DESIGN.md §10): set squares, giant numbers on the current set, a big rest clock */
+.set-squares { display: flex; gap: 6px; margin: 4px 0 8px; }
+.set-squares .sq { flex: 1; max-width: 56px; height: 36px; display: grid; place-items: center; border-radius: var(--radius-sm); border: 1px solid var(--line); font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.set-squares .sq.done { background: var(--text); border-color: var(--text); color: var(--bg); }
+.set-squares .sq.now { border: 2px solid var(--text); color: var(--text); }
+.active-head .set-label { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-2xl); line-height: 1; min-width: 28px; }
+.active-set .stepper { grid-template-columns: 72px 1fr 72px; }
+.active-set .step-btn { min-height: 96px; font-size: var(--fs-2xl); }
+.active-set .step-value input { font-family: var(--font-display); font-weight: 800; font-size: 4rem; letter-spacing: -0.02em; padding-top: 10px; }
+.active-set .steppers, .active-set .steppers:has(.stepper + .stepper) { grid-template-columns: 1fr; }
+.active-set .step-value .mono { font-size: var(--fs-sm); }

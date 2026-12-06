@@ -219,7 +219,6 @@ function WeekStrip({ date, today, onPick }: { date: string; today: string; onPic
           >
             <span className="dow">{DOW[new Date(d.date + "T12:00:00Z").getUTCDay()]}</span>
             <span className="num">{Number(d.date.slice(8))}</span>
-            <span className="dot" aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -287,26 +286,29 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
   const kcalLeft = targets.kcal != null ? Math.round(targets.kcal - fuel.kcal) : null;
   return (
     <>
-      <div className="tiles">
-        <div className="tile-wrap">
-        {runtime?.sample && (
-          <button className="tile-action" onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
-        )}
-        <button className="tile" onClick={() => onOpenFuel()}>
-          <span className="eyebrow">Fuel</span>
-          <span className="tile-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft.toLocaleString("en-US") : `+${(-kcalLeft).toLocaleString("en-US")}`) : Math.round(fuel.kcal).toLocaleString("en-US")}</span>
-          <span className="mono muted">
-            {kcalLeft != null ? (kcalLeft >= 0 ? "kcal left" : "kcal over") : "kcal"} · {Math.round(fuel.proteinG)}
-            {targets.proteinG ? `/${targets.proteinG}` : ""} g protein
-          </span>
-        </button>
+      {/* Design C: the day's three numbers in one ruled row; reading and learning stay as tiles below. */}
+      <div className="stat-row">
+        <div className="stat-wrap">
+          <button className="stat" onClick={() => onOpenFuel()}>
+            <span className="eyebrow">Fuel</span>
+            <span className="stat-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft.toLocaleString("en-US") : `+${(-kcalLeft).toLocaleString("en-US")}`) : Math.round(fuel.kcal).toLocaleString("en-US")}</span>
+            <span className="stat-sub">
+              {kcalLeft != null ? (kcalLeft >= 0 ? "kcal left" : "kcal over") : "kcal"} · {Math.round(fuel.proteinG)}
+              {targets.proteinG ? `/${targets.proteinG}` : ""} g protein
+            </span>
+          </button>
+          {runtime?.sample && (
+            <button className="stat-action" onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
+          )}
         </div>
-        <button className={`tile${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
+        <button className={`stat${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
           <span className="eyebrow">Weigh-in</span>
-          <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "–"}</span>
-          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${formatNum(weigh.bodyFatPct, 1)}% body fat` : "✓ logged") : "Tap to log · 15 s"}</span>
+          <span className="stat-num">{weigh ? showWeight(weigh.weightLb!, s) : "–"}</span>
+          <span className="stat-sub">{weigh ? (weigh.bodyFatPct != null ? `✓ ${formatNum(weigh.bodyFatPct, 1)}% body fat` : "✓ logged") : "Tap to log · 15 s"}</span>
         </button>
-        <MovementTile date={date} isToday={isToday} />
+        <MovementTile date={date} isToday={isToday} stat />
+      </div>
+      <div className="tiles">
         {isToday && lesson && (
           <button className={`tile${lessonDone ? " done" : ""}${panel === "lesson" ? " open" : ""}`} onClick={() => toggle("lesson")} aria-expanded={panel === "lesson"}>
             <span className="eyebrow">Learn · <span className="unit">{lesson.minutes ?? 2} min</span></span>
@@ -471,11 +473,12 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
   return (
     <div className="lift-summary">
       <ul>
-        {exs.map((ex) => {
+        {exs.map((ex, n) => {
           const logged = lastLogged(state.logs, ex, date, state.settings.weightUnit);
           return (
             <li key={ex.id} className={logged ? "done" : ""}>
-              <span>{ex.name}</span>
+              <span className="lift-n" aria-hidden="true">{String(n + 1).padStart(2, "0")}</span>
+              <span className="lift-title">{ex.name}</span>
               <span className="mono muted">{logged ? `✓ ${logged}` : plan.get(ex.id) ?? liftPlanLine(ex, test, state.settings.weightUnit)}</span>
             </li>
           );

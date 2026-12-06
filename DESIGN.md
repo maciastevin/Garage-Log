@@ -338,3 +338,16 @@ Daylight is a light theme: training-quality colours are darker so tags stay at 4
 1 px shadow. New CSS must use `var(--caps, uppercase)` and `calc(<n>em * var(--track, 1))` instead of hard
 uppercase and letter-spacing, and colour only through tokens (chart series use `--series-1/2`; the logo mark's amber
 variant follows `--accent`). When a look is chosen, fold it into §2–§4 and remove the other two.
+
+### 10.1 Design C layouts (Dec 2026, shipping in batches)
+
+Tevin chose Design C's layouts ("most useful"); all three looks above still apply on top. Built so far:
+
+- **Today:** the week strip is a row of day bubbles (dashed = planned, green ring = some done, filled green =
+  done, rust ring = missed; the selected day gets an outer ring). The next session is the page's hero: no card
+  box, a 56 px title, lifts numbered 01, 02… with the prescription right-aligned. Fuel, Weigh-in and Steps sit in
+  one ruled stat row (`.stat-row`); Learn and Photos stay tiles.
+- **Workout:** each lift shows one square per set (filled = done, outlined = current). The current set's
+  steppers stack full-width with 64 px numbers and 96 px −/+ buttons. The rest bar clock is 44 px.
+
+Next batches: Fuel, Progress and Body; then Plan, Log, Learn, Settings, menu and Get started.

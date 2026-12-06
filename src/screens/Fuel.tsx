@@ -172,7 +172,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         </div>
         {(() => {
           const g = state.recovery.find((r) => r.date === date);
-          const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today);
+          const line = burnLine(totals.kcal, g?.totalKcal, g?.activeKcal, date === today, g?.asOf);
           return line ? <p className="mono muted macro-extra">{line}</p> : null;
         })()}
         {(totals.carbsG > 0 || totals.fatG > 0) && <p className="mono muted macro-extra">Carbs {totals.carbsG} g · fat {totals.fatG} g · eaten {formatNum(totals.kcal)} kcal</p>}

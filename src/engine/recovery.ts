@@ -86,11 +86,21 @@ export function movementOn(days: RecoveryDay[], date: string): Movement | null {
  * Eaten vs burned for the Fuel screen. Advice only: the calorie target already allows for training, so the
  * burn is never added back to the budget. Today's burn is "so far" (it grows through the day).
  */
-export function burnLine(eatenKcal: number, totalKcal: number | undefined, activeKcal: number | undefined, isToday: boolean): string | null {
+/**
+ * "Garmin: burned 1,270 kcal as of 2:15 PM (105 active)". Today's total is only as fresh as Garmin's cloud,
+ * which lags the watch until it syncs, so today names the time (`asOf`, local "YYYY-MM-DDTHH:MM") when known.
+ */
+export function burnLine(eatenKcal: number, totalKcal: number | undefined, activeKcal: number | undefined, isToday: boolean, asOf?: string): string | null {
   if (totalKcal == null || totalKcal <= 0) return null;
-  const so = isToday ? " so far" : "";
+  const so = isToday ? (asOf ? ` as of ${clockTime(asOf)}` : " so far") : "";
   const active = activeKcal != null ? ` (${activeKcal.toLocaleString("en-US")} active)` : "";
   const gap = totalKcal - eatenKcal;
   const net = isToday ? "" : gap >= 0 ? ` · ${gap.toLocaleString("en-US")} under what you burned` : ` · ${Math.abs(gap).toLocaleString("en-US")} over what you burned`;
   return `Garmin: burned ${totalKcal.toLocaleString("en-US")} kcal${so}${active}${net}`;
+}
+
+/** "2026-12-05T14:15" → "2:15 PM" (wall-clock time as written, no time-zone shift). */
+export function clockTime(local: string): string {
+  const h = Number(local.slice(11, 13)), m = local.slice(14, 16);
+  return `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`;
 }

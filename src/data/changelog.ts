@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-05-garmin-as-of",
+    date: "2026-12-05",
+    title: "Garmin calories show their time",
+    items: ["Fuel's Garmin line says when Garmin last updated today's calories (\"as of 2:15 PM\"). If it's behind your watch, open Garmin Connect to sync, then reopen Garage Log."],
+  },
+  {
     id: "2026-12-05-tidy",
     date: "2026-12-05",
     title: "Tidier numbers and words",

@@ -184,6 +184,8 @@ export interface RecoveryDay {
   /** Calories burned through movement that day (active), and in total (active + resting/BMR). */
   activeKcal?: number;
   totalKcal?: number;
+  /** When Garmin's cloud last added data to the day, local "YYYY-MM-DDTHH:MM" (today's totals lag the watch until it syncs). */
+  asOf?: string;
 }
 
 export const SLEEP_PATH = "/sleep-service/sleep/dailySleepSummariesByDate";
@@ -199,6 +201,21 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Depth-first search for the first value under any of `keys` (Garmin nests the same fields differently per service). */
+/**
+ * The day's summary covers from startTimestampLocal for totalDurationInMillis: their sum is when Garmin last
+ * added data, capped at endTimestampLocal. Local wall-clock times, so the math runs as if UTC and never converts.
+ */
+export function coveredUntil(chron: unknown): string | undefined {
+  if (!isObj(chron)) return undefined;
+  const c = chron as Obj;
+  const start = typeof c.startTimestampLocal === "string" ? Date.parse(c.startTimestampLocal.slice(0, 19) + "Z") : NaN;
+  const ms = typeof c.totalDurationInMillis === "number" ? c.totalDurationInMillis : NaN;
+  if (!Number.isFinite(start) || !Number.isFinite(ms) || ms <= 0) return undefined;
+  const end = typeof c.endTimestampLocal === "string" ? Date.parse(c.endTimestampLocal.slice(0, 19) + "Z") : NaN;
+  const at = Number.isFinite(end) ? Math.min(start + ms, end) : start + ms;
+  return new Date(at).toISOString().slice(0, 16);
+}
+
 export function findKey(v: unknown, keys: string[], depth = 0): unknown {
   if (depth > 5 || v == null) return undefined;
   if (Array.isArray(v)) {
@@ -292,6 +309,8 @@ export function toRecovery(sleep: unknown, hrv: unknown, summaries: unknown, ste
     if (active != null && active >= 0) row.activeKcal = Math.round(active);
     const total = numAt(r, ["totalKilocalories", "totalCalories"]) ?? numAt(cal, ["total", "totalBurned", "burnedTotal", "totalKcal"]);
     if (total != null && total > 0) row.totalKcal = Math.round(total);
+    const asOf = coveredUntil(r.wellnessChronology);
+    if (asOf) row.asOf = asOf;
   }
   // The steps service answers for days the summary missed; it doesn't overwrite a summary's count.
   for (const r of dayRecords(steps)) {

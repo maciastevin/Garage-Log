@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { readToken, recentActivities, recentRecovery, recentRuns, resetTokenCache, toActivity, toRecovery, toRun } from "./garmin.js";
+import { coveredUntil, readToken, recentActivities, recentRecovery, recentRuns, resetTokenCache, toActivity, toRecovery, toRun } from "./garmin.js";
 import { ACTIVITIES_TOOL, handleBody, RECOVERY_TOOL, TOOL } from "./mcp.js";
 
 const run = {
@@ -170,6 +170,12 @@ describe("recovery", () => {
   it("reads calories and resting HR nested under calories / heartRate", () => {
     const body = { data: [{ calendarDate: "2026-12-03", calories: { total: 2650, active: 520 }, heartRate: { restingValue: 55 } }] };
     expect(toRecovery(null, null, body)[0]).toEqual({ date: "2026-12-03", totalKcal: 2650, activeKcal: 520, restingHr: 55 });
+  });
+  it("says when today's summary was last updated", () => {
+    const body = { data: [{ calendarDate: "2026-12-05", calories: { burnedTotal: 1270 }, wellnessChronology: { startTimestampLocal: "2026-12-05T00:00:00.0", endTimestampLocal: "2026-12-06T00:00:00.0", totalDurationInMillis: 51_300_000 } }] };
+    expect(toRecovery(null, null, body)[0]).toEqual({ date: "2026-12-05", totalKcal: 1270, asOf: "2026-12-05T14:15" });
+    expect(coveredUntil({ startTimestampLocal: "2026-12-04T00:00:00.0", endTimestampLocal: "2026-12-05T00:00:00.0", totalDurationInMillis: 90_000_000 })).toBe("2026-12-05T00:00");
+    expect(coveredUntil({ startTimestampLocal: "2026-12-05T00:00:00.0" })).toBeUndefined();
   });
   it("falls back to one summary per day for calories", async () => {
     const calls: string[] = [];

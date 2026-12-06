@@ -10,7 +10,7 @@ import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
 import { dailyReadings, isStale, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
-import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "../engine/fuel";
+import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, PORTIONS, portionLabel, rankFoods, scaleMeal, yesterdaysSlots } from "../engine/fuel";
 import { showWeight, formatNum, signed } from "../lib/units";
 import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
@@ -61,6 +61,9 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const [prefill, setPrefill] = useState<MealEstimate | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
+  // How much of the estimated serving was eaten; a new estimate starts at one serving.
+  const [portion, setPortion] = useState(1);
+  useEffect(() => setPortion(1), [estimate]);
   const [estimating, setEstimating] = useState(false);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [shooting, setShooting] = useState(false);
@@ -247,23 +250,29 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         <article className="card claude">
           <ClaudeLabel>Claude estimate</ClaudeLabel>
           <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 8 }}>{estimate.name}</h2>
-          <p className="mono">
-            {formatNum(estimate.kcal)} kcal · {estimate.proteinG} g protein
-            {estimate.carbsG != null ? ` · ${estimate.carbsG} g carbs` : ""}
-            {estimate.fatG != null ? ` · ${estimate.fatG} g fat` : ""}
-          </p>
+          {(() => {
+            const m = scaleMeal(estimate, 1, portion);
+            return (
+              <p className="mono">
+                {formatNum(m.kcal)} kcal · {m.proteinG} g protein
+                {m.carbsG != null ? ` · ${m.carbsG} g carbs` : ""}
+                {m.fatG != null ? ` · ${m.fatG} g fat` : ""}
+              </p>
+            );
+          })()}
+          <PortionPicker value={portion} onChange={setPortion} />
           {estimate.confidence && <p className="muted">Confidence: {estimate.confidence}. Photos miss oil, sauces and portion depth; edit if you know better.</p>}
           <div className="actions">
             <button
               className="primary"
               onClick={async () => {
-                await actions.logMeal({ date, title: estimate.name, kcal: estimate.kcal, proteinG: estimate.proteinG, carbsG: estimate.carbsG, fatG: estimate.fatG, time: date === today ? nowTime() : undefined, estimate: { by: "claude", status: "confirmed" } });
+                await actions.logMeal({ date, title: estimate.name, ...scaleMeal(estimate, 1, portion), time: date === today ? nowTime() : undefined, estimate: { by: "claude", status: "confirmed" }, ...(portion !== 1 ? { portion } : {}) });
                 setEstimate(null);
               }}
             >
               Confirm
             </button>
-            <button onClick={() => { setPrefill(estimate); setEstimate(null); setAdding(true); }}>Edit</button>
+            <button onClick={() => { setPrefill({ ...estimate, ...scaleMeal(estimate, 1, portion) }); setEstimate(null); setAdding(true); }}>Edit</button>
             <button className="link-btn" onClick={() => setEstimate(null)}>Discard</button>
           </div>
         </article>
@@ -372,7 +381,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
             {g.meals.length > 0 && (
               <ul className="meals">
                 {g.meals.map((m) => (
-                  <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} />
+                  <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} onPortion={(p) => actions.updateLog(m.id, { ...scaleMeal({ kcal: m.kcal ?? 0, proteinG: m.proteinG ?? 0, carbsG: m.carbsG, fatG: m.fatG }, m.portion ?? 1, p), portion: p })} />
                 ))}
               </ul>
             )}
@@ -414,19 +423,45 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   );
 }
 
-function MealRow({ meal, onDelete }: { meal: LogEntry; onDelete: () => void }) {
+/** How much of the serving was eaten: ¼ to 2 servings. Used on Claude's estimate and on logged meals. */
+function PortionPicker({ value, onChange }: { value: number; onChange: (p: number) => void }) {
+  return (
+    <div className="portion-picker" role="group" aria-label="How much did you eat?">
+      <span className="muted">How much did you eat?</span>
+      <div className="chips-row">
+        {PORTIONS.map((p) => (
+          <button key={p.value} type="button" className={p.value === value ? "chip on" : "chip"} aria-pressed={p.value === value} aria-label={`${p.label} serving${p.value > 1 ? "s" : ""}`} onClick={() => onChange(p.value)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MealRow({ meal, onDelete, onPortion }: { meal: LogEntry; onDelete: () => void; onPortion: (p: number) => void }) {
   const [confirm, setConfirm] = useState(false);
+  const [amount, setAmount] = useState(false);
+  const portion = portionLabel(meal.portion);
   return (
     <li className="meal">
       <span className="mono muted meal-time">{meal.time ?? ""}</span>
       <span className="meal-main">
         <span className="meal-name">{meal.title}</span>
-        <span className="mono muted meal-macros">{formatNum(meal.kcal ?? 0)} kcal · {meal.proteinG ?? 0} g protein</span>
+        <span className="mono muted meal-macros">{formatNum(meal.kcal ?? 0)} kcal · {meal.proteinG ?? 0} g protein{portion ? ` · ${portion}` : ""}</span>
       </span>
       {confirm ? (
         <Confirm compact question={`Delete ${meal.title}?`} action="Delete" onConfirm={onDelete} onKeep={() => setConfirm(false)} />
       ) : (
-        <button className="link-btn danger-link meal-delete" onClick={() => setConfirm(true)} aria-label={`Delete ${meal.title}`}>Delete</button>
+        <span className="meal-actions">
+          <button className="link-btn" onClick={() => setAmount(!amount)} aria-expanded={amount} aria-label={`Change how much of ${meal.title} you ate`}>Amount</button>
+          <button className="link-btn danger-link meal-delete" onClick={() => setConfirm(true)} aria-label={`Delete ${meal.title}`}>Delete</button>
+        </span>
+      )}
+      {amount && (
+        <div className="meal-amount">
+          <PortionPicker value={meal.portion ?? 1} onChange={(p) => { onPortion(p); setAmount(false); }} />
+        </div>
       )}
     </li>
   );

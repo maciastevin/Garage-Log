@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-portions",
+    date: "2026-12-06",
+    title: "Change how much you ate",
+    items: [
+      "Claude's meal estimate asks how much you ate: ¼, ½, ¾, 1, 1½ or 2 servings. Pick ½ for half a plate and the calories and macros halve.",
+      "Every logged meal on Fuel has Amount, so you can change it later.",
+    ],
+  },
+  {
     id: "2026-12-06-macro-goals",
     date: "2026-12-06",
     title: "Carb and fat goals",

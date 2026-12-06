@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Food, LogEntry } from "../data/model";
-import { averageIntake, dayTotals, macroGoalCheck, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+import { averageIntake, dayTotals, macroGoalCheck, portionLabel, scaleMeal, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
 
 const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
   id: `${date}-${title}`,
@@ -115,5 +115,24 @@ describe("macroGoalCheck", () => {
   it("needs a calorie goal and a carb or fat goal", () => {
     expect(macroGoalCheck({ proteinG: 120, carbsG: 200 })).toBeNull();
     expect(macroGoalCheck({ kcal: 1800, proteinG: 120 })).toBeNull();
+  });
+});
+
+describe("scaleMeal", () => {
+  const lasagna = { kcal: 840, proteinG: 42, carbsG: 70, fatG: 41 };
+  it("halves a fresh estimate", () => {
+    expect(scaleMeal(lasagna, 1, 0.5)).toEqual({ kcal: 420, proteinG: 21, carbsG: 35, fatG: 21 });
+  });
+  it("rescales a logged half portion from the full serving, not from the half", () => {
+    const half = scaleMeal(lasagna, 1, 0.5);
+    expect(scaleMeal(half, 0.5, 1.5)).toEqual({ kcal: 1260, proteinG: 63, carbsG: 105, fatG: 63 });
+  });
+  it("keeps missing carbs and fat missing", () => {
+    expect(scaleMeal({ kcal: 300, proteinG: 20 }, 1, 2)).toEqual({ kcal: 600, proteinG: 40, carbsG: undefined, fatG: undefined });
+  });
+  it("labels portions other than one serving", () => {
+    expect(portionLabel(1)).toBeNull();
+    expect(portionLabel(0.5)).toBe("½ serving");
+    expect(portionLabel(2)).toBe("2 servings");
   });
 });

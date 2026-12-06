@@ -15,16 +15,16 @@
 .grid-note { margin: 8px 0 0; font-size: var(--fs-xs); text-align: center; }
 
 .day-group { margin: 14px 0 0; }
-.day-head { font-family: var(--font-mono); font-weight: 500; font-size: var(--fs-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin: 0 0 6px; }
+.day-head { font-family: var(--font-mono); font-weight: 500; font-size: var(--fs-sm); letter-spacing: calc(0.08em * var(--track, 1)); text-transform: var(--caps, uppercase); color: var(--text-2); margin: 0 0 6px; }
 .day-group .history { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .entry-card { padding: 12px 14px; margin: 0; }
 .entry-title { font-size: var(--fs-lg); margin: 8px 0 2px; }
 .entry-card p { margin: 4px 0; }
 /* No gaps between day cells, so the whole row is tappable; side columns kept narrow to widen the days. */
 .grid-row { display: grid; grid-template-columns: 46px repeat(7, minmax(0, 1fr)) 40px; align-items: center; gap: 0; }
-.week-grid .grid-week { font-size: var(--fs-xs); letter-spacing: 0.02em; }
-.week-grid .grid-note { font-size: var(--fs-xs); letter-spacing: 0.04em; }
-.week-grid .grid-total { font-size: var(--fs-xs); letter-spacing: 0.02em; }
+.week-grid .grid-week { font-size: var(--fs-xs); letter-spacing: calc(0.02em * var(--track, 1)); }
+.week-grid .grid-note { font-size: var(--fs-xs); letter-spacing: calc(0.04em * var(--track, 1)); }
+.week-grid .grid-total { font-size: var(--fs-xs); letter-spacing: calc(0.02em * var(--track, 1)); }
 
 /* "All": meals and readiness as one quiet summary under the day's training */
 .day-summary { margin: 8px 0 0; display: grid; gap: 4px; }

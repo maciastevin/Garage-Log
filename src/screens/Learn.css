@@ -4,4 +4,4 @@
 .suggest-title { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); margin: 2px 0 0; }
 .suggest-form { display: grid; gap: 8px; }
 .suggest-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-body-sm); color: var(--text-2); }
-.suggest-pending .mono { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 6px; }
+.suggest-pending .mono { font-size: var(--fs-xs); text-transform: var(--caps, uppercase); letter-spacing: calc(0.06em * var(--track, 1)); margin-right: 6px; }

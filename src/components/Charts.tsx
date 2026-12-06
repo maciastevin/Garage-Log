@@ -4,7 +4,7 @@ import { formatDay } from "../engine/dates";
 
 /** Series colors validated for the dark surface (dataviz palette, slots 1–2). */
 /** Chalk for the headline series, Endurance blue for the second; they differ in lightness, not hue alone. */
-export const SERIES = ["#F1EEE6", "#7FB3E3"];
+export const SERIES = ["var(--series-1)", "var(--series-2)"];
 
 export interface ChartPoint {
   x: string; // YYYY-MM-DD or category
@@ -95,7 +95,7 @@ export function LineChart({
               {pts.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke={SERIES[si]}
+                  style={{ stroke: SERIES[si] }}
                   strokeWidth={2}
                   strokeLinejoin="round"
                   points={pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ")}
@@ -108,7 +108,7 @@ export function LineChart({
                     cx={sx(p.x)}
                     cy={sy(p.y)}
                     r={hover?.s === si && hover.i === i ? 6 : 4}
-                    fill={SERIES[si]}
+                    style={{ fill: SERIES[si] }}
                     stroke="var(--surface)"
                     strokeWidth={2}
                   />
@@ -171,7 +171,7 @@ export function BarChart({ points, unit, title }: { points: ChartPoint[]; unit: 
               {p.y > 0 && (
                 <path
                   d={`M${x},${H - PAD.b} V${y + r} q0,-${r} ${r},-${r} H${x + w - r} q${r},0 ${r},${r} V${H - PAD.b} Z`}
-                  fill={SERIES[0]}
+                  style={{ fill: SERIES[0] }}
                   opacity={hover == null || hover === i ? 1 : 0.55}
                 />
               )}

@@ -3,17 +3,18 @@ import type { Quality } from "../engine/qualities";
 
 /** The mark: pull-up bar over garage-door panels in a rounded square. */
 export function Mark({ size = 28, variant = "amber" }: { size?: number; variant?: "amber" | "dark" | "chalk" }) {
-  const bg = variant === "amber" ? "#F2B33D" : variant === "dark" ? "#121316" : "#F1EEE6";
-  const ink = variant === "dark" ? "#F2B33D" : "#121316";
+  // amber follows the theme accent (DESIGN.md §10); dark and chalk are fixed brand colours
+  const bg = variant === "amber" ? "var(--accent)" : variant === "dark" ? "#121316" : "#F1EEE6";
+  const ink = variant === "amber" ? "var(--accent-ink)" : variant === "dark" ? "#F2B33D" : "#121316";
   return (
     <svg width={size} height={size} viewBox="0 0 112 112" aria-hidden="true">
-      <rect x="4" y="4" width="104" height="104" rx="22" fill={bg} />
-      <rect x="22" y="26" width="68" height="7" rx="3.5" fill={ink} />
-      <rect x="30" y="33" width="5" height="16" fill={ink} />
-      <rect x="77" y="33" width="5" height="16" fill={ink} />
-      <rect x="22" y="58" width="68" height="5" rx="2.5" fill={ink} />
-      <rect x="22" y="70" width="68" height="5" rx="2.5" fill={ink} />
-      <rect x="22" y="82" width="68" height="5" rx="2.5" fill={ink} />
+      <rect x="4" y="4" width="104" height="104" rx="22" style={{ fill: bg }} />
+      <rect x="22" y="26" width="68" height="7" rx="3.5" style={{ fill: ink }} />
+      <rect x="30" y="33" width="5" height="16" style={{ fill: ink }} />
+      <rect x="77" y="33" width="5" height="16" style={{ fill: ink }} />
+      <rect x="22" y="58" width="68" height="5" rx="2.5" style={{ fill: ink }} />
+      <rect x="22" y="70" width="68" height="5" rx="2.5" style={{ fill: ink }} />
+      <rect x="22" y="82" width="68" height="5" rx="2.5" style={{ fill: ink }} />
     </svg>
   );
 }

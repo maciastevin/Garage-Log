@@ -24,7 +24,6 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
-import { MovementTile } from "../components/Movement";
 import { adviceForDay, applyAdvice, readinessOn } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
@@ -118,7 +117,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
             {phaseName ? ` · ${phaseName}` : ""}
             {phase ? ` · ${phaseProgress(phase.start, phase.end, date)}` : ""}
           </p>
-          <h1>{date === today ? "Today" : date < today ? "Past day" : "Upcoming"}</h1>
+          <h1 className={date === today ? "sr-only" : undefined}>{date === today ? "Today" : date < today ? "Past day" : "Upcoming"}</h1>
         </div>
         {nextRace && raceDays != null && (
           <span className="info-chip race-chip">{raceDays} days · {nextRace.title}</span>
@@ -126,6 +125,8 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       </div>
 
       <WeekStrip date={date} today={today} onPick={setDate} />
+      {/* Rings (Design A on C's layout): recover, train, fuel and steps at a glance, right under the week. */}
+      <TodayRings date={date} onOpenFuel={() => onOpenFuel()} />
       {date === today && <IfThenLine today={today} />}
 
       <EasyModeBanner date={date} />
@@ -274,7 +275,6 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
     if (panel) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [panel]);
   const s = state.settings;
-  const fuel = dayTotals(state.logs, date);
   const targets = s.targets ?? {};
   const weigh = state.logs
     .filter((l) => l.kind === "weigh-in" && l.date === date && l.weightLb)
@@ -283,32 +283,17 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
   const photos = photoDue(state.logs, localToday(), targets.photoEveryDays ?? 14);
   const toggle = (p: "weigh" | "lesson") => setPanel(panel === p ? null : p);
 
-  const kcalLeft = targets.kcal != null ? Math.round(targets.kcal - fuel.kcal) : null;
   return (
     <>
-      {/* Design C: the day's three numbers in one ruled row; reading and learning stay as tiles below. */}
-      <div className="stat-row">
-        <div className="stat-wrap">
-          <button className="stat" onClick={() => onOpenFuel()}>
-            <span className="eyebrow">Fuel</span>
-            <span className="stat-num">{kcalLeft != null ? (kcalLeft >= 0 ? kcalLeft.toLocaleString("en-US") : `+${(-kcalLeft).toLocaleString("en-US")}`) : Math.round(fuel.kcal).toLocaleString("en-US")}</span>
-            <span className="stat-sub">
-              {kcalLeft != null ? (kcalLeft >= 0 ? "kcal left" : "kcal over") : "kcal"} · {Math.round(fuel.proteinG)}
-              {targets.proteinG ? `/${targets.proteinG}` : ""} g protein
-            </span>
-          </button>
-          {runtime?.sample && (
-            <button className="stat-action" onClick={() => onOpenFuel(true)} aria-label="Meal photo"><CameraIcon /></button>
-          )}
-        </div>
-        <button className={`stat${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
-          <span className="eyebrow">Weigh-in</span>
-          <span className="stat-num">{weigh ? showWeight(weigh.weightLb!, s) : "–"}</span>
-          <span className="stat-sub">{weigh ? (weigh.bodyFatPct != null ? `✓ ${formatNum(weigh.bodyFatPct, 1)}% body fat` : "✓ logged") : "Tap to log · 15 s"}</span>
-        </button>
-        <MovementTile date={date} isToday={isToday} stat />
-      </div>
+      {runtime?.sample && (
+        <button className="link-btn ring-photo" onClick={() => onOpenFuel(true)}><CameraIcon /> Log a meal photo</button>
+      )}
       <div className="tiles">
+        <button className={`tile${weigh ? " done" : ""}${panel === "weigh" ? " open" : ""}`} onClick={() => toggle("weigh")} aria-expanded={panel === "weigh"}>
+          <span className="eyebrow">Weigh-in</span>
+          <span className="tile-num">{weigh ? showWeight(weigh.weightLb!, s) : "–"}</span>
+          <span className="mono muted">{weigh ? (weigh.bodyFatPct != null ? `✓ ${formatNum(weigh.bodyFatPct, 1)}% body fat` : "✓ logged") : "Tap to log · 15 s"}</span>
+        </button>
         {isToday && lesson && (
           <button className={`tile${lessonDone ? " done" : ""}${panel === "lesson" ? " open" : ""}`} onClick={() => toggle("lesson")} aria-expanded={panel === "lesson"}>
             <span className="eyebrow">Learn · <span className="unit">{lesson.minutes ?? 2} min</span></span>
@@ -329,6 +314,60 @@ function TodayTiles({ date, isToday, onOpenFuel, onOpenBody }: { date: string; i
         {panel === "lesson" && <DailyLesson date={date} />}
       </div>
     </>
+  );
+}
+
+/** One progress ring: a track, a filled arc for `frac` (0–1), and the number in the middle. */
+function Ring({ frac, color, children }: { frac: number | null; color: string; children: React.ReactNode }) {
+  const r = 32;
+  const c = 2 * Math.PI * r;
+  const f = frac == null ? 0 : Math.max(0, Math.min(1, frac));
+  return (
+    <span className="ring">
+      <svg viewBox="0 0 76 76" aria-hidden="true">
+        <circle cx="38" cy="38" r={r} className="ring-track" />
+        {f > 0 && <circle cx="38" cy="38" r={r} className="ring-fill" style={{ stroke: color, strokeDasharray: `${(c * f).toFixed(1)} ${c.toFixed(1)}` }} />}
+      </svg>
+      <span className="ring-center">{children}</span>
+    </span>
+  );
+}
+
+/** Today's four rings. Each reads one number the app already has; a ring with no data shows "–". */
+function TodayRings({ date, onOpenFuel }: { date: string; onOpenFuel: () => void }) {
+  const { state } = useData();
+  const target = state.settings.targets?.kcal;
+  const eaten = dayTotals(state.logs, date).kcal;
+  const kcalLeft = target != null ? Math.round(target - eaten) : null;
+  const g = state.recovery.find((r) => r.date === date);
+  const training = state.items.filter((i) => i.kind === "session" && i.start === i.end && i.start === date && i.area !== "Morning" && !skippedOn(i, date));
+  const trained = training.filter((i) => doneOn(i, date, state.logs)).length;
+  const recover = g?.sleepScore ?? null;
+  const steps = g?.steps ?? null;
+  const fmt = (n: number) => formatNum(n);
+  return (
+    <div className="rings" role="group" aria-label="Today at a glance">
+      <div className="ring-cell" aria-label={recover != null ? `Recover: sleep score ${recover}${g?.sleepH ? `, ${formatNum(g.sleepH, 1)} h` : ""}` : "Recover: no sleep data yet"}>
+        <Ring frac={recover != null ? recover / 100 : null} color="var(--q-mobility)"><b>{recover ?? "–"}</b></Ring>
+        <span className="ring-label">Recover</span>
+        <span className="ring-sub">{g?.sleepH ? `${formatNum(g.sleepH, 1)} h sleep` : "sleep score"}</span>
+      </div>
+      <div className="ring-cell" aria-label={training.length ? `Train: ${trained} of ${training.length} done` : "Train: rest day"}>
+        <Ring frac={training.length ? trained / training.length : null} color="var(--q-strength)"><b>{training.length ? `${trained}/${training.length}` : "–"}</b></Ring>
+        <span className="ring-label">Train</span>
+        <span className="ring-sub">{training.length ? "sessions" : "rest day"}</span>
+      </div>
+      <button className="ring-cell" onClick={onOpenFuel} aria-label={target ? `Fuel: ${fmt(Math.round(eaten))} of ${fmt(target)} kcal eaten` : `Fuel: ${fmt(Math.round(eaten))} kcal eaten`}>
+        <Ring frac={target ? eaten / target : null} color="var(--q-endurance)"><b className={(kcalLeft != null ? Math.abs(kcalLeft) : eaten) >= 1000 ? "long" : undefined}>{kcalLeft != null ? fmt(Math.abs(kcalLeft)) : fmt(Math.round(eaten))}</b></Ring>
+        <span className="ring-label">Fuel</span>
+        <span className="ring-sub">{kcalLeft == null ? "kcal" : kcalLeft >= 0 ? "kcal left" : "kcal over"}</span>
+      </button>
+      <div className="ring-cell" aria-label={steps != null ? `Steps: ${fmt(steps)}${g?.stepGoal ? ` of ${fmt(g.stepGoal)}` : ""}` : "Steps: no Garmin data yet"}>
+        <Ring frac={steps != null && g?.stepGoal ? steps / g.stepGoal : null} color="var(--q-speed)"><b className={steps != null && steps >= 1000 ? "long" : undefined}>{steps != null ? (steps >= 10000 ? `${formatNum(steps / 1000, 1)}k` : fmt(steps)) : "–"}</b></Ring>
+        <span className="ring-label">Steps</span>
+        <span className="ring-sub">{g?.stepGoal ? `of ${fmt(g.stepGoal)}` : "Garmin"}</span>
+      </div>
+    </div>
   );
 }
 

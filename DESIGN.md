@@ -343,10 +343,18 @@ variant follows `--accent`). When a look is chosen, fold it into §2–§4 and r
 
 Tevin chose Design C's layouts ("most useful"); all three looks above still apply on top. Built so far:
 
+- **Today rings (Dec 6, Tevin: "make it as rings"):** under the week strip, four rings (`TodayRings`):
+  Recover = Garmin sleep score /100, Train = today's sessions done (Morning routine excluded), Fuel = kcal eaten
+  of target (centre shows kcal left), Steps = steps of the Garmin goal. Ring colours are quality tokens
+  (mobility, strength, endurance, speed), never the accent. A ring with no data shows "–". Weigh-in moved to the
+  tiles below. The "Today" h1 is visually hidden on today (the date line leads); readiness before it's rated is a
+  ruled row, not a box.
+- **Lists, not boxes:** Log days are one list each (entries are rows), the Learn library is one list of short
+  rows (opens in place), and Settings groups stack as one list with body-weight titles.
 - **Today:** the week strip is a row of day bubbles (dashed = planned, green ring = some done, filled green =
   done, rust ring = missed; the selected day gets an outer ring). The next session is the page's hero: no card
-  box, a 56 px title, lifts numbered 01, 02… with the prescription right-aligned. Fuel, Weigh-in and Steps sit in
-  one ruled stat row (`.stat-row`); Learn and Photos stay tiles.
+  box, a 56 px title, lifts numbered 01, 02… with the prescription right-aligned. (The Fuel / Weigh-in / Steps stat row
+  of batch 1 was replaced by the rings.)
 - **Workout:** each lift shows one square per set (filled = done, outlined = current). The current set's
   steppers stack full-width with 64 px numbers and 96 px −/+ buttons. The rest bar clock is 44 px.
 

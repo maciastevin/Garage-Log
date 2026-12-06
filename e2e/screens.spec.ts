@@ -88,9 +88,9 @@ test("Garmin steps and calories show on Today and Fuel", async ({ page }) => {
     },
   });
   await page.goto("/");
-  const tile = page.getByLabel(/^Garmin: 8,412 steps so far/);
-  await expect(tile).toBeVisible();
-  await expect(tile).toContainText("✓ of 7,500"); // Today's stat row cell; active kcal shows on Fuel below
+  const ring = page.getByLabel("Steps: 8,412 of 7,500"); // Today's steps ring; active kcal shows on Fuel below
+  await expect(ring).toBeVisible();
+  await expect(ring).toContainText("8,412");
   await page.getByRole("button", { name: /^Fuel/ }).first().click();
   await expect(page.getByText("Garmin: burned 2,810 kcal so far (642 active)")).toBeVisible();
 });

@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-rings",
+    date: "2026-12-06",
+    title: "Rings on Today, tidier lists",
+    items: [
+      "Today: four rings under the week (Recover, Train, Fuel, Steps). Tap Fuel to open it. Weigh-in is a tile below.",
+      "Today starts with the date and week instead of a big \"Today\" title; readiness is a slim row until you rate it.",
+      "Log, Learn and Settings read as clean lists instead of stacks of boxes.",
+    ],
+  },
+  {
     id: "2026-12-06-design-c-2",
     date: "2026-12-06",
     title: "New look for Fuel, Body, Progress and Plan",

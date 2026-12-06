@@ -5,3 +5,14 @@
 .suggest-form { display: grid; gap: 8px; }
 .suggest-pending { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-body-sm); color: var(--text-2); }
 .suggest-pending .mono { font-size: var(--fs-xs); text-transform: var(--caps, uppercase); letter-spacing: calc(0.06em * var(--track, 1)); margin-right: 6px; }
+
+/* Design C (DESIGN.md §10.1): library as one list of rows */
+.lesson-list { list-style: none; margin: 10px 0 0; padding: 0 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.lesson-list > li + li { border-top: 1px solid var(--line); }
+.lesson-open > .card { margin: 8px -6px; }
+.lesson-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; background: transparent; border: 0; border-radius: 0; text-align: left; color: var(--text); font-weight: 400; }
+.lesson-row-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lesson-row-title { font-weight: 700; }
+.lesson-row-sub { font-size: var(--fs-sm); color: var(--muted); }
+.lesson-row > svg { color: var(--muted); flex: none; }
+.read-pill { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-size: var(--fs-xs); font-weight: 700; }

@@ -119,7 +119,7 @@ export function AboutSection() {
       <h3 className="sub">{RELEASES[0].title} · {RELEASES[0].date}</h3>
       <ReleaseBody r={RELEASES[0]} />
       {RELEASES.length > 1 && (
-        <button className="link-btn" onClick={() => setAll(!all)}>{all ? "Hide earlier changes" : "Earlier changes"}</button>
+        <p><button className="link-btn" onClick={() => setAll(!all)}>{all ? "Hide earlier changes" : "Earlier changes"}</button></p>
       )}
       {all &&
         RELEASES.slice(1).map((r) => (

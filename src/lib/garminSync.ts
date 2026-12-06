@@ -13,7 +13,7 @@ export function recoveryDays(payload: unknown): RecoveryDay[] {
     .filter((d): d is Record<string, unknown> => typeof d === "object" && d !== null && typeof (d as { date?: unknown }).date === "string")
     .map((d) => {
       const n = (k: string) => (typeof d[k] === "number" ? (d[k] as number) : undefined);
-      return { id: d.date as string, date: d.date as string, sleepH: n("sleepH"), sleepScore: n("sleepScore"), hrvAvg: n("hrvAvg"), hrvWeeklyAvg: n("hrvWeeklyAvg"), hrvStatus: typeof d.hrvStatus === "string" ? d.hrvStatus : undefined, restingHr: n("restingHr"), steps: n("steps"), stepGoal: n("stepGoal"), activeKcal: n("activeKcal"), totalKcal: n("totalKcal"), fetchedAt: at };
+      return { id: d.date as string, date: d.date as string, sleepH: n("sleepH"), sleepScore: n("sleepScore"), hrvAvg: n("hrvAvg"), hrvWeeklyAvg: n("hrvWeeklyAvg"), hrvStatus: typeof d.hrvStatus === "string" ? d.hrvStatus : undefined, restingHr: n("restingHr"), steps: n("steps"), stepGoal: n("stepGoal"), activeKcal: n("activeKcal"), totalKcal: n("totalKcal"), asOf: typeof d.asOf === "string" ? d.asOf : undefined, fetchedAt: at };
     })
     .map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as unknown as RecoveryDay);
 }

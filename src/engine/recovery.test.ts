@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { burnLine, movementOn, recoveryNote, sleepChip } from "./recovery";
+import { burnLine, clockTime, movementOn, recoveryNote, sleepChip } from "./recovery";
 import type { RecoveryDay } from "../data/model";
 
 const d = (date: string, p: object = {}) => ({ id: date, date, ...p });
@@ -59,6 +59,9 @@ describe("movement (steps and calories)", () => {
     expect(burnLine(2300, 2810, undefined, false)).toBe("Garmin: burned 2,810 kcal · 510 under what you burned");
     expect(burnLine(3000, 2810, 600, false)).toBe("Garmin: burned 2,810 kcal (600 active) · 190 over what you burned");
     expect(burnLine(1900, undefined, 600, true)).toBeNull();
+    expect(burnLine(2325, 1270, 105, true, "2026-12-05T14:15")).toBe("Garmin: burned 1,270 kcal as of 2:15 PM (105 active)");
+    expect(clockTime("2026-12-05T00:05")).toBe("12:05 AM");
+    expect(clockTime("2026-12-05T12:30")).toBe("12:30 PM");
   });
 });
 

@@ -38,7 +38,7 @@ const TOOLS = [
     name: RECOVERY_TOOL,
     title: "Garmin sleep, recovery and daily movement",
     description:
-      "Sleep, HRV, resting heart rate, steps and calories burned from the user's Garmin for the last N days (default 7, max 31), newest first: date (the morning the night ended), hours slept, sleep score, overnight HRV average, 7-day HRV average, HRV status, resting heart rate, steps and step goal, active and total calories burned (today's are so far). Read-only.",
+      "Sleep, HRV, resting heart rate, steps and calories burned from the user's Garmin for the last N days (default 7, max 31), newest first: date (the morning the night ended), hours slept, sleep score, overnight HRV average, 7-day HRV average, HRV status, resting heart rate, steps and step goal, active and total calories burned (today's are so far), and asOf: when Garmin's cloud last updated the day (local time). Read-only.",
     inputSchema: {
       type: "object",
       properties: { days: { type: "integer", minimum: 1, maximum: 31, description: "How many days back (default 7)." } },

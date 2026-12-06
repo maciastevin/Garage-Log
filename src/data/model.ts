@@ -282,6 +282,8 @@ export interface RecoveryDay {
   /** Calories burned: active (movement) and total (active + resting). */
   activeKcal?: number;
   totalKcal?: number;
+  /** When Garmin's cloud last updated the day, local "YYYY-MM-DDTHH:MM". Today's totals lag the watch until it syncs. */
+  asOf?: string;
   fetchedAt?: string;
 }
 

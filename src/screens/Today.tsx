@@ -611,10 +611,8 @@ function WeighInCard({ date, onOpenBody }: { date: string; onOpenBody: () => voi
   return (
     <article className="card">
       <div className="row-between">
-        <div>
-          <p className="eyebrow">Weigh-in · <span className="unit">15 s</span></p>
-          <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 4 }}>Scale</h2>
-        </div>
+        {/* The eyebrow names the card; a fixed "Scale" heading under it said nothing (removed Dec 6). */}
+        <p className="eyebrow">Weigh-in · <span className="unit">15 s</span></p>
         <button className="link-btn" onClick={onOpenBody}>Body trends</button>
       </div>
       {todays && !again ? (

@@ -46,3 +46,19 @@ export function mileageRamp(logs: LogEntry[], today: string): Ramp {
   const limit = Math.round(Math.max(lastWeek * RAMP, lastWeek + 1) * 10) / 10;
   return { thisWeek, lastWeek, limit, warn: lastWeek > 0 && thisWeek > limit };
 }
+
+/** Miles named in a planned run's title ("Long run 2.5 mi easy" → 2.5), or null. */
+export function plannedMiles(title: string): number | null {
+  const m = /(\d+(?:\.\d+)?)\s*(mi|mile|miles)\b/i.exec(title);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Title for a run logged against a planned one: the plan's title, with what was actually run when it's
+ * more than 10% off ("Long run 2.5 mi easy (ran 1.7 mi)"), so the log and Sheet don't read as the plan.
+ */
+export function runLogTitle(planTitle: string, distanceMi: number | undefined, shown: (mi: number) => string): string {
+  const planned = plannedMiles(planTitle);
+  if (!planned || !distanceMi || Math.abs(distanceMi - planned) / planned <= 0.1) return planTitle;
+  return `${planTitle} (ran ${shown(distanceMi)})`;
+}

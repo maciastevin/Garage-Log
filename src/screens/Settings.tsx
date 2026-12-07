@@ -689,13 +689,19 @@ function DataSection() {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
+              let parsed: Partial<AppState> & { version?: number };
               try {
-                const parsed = JSON.parse(await file.text()) as Partial<AppState> & { version?: number };
+                parsed = JSON.parse(await file.text());
                 if (parsed.version !== 2) throw new Error("Not a Garage Log backup");
-                await actions.replaceAll(parsed);
-                setMsg("Restored. Records in the backup were added or replaced; nothing was deleted.");
               } catch {
                 setMsg("That file isn't a Garage Log backup.");
+                return;
+              }
+              try {
+                const added = await actions.replaceAll(parsed);
+                setMsg(added ? `Restored ${added} record${added === 1 ? "" : "s"} that were missing. Everything already here was kept as it is.` : "Nothing to restore: everything in the backup is already here.");
+              } catch {
+                setMsg("Restore stopped partway: couldn't save. Check your connection and try again; it picks up where it left off.");
               }
             }}
           />

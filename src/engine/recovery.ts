@@ -14,7 +14,11 @@ export function sleepChip(hours: number | undefined): 5 | 6 | 7 | 8 | undefined 
   return 8;
 }
 
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")} m`;
+// Round to whole minutes first, so 6.995 h reads 7 h 00 m, not 6 h 60 m.
+const hm = (h: number) => {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
+};
 
 export interface RecoveryNote {
   day: RecoveryDay;

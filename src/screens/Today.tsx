@@ -25,7 +25,7 @@ import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "..
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
-import { runCheck, runTarget } from "../engine/runs";
+import { runCheck, runLogTitle, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
 import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
 
@@ -481,7 +481,7 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
           settings={state.settings}
           primary={next}
           onSave={async (r) => {
-            await actions.addLog({ date, kind: "run", itemId: item.id, title: item.title, ...r, note: r.note || undefined });
+            await actions.addLog({ date, kind: "run", itemId: item.id, title: runLogTitle(item.title, r.distanceMi, (mi) => showDistance(mi, state.settings)), ...r, note: r.note || undefined });
             const line = `${showDistance(r.distanceMi, state.settings)}${r.durationMin ? ` in ${minutesLabel(r.durationMin)} (${paceLabel(r.distanceMi, r.durationMin, state.settings)})` : ""}${r.note ? ` · ${r.note}` : ""}`;
             await markDone({ results: appendResult(line) });
           }}

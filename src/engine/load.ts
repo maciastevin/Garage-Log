@@ -20,6 +20,7 @@ export interface Session {
 }
 
 const capMin = (m: number) => Math.max(0, Math.min(240, m));
+const TYPICAL_MIN = { strength: 60, routine: 15 } as const;
 
 /** Every training session with minutes and effort: finished workouts, runs, and routines logged without a workout. */
 export function sessions(logs: LogEntry[], workouts: Workout[]): Session[] {
@@ -30,8 +31,12 @@ export function sessions(logs: LogEntry[], workouts: Workout[]): Session[] {
     workoutIds.add(w.id);
     const lifts = w.blocks.some((b) => b.type === "lift");
     const kind = lifts ? "strength" : "routine";
-    const mins = w.garmin?.durationMin ?? (Date.parse(w.finishedAt) - Date.parse(w.startedAt)) / 60000;
-    out.push({ date: w.date, minutes: capMin(Math.round(mins)), effort: w.effort ?? DEFAULT_EFFORT[kind], estimated: w.effort == null, kind });
+    const elapsed = (Date.parse(w.finishedAt) - Date.parse(w.startedAt)) / 60000;
+    // A workout left open for hours (started, then finished the next day) isn't hours of training: past 3 h the
+    // clock is ignored and a typical session length is used instead.
+    const leftOpen = !w.garmin?.durationMin && elapsed > 180;
+    const mins = w.garmin?.durationMin ?? (leftOpen ? TYPICAL_MIN[kind] : elapsed);
+    out.push({ date: w.date, minutes: capMin(Math.round(mins)), effort: w.effort ?? DEFAULT_EFFORT[kind], estimated: w.effort == null || leftOpen, kind });
   }
   for (const l of logs) {
     if (l.kind === "run" && l.durationMin) {

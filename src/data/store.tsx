@@ -6,7 +6,7 @@ import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
 import { logError } from "../lib/errors";
-import { allDoneSets, exerciseRecords, liftResult, newBests, type Workout } from "../engine/workout";
+import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -80,7 +80,8 @@ interface Actions {
   removeExercise(id: string): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
   addRequest(text: string): Promise<void>;
-  replaceAll(state: Partial<AppState>): Promise<void>;
+  /** Restore a backup: adds records that aren't here, keeps the ones that are. Returns how many were added. */
+  replaceAll(state: Partial<AppState>): Promise<number>;
 }
 
 interface Ctx {
@@ -245,7 +246,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await guard(need().remove("logs", id));
         // A deleted Garmin run is remembered, so the next sync doesn't bring it back.
         const gIds = log ? garminIdsOf(log) : [];
-        if (gIds.length) await guard(need().set("settings", "app", { ...state.settings, garminDeleted: [...(state.settings.garminDeleted ?? []), ...gIds].slice(-200) }));
+        if (gIds.length)
+          await guard(
+            need().update("settings", "app", (cur) => ({ ...DEFAULT_SETTINGS, ...cur, garminDeleted: [...(((cur?.garminDeleted as string[] | undefined) ?? [])), ...gIds].slice(-200) }))
+          );
         // ...and drops its "<name>: found …" line from the session's results.
         const item = log?.sessionKind === "find" && log.itemId ? state.items.find((i) => i.id === log.itemId) : undefined;
         if (item?.results && log?.exerciseName) {
@@ -354,9 +358,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
             exercises = exercises.filter((e) => e.id !== ex.id);
             continue;
           }
-          const before = exerciseRecords(logs, ex.id);
+          const bodyKg = loadsBodyweight(ex) ? latestBodyKg(state.logs) : 0;
+          const before = exerciseRecords(logs, ex.id, bodyKg);
           const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
-          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b) });
+          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b, bodyKg) });
           if (item) {
             const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
             item = { ...item, results: item.results ? `${item.results}\n${line}` : line };
@@ -440,16 +445,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
 
       markLessonRead: async (lessonId, date, read) => {
-        const learn = state.settings.learn ?? {};
-        const r = { ...(learn.read ?? {}) };
-        const a = { ...(learn.assigned ?? {}) };
-        if (read) {
-          r[lessonId] = date;
-          a[date] = lessonId;
-        } else {
-          delete r[lessonId];
-        }
-        await guard(need().set("settings", "app", { ...state.settings, learn: { read: r, assigned: a } }));
+        await guard(
+          need().update("settings", "app", (cur) => {
+            const learn = ((cur?.learn as Settings["learn"]) ?? {}) as NonNullable<Settings["learn"]>;
+            const r = { ...(learn.read ?? {}) };
+            const a = { ...(learn.assigned ?? {}) };
+            if (read) {
+              r[lessonId] = date;
+              a[date] = lessonId;
+            } else {
+              delete r[lessonId];
+            }
+            return { ...DEFAULT_SETTINGS, ...cur, learn: { read: r, assigned: a } };
+          })
+        );
       },
 
       applySheetChanges: async (changes) => {
@@ -474,22 +483,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
       removeExercise: (id) => guard(need().remove("exercises", id)),
 
       // Whole-document write so a field set to undefined (e.g. drive) is really removed.
-      saveSettings: (patch) => guard(need().set("settings", "app", { ...state.settings, ...patch })),
+      // Read-modify-write on the stored doc, one at a time: two quick changes no longer undo each other.
+      saveSettings: (patch) => guard(need().update("settings", "app", (cur) => ({ ...DEFAULT_SETTINGS, ...cur, ...patch }))),
 
       addRequest: async (text) => {
         await guard(need().set("requests", newId("r-"), { text, status: "open", createdAt: nowIso() }));
         await activity(`Asked Claude: ${text.slice(0, 80)}`);
       },
 
+      // Restore adds what's missing and keeps what's here: an older backup's exercise states or settings must not
+      // roll progression back under newer logs (audit, Dec 2026). Returns how many records were added.
       replaceAll: async (incoming) => {
         const bk = need();
+        let added = 0;
         for (const c of COLLECTIONS) {
           const list = c === "settings" ? (incoming.settings ? [incoming.settings] : []) : ((incoming[c] ?? []) as { id: string }[]);
-          for (const row of list) await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
+          const have = new Set((rows[c] ?? []).map((r) => r.id));
+          for (const row of list) {
+            if (have.has(row.id)) continue;
+            await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
+            added++;
+          }
         }
+        return added;
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin, state.recovery]);
+  }, [runtime, guard, rows, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin, state.recovery]);
   actionsRef.current = actions;
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;

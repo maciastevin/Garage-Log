@@ -192,6 +192,14 @@ export function allDoneSets(b: WorkoutLift): (SetResult & { tag: SetTag })[] {
 /** Estimated one-rep max (Epley); bodyweight sets have none. */
 export const e1rm = (kg: number, reps: number) => Math.round(kg * (1 + reps / 30) * 10) / 10;
 
+/** Epley is only trusted up to 12 reps: a 15-rep back-off set would inflate the estimate. */
+export const E1RM_MAX_REPS = 12;
+
+/** Lifts where the weight is added to your body (weighted pull-ups and dips): their 1RM counts body weight too. */
+export function loadsBodyweight(ex: { id: string; isPullup?: boolean; name?: string }): boolean {
+  return !!ex.isPullup || /\b(dip|dips|pull-?ups?|chin-?ups?)\b/i.test(`${ex.id} ${ex.name ?? ""}`);
+}
+
 export interface Records {
   /** Heaviest weight lifted (any reps), with reps. */
   heaviest?: { weightKg: number; reps: number; date: string };
@@ -201,8 +209,11 @@ export interface Records {
   mostReps?: { reps: number; date: string };
 }
 
-/** Bests for an exercise across its strength logs (working and recorded extra sets). */
-export function exerciseRecords(logs: LogEntry[], exerciseId: string): Records {
+/**
+ * Bests for an exercise across its strength logs (working and recorded extra sets). `bodyKg`: body weight to add
+ * to the estimated 1RM for weighted pull-ups and dips (0 otherwise).
+ */
+export function exerciseRecords(logs: LogEntry[], exerciseId: string, bodyKg = 0): Records {
   const r: Records = {};
   for (const l of logs) {
     if (l.kind !== "strength" || l.exerciseId !== exerciseId) continue;
@@ -212,16 +223,24 @@ export function exerciseRecords(logs: LogEntry[], exerciseId: string): Records {
       if (s.weightKg) {
         if (!r.heaviest || s.weightKg > r.heaviest.weightKg || (s.weightKg === r.heaviest.weightKg && s.reps > r.heaviest.reps))
           r.heaviest = { weightKg: s.weightKg, reps: s.reps, date: l.date };
-        const v = e1rm(s.weightKg, s.reps);
-        if (!r.best1rm || v > r.best1rm.value) r.best1rm = { value: v, weightKg: s.weightKg, reps: s.reps, date: l.date };
+        if (s.reps <= E1RM_MAX_REPS) {
+          const v = e1rm(s.weightKg + bodyKg, s.reps);
+          if (!r.best1rm || v > r.best1rm.value) r.best1rm = { value: v, weightKg: s.weightKg, reps: s.reps, date: l.date };
+        }
       } else if (!r.mostReps || s.reps > r.mostReps.reps) r.mostReps = { reps: s.reps, date: l.date };
     }
   }
   return r;
 }
 
+/** Latest weigh-in in kg (weights are stored in lb), or 0 with none. */
+export function latestBodyKg(logs: LogEntry[]): number {
+  const w = logs.filter((l) => l.kind === "weigh-in" && l.weightLb).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0];
+  return w?.weightLb ? Math.round(w.weightLb * 0.45359237 * 10) / 10 : 0;
+}
+
 /** New bests a finished lift sets, compared with the records before it. */
-export function newBests(before: Records, b: WorkoutLift): string[] {
+export function newBests(before: Records, b: WorkoutLift, bodyKg = 0): string[] {
   // The first time you log a lift there's nothing to beat yet.
   if (!before.heaviest && !before.best1rm && !before.mostReps) return [];
   const out: string[] = [];
@@ -229,7 +248,7 @@ export function newBests(before: Records, b: WorkoutLift): string[] {
   for (const s of sets) {
     if (s.weightKg) {
       if (!before.heaviest || s.weightKg > before.heaviest.weightKg) out.push("heaviest");
-      if (!before.best1rm || e1rm(s.weightKg, s.reps) > before.best1rm.value) out.push("e1rm");
+      if (s.reps <= E1RM_MAX_REPS && (!before.best1rm || e1rm(s.weightKg + bodyKg, s.reps) > before.best1rm.value)) out.push("e1rm");
     } else if (!before.mostReps || s.reps > before.mostReps.reps) out.push("reps");
   }
   return [...new Set(out)];

@@ -172,11 +172,12 @@ export function liftResult(b: WorkoutLift): { kind: SessionKind; sets: SetResult
   // Progression needs every working set; an unchecked one counts as 0 reps (missed).
   return {
     kind: "work",
-    sets: work.map((s, i) => ({
+    sets: work.map((s) => ({
       reps: s.done ? s.reps ?? 0 : 0,
       weightKg: b.method === "two-set" ? s.doneWeightKg ?? s.weightKg : undefined,
-      // Progression reads the last Bodyweight set's RIR (0 when not given); other RIRs are kept for review (R7).
-      rir: b.method === "bodyweight" && i === work.length - 1 ? s.rir ?? 0 : s.done ? s.rir : undefined,
+      // Progression reads the last Bodyweight set's RIR; when it isn't tapped it stays unset, so the engine counts
+      // reps done past the target as reserve (docs/barseagle-rules.md). Other RIRs are kept for review (R7).
+      rir: s.done ? s.rir : undefined,
     })),
   };
 }

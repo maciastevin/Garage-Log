@@ -24,7 +24,7 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
-import { adviceForDay, applyAdvice, readinessOn } from "../engine/readiness";
+import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
 import { runCheck, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
 import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
@@ -466,7 +466,13 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         const logged = state.logs.find((l) => l.kind === "run" && l.date === date && (l.itemId === item.id || l.source === "garmin"));
         const check = logged ? runCheck({ avgHr: logged.avgHr, title: item.title }, state.settings.easyHrCap) : null;
         if (check) return <p className={check.ok ? "run-target" : "run-target over"}>{check.line}</p>;
-        return target && !done ? <p className="run-target">{target}</p> : null;
+        const lighter = !done ? runAdvice(adviceForDay(state.logs, state.settings, date)) : null;
+        return (
+          <>
+            {target && !done && <p className="run-target">{target}</p>}
+            {lighter && <p className="run-target over">{lighter}</p>}
+          </>
+        );
       })()}
 
       {item.area === "Run" && !done && future && <p className="muted">Log it on the day you run it, or move it to today from Plan.</p>}

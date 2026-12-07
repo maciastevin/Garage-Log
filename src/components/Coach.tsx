@@ -86,7 +86,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
       const readiness: Readiness = { feel: r.feel, pain: r.pain ?? "none", sleepH: r.sleepH, painWhere: r.pain !== "none" ? r.painWhere?.trim() || undefined : undefined };
       const a = adviceFor(readiness);
       // Say what the check decided ("full session"), not a bare percentage.
-      const plan = a.intensity === 100 && !a.kgOff ? "full session" : a.intensity === 60 ? "easy day (about 60%)" : a.intensity === 85 ? "a bit lighter (about 10% off the weights)" : "a bit lighter";
+      const plan = a.intensity === 100 && !a.kgOff ? "full session" : a.intensity === 60 ? "easy day (deload)" : a.intensity === 85 ? "a bit lighter (about 10% off the weights)" : "a bit lighter";
       const title = `Readiness: ${plan}${readiness.sleepH ? ` · ${readiness.sleepH} h sleep` : ""}${readiness.pain !== "none" ? ` · pain: ${readiness.pain}` : ""}`;
       if (saved) await actions.updateLog(saved.id, { readiness, title });
       else await actions.addLog({ date, kind: "readiness", title, readiness });

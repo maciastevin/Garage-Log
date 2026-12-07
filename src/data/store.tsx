@@ -110,6 +110,9 @@ const EMPTY: AppState = {
   recovery: [],
 };
 
+/** Log id for one lift of one workout: the same on a retry, so a lift is never logged or progressed twice. */
+export const workoutLiftLogId = (workoutId: string, exerciseId: string) => `l-${workoutId}-${exerciseId}`;
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
   const [rows, setRows] = useState<Partial<Record<CollectionName, Row[]>>>({});
@@ -259,9 +262,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const old = replaceLogId ? state.logs.find((l) => l.id === replaceLogId) : undefined;
         const prevWeightKg =
           kind !== "find" ? undefined : old ? old.prevWeightKg ?? null : exercise.state.method === "two-set" ? exercise.state.weightKg : null;
-        await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
+        // The log goes first, under an id fixed per workout and lift, so finishing a workout again after a failed
+        // save finds it and never applies progression twice (audit bug C). The exercise state follows.
         await guard(
-          need().set("logs", old?.id ?? newId("l-"), {
+          need().set("logs", old?.id ?? (workoutId ? workoutLiftLogId(workoutId, exercise.id) : newId("l-")), {
             date,
             kind: "strength",
             createdAt: nowIso(),
@@ -281,6 +285,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             note: note?.trim() || undefined,
           })
         );
+        await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
         if (item) {
           // Fixing a find replaces its line (matched on "<name>: found ", so a unit change doesn't matter).
           const results =
@@ -331,11 +336,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
         let item = original;
         let exercises = state.exercises;
         let logs = state.logs;
+        // Save the sets as they stand first, so nothing ticked in the last second is lost if a later step fails.
+        await guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>));
         for (const b of w.blocks) {
           if (b.type !== "lift") continue;
           const ex = exercises.find((e) => e.id === b.exerciseId);
           const res = liftResult(b);
           if (!ex || !res) continue;
+          // Finished before (a retry after a failed save): don't progress it again. If the log made it but the
+          // exercise didn't, put the result state on it now.
+          const prior = state.logs.find((l) => l.kind === "strength" && l.workoutId === w.id && l.exerciseId === ex.id);
+          if (prior) {
+            if (prior.resultState && JSON.stringify(ex.state) === JSON.stringify(prior.prevState)) {
+              await guard(need().set("exercises", ex.id, { ...ex, state: prior.resultState } as unknown as Record<string, unknown>));
+            }
+            out.push({ lift: b.name, outcome: prior.outcome ?? "", bests: [] });
+            exercises = exercises.filter((e) => e.id !== ex.id);
+            continue;
+          }
           const before = exerciseRecords(logs, ex.id);
           const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
           out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b) });

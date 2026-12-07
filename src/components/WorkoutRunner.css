@@ -71,3 +71,5 @@ button.up-next-bar .chev { color: var(--muted); font-size: var(--fs-lg); }
 .active-set .step-value input { font-family: var(--font-display); font-weight: 800; font-size: 4rem; letter-spacing: -0.02em; padding-top: 10px; }
 .active-set .steppers, .active-set .steppers:has(.stepper + .stepper) { grid-template-columns: 1fr; }
 .active-set .step-value .mono { font-size: var(--fs-sm); }
+/* Finisher sets: set, weight, reps or metres, check */
+.set-row.step-set-row { grid-template-columns: 36px 1fr 1fr 56px; }

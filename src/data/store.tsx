@@ -6,7 +6,7 @@ import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
 import { logError } from "../lib/errors";
-import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, type Workout } from "../engine/workout";
+import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, stepSetsLine, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -373,6 +373,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           exercises = exercises.filter((e) => e.id !== ex.id);
         }
         const steps = w.blocks.filter((b) => b.type === "step");
+        // Finishers with sets go into the session's results too ("Calf raises 3 × 15 @ 45 lb"); never into progression.
+        // A retry after a failed finish finds the line already there and doesn't add it twice.
+        const finLines = steps
+          .map((b) => (b.type === "step" ? stepSetsLine(b, state.settings.weightUnit) : null))
+          .filter((l): l is string => !!l && !(item?.results ?? "").split("\n").includes(l));
         const doneSteps = steps.filter((b) => b.type === "step" && b.done).map((b) => (b.type === "step" ? b.name : ""));
         if (item) {
           if (item.start !== item.end) {
@@ -380,7 +385,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             if (!state.logs.some((l) => l.itemId === item.id && l.date === w.date))
               await guard(need().set("logs", newId("l-"), { date: w.date, kind: "mobility", itemId: item.id, title: item.title, source: "app", createdAt: nowIso(), updatedAt: nowIso(), workoutId: w.id, note: steps.length ? `${doneSteps.length}/${steps.length} steps` : undefined }));
           } else {
-            await guard(need().merge("items", item.id, { status: "done", doneAt: nowIso(), updatedAt: nowIso(), updatedBy: "me" }));
+            const results = finLines.length ? [item.results, ...finLines].filter(Boolean).join("\n") : undefined;
+            await guard(need().merge("items", item.id, { status: "done", doneAt: nowIso(), updatedAt: nowIso(), updatedBy: "me", ...(results ? { results } : {}) }));
           }
         }
         await guard(need().set("workouts", w.id, { ...w, status: "finished", finishedAt: nowIso() } as unknown as Record<string, unknown>));

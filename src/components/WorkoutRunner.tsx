@@ -2,7 +2,7 @@ import { DialogKeys } from "./DialogKeys";
 import { WhatsThis } from "./WhatsThis";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data/store";
-import { exerciseRecords, liftResult, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet } from "../engine/workout";
+import { exerciseRecords, liftResult, nextUp, nudgeWeightKg, previousSets, progressOf, sectionOf, withStepSets, type StepSet, type Workout, type WorkoutBlock, type WorkoutLift, type WorkoutSet, type WorkoutStepEntry } from "../engine/workout";
 import { beep, unlockAudio } from "../lib/sound";
 import { kgToLiftUnit, liftToKg } from "../lib/units";
 import { HowLink } from "./HowLink";
@@ -29,7 +29,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60
 export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose: () => void }) {
   const { state, actions } = useData();
   const unit = state.settings.weightUnit;
-  const [w, setW] = useState<Workout>(initial);
+  // Workouts started before finisher sets existed get their set rows here.
+  const [w, setW] = useState<Workout>(() => withStepSets(initial));
   // Kept on this device per workout, so Close → Resume picks the rest timer back up.
   const restKey = `garage-log:rest:${w.id}`;
   const [rest, setRestState] = useState<{ endAt: number; total: number; label: string; at?: { block: number; set: number } } | null>(() => {
@@ -155,6 +156,31 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     }
   }
 
+  /** Finisher with sets: tick a set (amount defaults to the target), then rest like a lift. */
+  function toggleStepSet(i: number, si: number) {
+    const b = w.blocks[i] as WorkoutStepEntry;
+    const s = b.sets![si];
+    const done = !s.done;
+    const sets = b.sets!.map((x, j) =>
+      j === si
+        ? { ...x, done, amount: done && x.amount == null ? x.target : x.amount }
+        : // the next set starts at the weight you just used
+          done && j === si + 1 && x.weightKg == null && s.weightKg != null ? { ...x, weightKg: s.weightKg } : x,
+    );
+    setBlock(i, { ...b, sets, done: sets.every((x) => x.done) });
+    if (done && sets.some((x) => !x.done)) {
+      if (state.settings.restSound) unlockAudio();
+      const secs = b.restSec ?? 60;
+      fired.current = false;
+      setRest({ endAt: Date.now() + secs * 1000, total: secs, at: { block: i, set: si }, label: `Next: ${b.name}` });
+    }
+  }
+
+  function editStepSet(i: number, si: number, patch: Partial<StepSet>) {
+    const b = w.blocks[i] as WorkoutStepEntry;
+    setBlock(i, { ...b, sets: b.sets!.map((x, j) => (j === si ? { ...x, ...patch } : x)) });
+  }
+
   function editSet(i: number, si: number, patch: Partial<WorkoutSet>) {
     const b = w.blocks[i] as WorkoutLift;
     setBlock(i, { ...b, sets: b.sets.map((x, j) => (j === si ? { ...x, ...patch } : x)) });
@@ -270,7 +296,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
               {w.blocks.some((b) => sectionOf(b) === sec && b.type === "step" && !b.done) && (
                 <button
                   className="link-btn"
-                  onClick={() => update({ ...w, blocks: w.blocks.map((b) => (sectionOf(b) === sec && b.type === "step" ? { ...b, done: true } : b)) })}
+                  onClick={() => update({ ...w, blocks: w.blocks.map((b) => (sectionOf(b) === sec && b.type === "step" ? { ...b, done: true, ...(b.sets ? { sets: b.sets.map((x) => ({ ...x, done: true, amount: x.amount ?? x.target })) } : {}) } : b)) })}
                 >
                   Mark all done
                 </button>
@@ -278,6 +304,19 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
             </div>
             {w.blocks.map((b, i) => {
               if (sectionOf(b) !== sec) return null;
+              if (b.type === "step" && b.sets?.length)
+                return (
+                  <StepSetsCard
+                    key={b.id}
+                    step={b}
+                    unit={unit}
+                    activeSet={up?.block === i ? up.set : undefined}
+                    innerRef={up?.block === i ? activeRef : undefined}
+                    resting={rest && restLeft > 0 && rest.at?.block === i ? { set: rest.at.set!, left: restLeft } : null}
+                    onToggle={(si) => toggleStepSet(i, si)}
+                    onEdit={(si, patch) => editStepSet(i, si, patch)}
+                  />
+                );
               if (b.type === "step")
                 return <StepRow key={b.id} step={b} active={up?.block === i} innerRef={up?.block === i ? activeRef : undefined} onToggle={() => setBlock(i, { ...b, done: !b.done })} onTimer={(secs) => { fired.current = false; setRest({ endAt: Date.now() + secs * 1000, total: secs, label: b.name }); }} />;
               const rec = records[b.exerciseId];
@@ -473,7 +512,9 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
         const s = b.type === "lift" && up.set != null ? b.sets[up.set] : undefined;
         const wt = s ? s.doneWeightKg ?? s.weightKg : undefined;
         const what = b.type === "step"
-          ? `${b.name}${b.target ? ` · ${b.target}` : ""}`
+          ? b.sets?.length && up.set != null
+            ? `${b.name} · set ${up.set + 1} of ${b.sets.length}`
+            : `${b.name}${b.target ? ` · ${b.target}` : ""}`
           : `${b.name}${wt != null ? ` · ${kgToLiftUnit(wt, unit)} ${unit}` : ""}${s?.reps ?? s?.targetReps ? ` × ${s?.reps ?? s?.targetReps}` : ""}`;
         return (
           // One Done per set: the bar only says what's next and jumps to it (the set's own card has Done set).
@@ -528,6 +569,89 @@ function PlateLine({ exerciseId, weight, unit }: { exerciseId: string; weight: n
       <span className="plate-list">{r.plates.length ? platesText(r.plates) : "bar only"}{r.left ? ` · ${r.left} ${unit} short of the total (no smaller plate)` : ""}</span>
       <button className="link-btn" onClick={toggle} aria-pressed={bar}>{bar ? `with ${barWeight} ${unit} bar` : "no bar"}</button>
     </div>
+  );
+}
+
+/**
+ * A finisher with sets (calf raises 3 × 15, farmer carry 4 × 40 m): the same big −/+ controls as a lift for the
+ * current set — weight (optional) and reps or metres — then Done set and a rest. Kept in the workout only.
+ */
+function StepSetsCard({ step, unit, activeSet, innerRef, resting, onToggle, onEdit }: {
+  step: WorkoutStepEntry;
+  unit: "lb" | "kg";
+  activeSet?: number;
+  innerRef?: React.Ref<HTMLDivElement>;
+  resting: { set: number; left: number } | null;
+  onToggle: (si: number) => void;
+  onEdit: (si: number, patch: Partial<StepSet>) => void;
+}) {
+  const sets = step.sets!;
+  const what = step.unit === "m" ? "m" : "reps";
+  return (
+    <article className="card lift-card step-sets">
+      <p className="method">Finisher · not part of your progression</p>
+      <h3 className="lift-name">{step.name}</h3>
+      <p className="mono muted">{step.target}</p>
+      <div className="set-squares" aria-hidden="true">
+        {sets.map((x, si) => <span key={si} className={x.done ? "sq done" : activeSet === si ? "sq now" : "sq"}>{si + 1}</span>)}
+      </div>
+      <div className="set-table weighted" role="group" aria-label={`${step.name} sets`}>
+        {sets.map((x, si) => {
+          if (activeSet === si) {
+            return (
+              <div key={si} ref={innerRef} className="active-set" role="group" aria-label={`Set ${si + 1}, current`}>
+                <div className="active-head">
+                  <span className="set-label t-work">{si + 1}</span>
+                  <span className="mono muted">Set {si + 1} of {sets.length}{x.target != null ? ` · target ${x.target}${step.unit === "m" ? " m" : ""}` : ""}</span>
+                </div>
+                <div className="steppers">
+                  <Stepper
+                    label={unit}
+                    value={x.weightKg != null ? kgToLiftUnit(x.weightKg, unit) : undefined}
+                    placeholder="–"
+                    onMinus={() => onEdit(si, { weightKg: nudgeWeightKg(x.weightKg, unit, -1) || undefined })}
+                    onPlus={() => onEdit(si, { weightKg: nudgeWeightKg(x.weightKg, unit, 1) })}
+                    onType={(v) => onEdit(si, { weightKg: v != null && v > 0 ? Math.round(liftToKg(v, unit) * 100) / 100 : undefined })}
+                    decimal
+                  />
+                  <Stepper
+                    label={what}
+                    value={x.amount ?? x.target}
+                    placeholder="–"
+                    onMinus={() => onEdit(si, { amount: Math.max(0, (x.amount ?? x.target ?? 0) - (step.unit === "m" ? 5 : 1)) })}
+                    onPlus={() => onEdit(si, { amount: (x.amount ?? x.target ?? 0) + (step.unit === "m" ? 5 : 1) })}
+                    onType={(v) => onEdit(si, { amount: v != null ? Math.round(v) : undefined })}
+                  />
+                </div>
+                <button className="primary big done-set" onClick={() => onToggle(si)}>
+                  <CheckIcon /> Done set
+                </button>
+              </div>
+            );
+          }
+          // Later sets carry the weight you used, so you only change it when it changes.
+          const wt = x.weightKg ?? (x.done ? undefined : [...sets.slice(0, si)].reverse().find((p) => p.weightKg != null)?.weightKg);
+          return (
+            <div key={si} className="set-row-wrap">
+              <div className={x.done ? "set-row done step-set-row" : "set-row step-set-row"} role="group" aria-label={`Set ${si + 1}`}>
+                <span className="set-label t-work">{si + 1}</span>
+                <span className="mono">{wt != null ? `${kgToLiftUnit(wt, unit)} ${unit}` : "–"}</span>
+                <span className="mono">{x.amount ?? x.target ?? "–"}{step.unit === "m" ? " m" : ""}</span>
+                <button className={x.done ? "check on" : "check"} aria-pressed={x.done} aria-label={`${step.name} set ${si + 1} done`} onClick={() => onToggle(si)}>
+                  <CheckIcon />
+                </button>
+              </div>
+              {resting?.set === si && (
+                <div className="rest-inline" role="status">
+                  <span>Rest</span>
+                  <span className="mono">{clock(resting.left)}</span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </article>
   );
 }
 

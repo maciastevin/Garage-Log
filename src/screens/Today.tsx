@@ -27,6 +27,8 @@ import { GetStarted } from "../components/GetStarted";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
 import { runCheck, runLogTitle, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
+import { garminFreshness } from "../engine/recovery";
+import { requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
@@ -127,6 +129,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <WeekStrip date={date} today={today} onPick={setDate} />
       {/* Rings (Design A on C's layout): recover, train, fuel and steps at a glance, right under the week. */}
       <TodayRings date={date} onOpenFuel={() => onOpenFuel()} />
+      {date === today && <GarminFresh date={date} />}
       {date === today && <IfThenLine today={today} />}
 
       <EasyModeBanner date={date} />
@@ -368,6 +371,26 @@ function TodayRings({ date, onOpenFuel }: { date: string; onOpenFuel: () => void
         <span className="ring-sub">{g?.stepGoal ? `of ${fmt(g.stepGoal)}` : "Garmin"}</span>
       </div>
     </div>
+  );
+}
+
+/** Under the rings: when Garmin last updated, what's still missing, and Sync now (it used to be only in Settings). */
+function GarminFresh({ date }: { date: string }) {
+  const { state } = useData();
+  const st = useGarminStatus();
+  if (st.state === "not-connected" || (st.state === "idle" && !state.recovery.length)) return null;
+  const g = state.recovery.find((r) => r.date === date);
+  const runPlanned = state.items.some((i) => i.area === "Run" && i.start === date && i.end === date && i.status !== "skipped");
+  const runIn = state.logs.some((l) => l.kind === "run" && l.date === date && l.source === "garmin");
+  const runLogged = state.logs.some((l) => l.kind === "run" && l.date === date);
+  const f = garminFreshness({ asOf: g?.asOf, fetchedAt: g?.fetchedAt, sleepMissing: !g?.sleepH, runMissing: runPlanned && runLogged && !runIn });
+  return (
+    <p className={f.waiting ? "garmin-fresh waiting" : "garmin-fresh muted"}>
+      {st.state === "syncing" ? "Checking Garmin…" : f.line}{" "}
+      <button className="link-btn" onClick={() => void requestGarminSync()} disabled={st.state === "syncing"}>
+        Sync now
+      </button>
+    </p>
   );
 }
 

@@ -406,6 +406,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (same) continue;
           await guard(need().set("recovery", d.id, d as unknown as Record<string, unknown>));
           n++;
+          // A readiness check saved before Garmin had last night's sleep gets the hours now (the watch syncs late).
+          if (d.sleepH) {
+            for (const l of state.logs) {
+              if (l.kind !== "readiness" || l.date !== d.date || !l.readiness || l.readiness.sleepH != null) continue;
+              const sleepH = Math.round(d.sleepH * 2) / 2;
+              await guard(need().merge("logs", l.id, { readiness: { ...l.readiness, sleepH, sleepFrom: "garmin" }, title: `${l.title ?? "Readiness"} · ${sleepH} h sleep (from Garmin)`, updatedAt: nowIso() }));
+            }
+          }
         }
         return n;
       },

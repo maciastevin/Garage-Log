@@ -325,3 +325,23 @@ export function liftLine(b: WorkoutLift, unit: "lb" | "kg"): string {
       : `${work.length} × ${work[0].targetReps ?? ""}`;
   return b.light ? `${line} · lighter today` : line;
 }
+
+/**
+ * Workouts left open on a past day (Dec 2026: three routines sat "in progress" for days). Nothing done → discard;
+ * a routine (no lifts) with at least half its steps done → finish it as done that day; less than half → discard;
+ * a workout with lifts done stays open, so you can still finish it and its progression isn't guessed.
+ */
+export function staleWorkouts(workouts: Workout[], today: string): { discard: string[]; finish: Workout[] } {
+  const out = { discard: [] as string[], finish: [] as Workout[] };
+  for (const w of workouts) {
+    if (w.status !== "active" || w.date >= today) continue;
+    const lifts = w.blocks.filter((b): b is WorkoutLift => b.type === "lift");
+    const liftsTouched = lifts.some((b) => b.sets.some((s) => s.done));
+    if (liftsTouched) continue;
+    const steps = w.blocks.filter((b) => b.type === "step");
+    const done = steps.filter((b) => b.type === "step" && b.done).length;
+    if (!lifts.length && steps.length && done * 2 >= steps.length) out.finish.push(w);
+    else out.discard.push(w.id);
+  }
+  return out;
+}

@@ -3,9 +3,11 @@ import type { LogEntry, PlanItem } from "../data/model";
 import { parseGarminCsv } from "./garmin";
 import { qualityHeadlines } from "./plan";
 import { runLogTitle } from "./runs";
-import { exerciseRecords, latestBodyKg, loadsBodyweight, type Workout } from "./workout";
+import { exerciseRecords, latestBodyKg, loadsBodyweight, staleWorkouts, type Workout } from "./workout";
 import { loggedDays, slopePerDay } from "./targets";
 import { sessions } from "./load";
+import { garminFreshness } from "./recovery";
+import { disagreesWithToday } from "./posture";
 import { activeDays } from "./stats";
 
 // Fixes from the Dec 2026 audit that don't belong to one rule file.
@@ -75,5 +77,43 @@ describe("nutrition and load fixes", () => {
   it("doesn't count a workout left open overnight as hours of training", () => {
     const w = { id: "w", date: "2026-12-01", title: "Push", status: "finished", startedAt: "2026-12-01T18:00:00Z", finishedAt: "2026-12-02T14:00:00Z", blocks: [{ type: "lift" }] } as unknown as Workout;
     expect(sessions([], [w])[0]).toMatchObject({ minutes: 60, estimated: true });
+  });
+});
+
+describe("Garmin freshness on Today", () => {
+  it("says when Garmin updated", () => {
+    expect(garminFreshness({ asOf: "2026-12-06T06:40", sleepMissing: false, runMissing: false })).toEqual({ line: "Garmin updated 6:40 AM.", waiting: false });
+  });
+  it("says what's missing and how to fix it", () => {
+    const f = garminFreshness({ sleepMissing: true, runMissing: true });
+    expect(f.waiting).toBe(true);
+    expect(f.line).toMatch(/last night's sleep and today's run: open Garmin Connect/);
+  });
+});
+
+describe("workouts left open on past days", () => {
+  const step = (done: boolean, i: number) => ({ type: "step", id: `s${i}`, name: "x", section: "main", done });
+  const w = (id: string, date: string, blocks: unknown[]) => ({ id, date, title: id, status: "active", startedAt: `${date}T10:00:00Z`, blocks }) as unknown as Workout;
+  it("discards untouched ones, finishes mostly-done routines, keeps lifts", () => {
+    const lift = { type: "lift", exerciseId: "dips", name: "Dips", sets: [{ tag: "work", done: true, reps: 8 }] };
+    const r = staleWorkouts(
+      [
+        w("empty", "2026-12-03", [step(false, 1), step(false, 2)]),
+        w("most", "2026-12-03", [step(true, 1), step(true, 2), step(false, 3)]),
+        w("lifts", "2026-12-03", [lift]),
+        w("today", "2026-12-06", [step(false, 1)]),
+      ],
+      "2026-12-06"
+    );
+    expect(r.discard).toEqual(["empty"]);
+    expect(r.finish.map((x) => x.id)).toEqual(["most"]);
+  });
+});
+
+describe("posture repeatability", () => {
+  it("flags a same-day check that jumps from OK to notable", () => {
+    const earlier = [{ findings: [{ key: "shoulderTilt", label: "Shoulder height", severity: "ok" as const, value: "0.5°" }] }];
+    expect(disagreesWithToday(earlier, [{ key: "shoulderTilt", label: "Shoulder height", severity: "notable", value: "5.2°" }])).toEqual([{ label: "Shoulder height", before: "0.5°", now: "5.2°" }]);
+    expect(disagreesWithToday(earlier, [{ key: "shoulderTilt", label: "Shoulder height", severity: "mild", value: "2.5°" }])).toEqual([]);
   });
 });

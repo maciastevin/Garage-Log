@@ -58,14 +58,18 @@ export function planRunImport(runs: LogEntry[], logs: LogEntry[], items: PlanIte
       continue;
     }
     // A run you logged by hand the same day, similar distance, not yet from Garmin: merge into it.
-    const manual = logs.find(
-      (l) => l.kind === "run" && l.source !== "garmin" && !l.garminActivityId && l.date === r.date && !usedManual.has(l.id) && close(l.distanceMi, r.distanceMi)
-    );
+    const open = (l: LogEntry) => l.kind === "run" && l.source !== "garmin" && !l.garminActivityId && l.date === r.date && !usedManual.has(l.id);
+    // Typed distances are rough, so a planned run you logged by hand also matches on time (within 25%): the watch
+    // syncs late, and its run should update yours, not sit next to it (Dec 2026).
+    const manual =
+      logs.find((l) => open(l) && close(l.distanceMi, r.distanceMi)) ??
+      logs.find((l) => open(l) && !!l.itemId && close(l.durationMin, r.durationMin, 0.25));
     if (manual) {
       usedManual.add(manual.id);
       plan.merge.push({
         logId: manual.id,
-        patch: { distanceMi: r.distanceMi, durationMin: r.durationMin, avgHr: r.avgHr, garminActivityId: r.id, title: manual.title ?? r.title },
+        // The watch's numbers win; a "(ran 1.7 mi)" note from the typed distance would now be stale.
+        patch: { distanceMi: r.distanceMi, durationMin: r.durationMin, avgHr: r.avgHr, garminActivityId: r.id, title: (manual.title ?? r.title)?.replace(/ \(ran [^)]*\)$/, "") },
       });
       continue;
     }

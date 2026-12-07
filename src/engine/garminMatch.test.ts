@@ -95,3 +95,13 @@ describe("deleted Garmin runs stay deleted", () => {
     expect(garminIdsOf({ id: "l-1", source: "app" })).toEqual([]);
   });
 });
+
+describe("late Garmin run and a planned run logged by hand (Dec 2026)", () => {
+  it("merges on time when the typed distance was off", () => {
+    const manual = { id: "m1", kind: "run", source: "app", createdAt: "2026-12-05T20:00:00Z", date: "2026-12-05", itemId: "long", title: "Long run 2.5 mi easy (ran 1.7 mi)", distanceMi: 1.7, durationMin: 25 } as LogEntry;
+    const g = { id: "garmin-20261205120000", kind: "run", source: "garmin", createdAt: "2026-12-05T21:00:00Z", date: "2026-12-05", title: "Tulsa Running", distanceMi: 2.2, durationMin: 24 } as LogEntry;
+    const p = planRunImport([g], [manual], []);
+    expect(p.create).toEqual([]);
+    expect(p.merge[0]).toMatchObject({ logId: "m1", patch: { distanceMi: 2.2, garminActivityId: g.id, title: "Long run 2.5 mi easy" } });
+  });
+});

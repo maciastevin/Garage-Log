@@ -108,3 +108,14 @@ export function clockTime(local: string): string {
   const h = Number(local.slice(11, 13)), m = local.slice(14, 16);
   return `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`;
 }
+
+/**
+ * Garmin freshness line for Today (Dec 2026). Garage Log only sees what the watch has synced to Garmin Connect,
+ * so when last night's sleep or today's run isn't in yet, say so and how to fix it instead of showing blanks.
+ */
+export function garminFreshness(o: { asOf?: string; fetchedAt?: string; sleepMissing: boolean; runMissing: boolean }): { line: string; waiting: boolean } {
+  const when = o.asOf ? `Garmin updated ${clockTime(o.asOf)}` : o.fetchedAt ? "Garmin checked" : "No Garmin data for today yet";
+  const missing = [o.sleepMissing ? "last night's sleep" : "", o.runMissing ? "today's run" : ""].filter(Boolean);
+  if (!missing.length) return { line: `${when}.`, waiting: false };
+  return { line: `${when}. Waiting on ${missing.join(" and ")}: open Garmin Connect to sync your watch, then Sync now.`, waiting: true };
+}

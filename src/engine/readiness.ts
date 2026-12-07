@@ -21,6 +21,8 @@ export interface Readiness {
   pain: Pain;
   /** Where it hurts, free text ("left elbow"). */
   painWhere?: string;
+  /** "garmin" when the sleep hours were filled in after the check, once the watch synced. */
+  sleepFrom?: "garmin";
 }
 
 export interface Advice {

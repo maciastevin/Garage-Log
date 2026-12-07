@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
-import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, previousSets, progressOf, type Workout, type WorkoutLift } from "./workout";
+import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, parseStepSets, previousSets, progressOf, stepEntry, stepSetsLine, withStepSets, type Workout, type WorkoutLift, type WorkoutStepEntry } from "./workout";
 
 const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
 const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
@@ -38,7 +38,8 @@ describe("build a workout", () => {
     expect((w.blocks[2] as WorkoutLift).sets.map((s) => s.tag)).toEqual(["ramp", "ramp", "ramp", "find"]);
   });
   it("counts progress across sets and steps", () => {
-    expect(progressOf(w)).toEqual({ done: 0, total: 2 + 5 + 4 + 4 });
+    // calf raises "3 × 15" is a finisher with 3 set rows, so it counts 3, not 1
+    expect(progressOf(w)).toEqual({ done: 0, total: 2 + 5 + 4 + 4 + 2 });
   });
 });
 
@@ -157,5 +158,52 @@ describe("liftLine (Today card = the workout)", () => {
   it("max test and find weight", () => {
     const w = buildWorkout(item, [pull], "2026-12-07", "", true);
     expect(liftLine(w.blocks.find((x) => x.type === "lift") as WorkoutLift, "lb")).toBe("max test");
+  });
+});
+
+describe("finisher sets", () => {
+  it("reads sets × amount, metres and rest from a step target", () => {
+    expect(parseStepSets("3 × 15+ · 2 min rest")).toEqual({ count: 3, amount: 15, unit: "reps", restSec: 120 });
+    expect(parseStepSets("4 × 40 m, heavy but unbroken")).toEqual({ count: 4, amount: 40, unit: "m" });
+    expect(parseStepSets("3–5 min")).toBeNull();
+    expect(parseStepSets("8/side")).toBeNull();
+    expect(parseStepSets(undefined)).toBeNull();
+  });
+
+  it("only finisher steps become set rows", () => {
+    const fin = stepEntry({ id: "f1", name: "Calf raises", section: "finish", target: "3 × 15+ · 2 min rest" });
+    expect(fin.sets).toHaveLength(3);
+    expect(fin.sets![0]).toEqual({ target: 15, done: false });
+    expect(fin.restSec).toBe(120);
+    expect(stepEntry({ id: "w1", name: "Lunges", section: "warmup", target: "2 × 10" }).sets).toBeUndefined();
+    expect(stepEntry({ id: "f2", name: "Easy jog", section: "finish", target: "3–5 min" }).sets).toBeUndefined();
+  });
+
+  it("counts each set in progress and points next up at the open set", () => {
+    const fin = stepEntry({ id: "f1", name: "Calf raises", section: "finish", target: "3 × 15" });
+    fin.sets![0].done = true;
+    const w = { id: "x", itemId: "i", date: "2026-12-07", title: "Legs", area: "Strength", status: "active", startedAt: "", blocks: [fin] } as Workout;
+    expect(progressOf(w)).toEqual({ done: 1, total: 3 });
+    expect(nextUp(w)).toEqual({ block: 0, set: 1 });
+  });
+
+  it("summarises done sets with the heaviest weight in the lifter's unit", () => {
+    const b: WorkoutStepEntry = { type: "step", id: "f", name: "Calf raises", section: "finish", done: true, unit: "reps", sets: [
+      { target: 15, amount: 15, weightKg: 20.41, done: true }, { target: 15, amount: 15, weightKg: 20.41, done: true }, { target: 15, done: false },
+    ] };
+    expect(stepSetsLine(b, "lb")).toBe("Calf raises 2 × 15 @ 45 lb");
+    expect(stepSetsLine({ ...b, name: "Farmer carry", unit: "m", sets: [{ target: 40, done: true }, { target: 40, amount: 30, done: true }] }, "lb")).toBe("Farmer carry 40, 30 m");
+    expect(stepSetsLine({ ...b, sets: [{ target: 15, done: false }] }, "lb")).toBeNull();
+  });
+
+  it("upgrades an open workout's finisher steps but leaves done ones alone", () => {
+    const old = { id: "x", itemId: "i", date: "2026-12-07", title: "Legs", area: "Strength", status: "active", startedAt: "", blocks: [
+      { type: "step", id: "a", name: "Calf raises", section: "finish", target: "3 × 15+", done: false },
+      { type: "step", id: "b", name: "Farmer carry", section: "finish", target: "4 × 40 m", done: true },
+    ] } as Workout;
+    const up = withStepSets(old);
+    expect((up.blocks[0] as WorkoutStepEntry).sets).toHaveLength(3);
+    expect((up.blocks[1] as WorkoutStepEntry).sets).toBeUndefined();
+    expect(withStepSets(up)).toBe(up);
   });
 });

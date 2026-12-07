@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-07-finisher-sets",
+    date: "2026-12-07",
+    title: "Log your finishers set by set",
+    items: [
+      "Finishers like calf raises 3 × 15 and farmer carry 4 × 40 m now have the big weight and reps (or metres) buttons, Done set and a rest timer, like your lifts.",
+      "The next set starts at the weight you just used, and the sets show in the session's results. They don't change your lift progression.",
+    ],
+  },
+  {
     id: "2026-12-06-audit-fixes",
     date: "2026-12-06",
     title: "Bug fixes from the audit",

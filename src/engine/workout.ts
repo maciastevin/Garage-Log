@@ -45,6 +45,71 @@ export interface WorkoutStepEntry {
   target?: string;
   seconds?: number;
   done: boolean;
+  /**
+   * Finisher with sets ("3 × 15+", "4 × 40 m"): logged set by set like a lift (optional weight, reps or metres),
+   * kept in the workout record only — finishers never feed progression. `done` turns true when every set is.
+   */
+  sets?: StepSet[];
+  unit?: "reps" | "m";
+  restSec?: number;
+}
+
+export interface StepSet {
+  /** Target reps or metres from the plan. */
+  target?: number;
+  /** What was done (reps or metres). */
+  amount?: number;
+  weightKg?: number;
+  done: boolean;
+}
+
+/**
+ * Reads sets from a step's target: "3 × 15+ · 2 min rest" → 3 sets of 15 reps, 120 s rest;
+ * "4 × 40 m, heavy but unbroken" → 4 sets of 40 m. Null when the target isn't sets × amount.
+ */
+export function parseStepSets(target?: string): { count: number; amount: number; unit: "reps" | "m"; restSec?: number } | null {
+  if (!target) return null;
+  const m = target.match(/(\d+)\s*[×x]\s*(\d+)\s*\+?\s*(m\b)?/i);
+  if (!m) return null;
+  const count = parseInt(m[1], 10);
+  if (count < 1 || count > 10) return null;
+  const rest = target.match(/(\d+(?:\.\d+)?)\s*(min|s)\b[^,·]*rest|rest[^,·\d]*(\d+(?:\.\d+)?)\s*(min|s)\b/i);
+  const restSec = rest ? Math.round(parseFloat(rest[1] ?? rest[3]) * ((rest[2] ?? rest[4]).toLowerCase() === "min" ? 60 : 1)) : undefined;
+  return { count, amount: parseInt(m[2], 10), unit: m[3] ? "m" : "reps", ...(restSec ? { restSec } : {}) };
+}
+
+/** A finisher step as set rows, when its target reads as sets × amount; any other step stays a check box. */
+export function stepEntry(s: Step): WorkoutStepEntry {
+  const base: WorkoutStepEntry = { type: "step", id: s.id, name: s.name, section: s.section, target: s.target, seconds: s.seconds, done: false };
+  const p = s.section === "finish" ? parseStepSets(s.target) : null;
+  if (!p) return base;
+  return { ...base, unit: p.unit, ...(p.restSec ? { restSec: p.restSec } : {}), sets: Array.from({ length: p.count }, () => ({ target: p.amount, done: false })) };
+}
+
+/** A workout started before finisher sets existed: give its open finisher steps their set rows. */
+export function withStepSets(w: Workout): Workout {
+  let changed = false;
+  const blocks = w.blocks.map((b) => {
+    if (b.type !== "step" || b.sets || b.done || b.section !== "finish") return b;
+    const e = stepEntry({ id: b.id, name: b.name, section: b.section, target: b.target, seconds: b.seconds });
+    if (!e.sets) return b;
+    changed = true;
+    return e;
+  });
+  return changed ? { ...w, blocks } : w;
+}
+
+/** "Calf raises 3 × 15 @ 45 lb" — what a finisher with sets did, for the session's results. Null if no set is done. */
+export function stepSetsLine(b: WorkoutStepEntry, unit: "lb" | "kg"): string | null {
+  const done = (b.sets ?? []).filter((x) => x.done);
+  if (!done.length) return null;
+  const amounts = done.map((x) => x.amount ?? x.target ?? 0);
+  const same = amounts.every((a) => a === amounts[0]);
+  const what = same ? `${done.length} × ${amounts[0]}${b.unit === "m" ? " m" : ""}` : amounts.join(", ") + (b.unit === "m" ? " m" : "");
+  const kg = done.map((x) => x.weightKg).filter((x): x is number => x != null);
+  const heaviest = kg.length ? Math.max(...kg) : null;
+  const wt = heaviest != null ? ` @ ${Math.round((unit === "lb" ? heaviest / KG_PER_LB : heaviest) * 10) / 10} ${unit}` : "";
+  return `${b.name} ${what}${wt}`;
 }
 
 export type WorkoutBlock = WorkoutLift | WorkoutStepEntry;
@@ -113,7 +178,7 @@ export function liftBlock(ex: Exercise, forceTest: boolean): WorkoutLift {
 /** A new workout for a session: its steps (warm-up / main / finish) around its lifts. */
 export function buildWorkout(item: PlanItem, exercises: Exercise[], date: string, now: string, forceTest = false): Workout {
   const steps = item.steps ?? [];
-  const toEntry = (s: Step): WorkoutStepEntry => ({ type: "step", id: s.id, name: s.name, section: s.section, target: s.target, seconds: s.seconds, done: false });
+  const toEntry = stepEntry;
   const lifts = exercises.map((e) => liftBlock(e, forceTest));
   const blocks: WorkoutBlock[] = [
     ...steps.filter((s) => s.section === "warmup").map(toEntry),
@@ -137,7 +202,10 @@ export function progressOf(w: Workout): { done: number; total: number } {
   let done = 0;
   let total = 0;
   for (const b of w.blocks) {
-    if (b.type === "step") {
+    if (b.type === "step" && b.sets?.length) {
+      total += b.sets.length;
+      done += b.sets.filter((x) => x.done).length;
+    } else if (b.type === "step") {
       total++;
       if (b.done) done++;
     } else
@@ -280,7 +348,10 @@ export function nextUp(w: Workout): NextUp | null {
     for (let i = 0; i < w.blocks.length; i++) {
       const b = w.blocks[i];
       if (sectionOf(b) !== sec) continue;
-      if (b.type === "step") {
+      if (b.type === "step" && b.sets?.length) {
+        const si = b.sets.findIndex((x) => !x.done);
+        if (si >= 0) return { block: i, set: si };
+      } else if (b.type === "step") {
         if (!b.done) return { block: i };
       } else {
         const si = b.sets.findIndex((s) => !s.done);

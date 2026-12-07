@@ -75,6 +75,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Macro goals (app rule, Dec 2026): if protein, carb and fat goals add up to more than the calorie goal (over 5%), Fuel says so with a link to rework targets. When the weekly check-in moves calories, carbs move by the same calories (fat if there's no carb goal); protein stays.
 - Same food, different calories (app rule, Dec 2026): a saved food whose name (same words, any order) matches a meal logged in the last 30 days at over 20% different calories shows a card on Fuel to keep the saved number or take the meal's; the choice is remembered (`confirmedAt`).
 
+- Finisher sets (app rule): a finisher step whose target reads sets × amount ("3 × 15+ · 2 min rest", "4 × 40 m") gets set rows in the workout with the same big controls as a lift: optional weight, then reps or metres, Done set, and the rest from the target (60 s if none). The next set starts at the weight just used. Sets are kept in the workout and added to the session's results ("Calf raises 3 × 15 @ 45 lb"); they never feed progression. Other finisher steps (a timed jog) stay check boxes. Workouts already open when this shipped get the set rows on open (`withStepSets`).
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

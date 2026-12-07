@@ -24,9 +24,11 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
-import { adviceForDay, applyAdvice, readinessOn } from "../engine/readiness";
-import { runCheck, runTarget } from "../engine/runs";
+import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
+import { runCheck, runLogTitle, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
+import { garminFreshness } from "../engine/recovery";
+import { requestGarminSync, useGarminStatus } from "../lib/garminSync";
 import { upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
 
 /** Single-day sessions use the item's status; multi-day ones (Morning 15) are done per day via a log. */
@@ -127,6 +129,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       <WeekStrip date={date} today={today} onPick={setDate} />
       {/* Rings (Design A on C's layout): recover, train, fuel and steps at a glance, right under the week. */}
       <TodayRings date={date} onOpenFuel={() => onOpenFuel()} />
+      {date === today && <GarminFresh date={date} />}
       {date === today && <IfThenLine today={today} />}
 
       <EasyModeBanner date={date} />
@@ -371,6 +374,26 @@ function TodayRings({ date, onOpenFuel }: { date: string; onOpenFuel: () => void
   );
 }
 
+/** Under the rings: when Garmin last updated, what's still missing, and Sync now (it used to be only in Settings). */
+function GarminFresh({ date }: { date: string }) {
+  const { state } = useData();
+  const st = useGarminStatus();
+  if (st.state === "not-connected" || (st.state === "idle" && !state.recovery.length)) return null;
+  const g = state.recovery.find((r) => r.date === date);
+  const runPlanned = state.items.some((i) => i.area === "Run" && i.start === date && i.end === date && i.status !== "skipped");
+  const runIn = state.logs.some((l) => l.kind === "run" && l.date === date && l.source === "garmin");
+  const runLogged = state.logs.some((l) => l.kind === "run" && l.date === date);
+  const f = garminFreshness({ asOf: g?.asOf, fetchedAt: g?.fetchedAt, sleepMissing: !g?.sleepH, runMissing: runPlanned && runLogged && !runIn });
+  return (
+    <p className={f.waiting ? "garmin-fresh waiting" : "garmin-fresh muted"}>
+      {st.state === "syncing" ? "Checking Garmin…" : f.line}{" "}
+      <button className="link-btn" onClick={() => void requestGarminSync()} disabled={st.state === "syncing"}>
+        Sync now
+      </button>
+    </p>
+  );
+}
+
 function useSessionDone(item: PlanItem, date: string) {
   const { state, actions } = useData();
   const done = doneOn(item, date, state.logs);
@@ -466,7 +489,13 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         const logged = state.logs.find((l) => l.kind === "run" && l.date === date && (l.itemId === item.id || l.source === "garmin"));
         const check = logged ? runCheck({ avgHr: logged.avgHr, title: item.title }, state.settings.easyHrCap) : null;
         if (check) return <p className={check.ok ? "run-target" : "run-target over"}>{check.line}</p>;
-        return target && !done ? <p className="run-target">{target}</p> : null;
+        const lighter = !done ? runAdvice(adviceForDay(state.logs, state.settings, date)) : null;
+        return (
+          <>
+            {target && !done && <p className="run-target">{target}</p>}
+            {lighter && <p className="run-target over">{lighter}</p>}
+          </>
+        );
       })()}
 
       {item.area === "Run" && !done && future && <p className="muted">Log it on the day you run it, or move it to today from Plan.</p>}
@@ -475,7 +504,7 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
           settings={state.settings}
           primary={next}
           onSave={async (r) => {
-            await actions.addLog({ date, kind: "run", itemId: item.id, title: item.title, ...r, note: r.note || undefined });
+            await actions.addLog({ date, kind: "run", itemId: item.id, title: runLogTitle(item.title, r.distanceMi, (mi) => showDistance(mi, state.settings)), ...r, note: r.note || undefined });
             const line = `${showDistance(r.distanceMi, state.settings)}${r.durationMin ? ` in ${minutesLabel(r.durationMin)} (${paceLabel(r.distanceMi, r.durationMin, state.settings)})` : ""}${r.note ? ` · ${r.note}` : ""}`;
             await markDone({ results: appendResult(line) });
           }}

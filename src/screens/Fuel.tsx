@@ -10,7 +10,9 @@ import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
 import { dailyReadings, isStale, latestAverage, weekChange } from "../engine/body";
 import { addDays, formatDay, localToday } from "../engine/dates";
-import { averageIntake, dayTotals, likelyDuplicates, mealFields, mealsBySlot, mealsOn, PORTIONS, portionLabel, rankFoods, scaleMeal, yesterdaysSlots } from "../engine/fuel";
+import { averageIntake, calorieConflicts, dayTotals, likelyDuplicates, macroGoalCheck, mealAtPortion, mealFields, mealsBySlot, mealsOn, PORTIONS, portionLabel, rankFoods, scaleMeal, yesterdaysSlots } from "../engine/fuel";
+
+const nowIsoString = () => new Date().toISOString();
 import { showWeight, formatNum, signed } from "../lib/units";
 import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
@@ -194,6 +196,16 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
             <span className="macro-num">{eaten}{goal ? ` / ${goal}` : ""} g</span>
           </div>
         ))}
+        {(() => {
+          // The macro goals have to fit inside the calorie goal, or one of them can't be hit (audit, Dec 2026).
+          const c = macroGoalCheck(targets);
+          return c?.over ? (
+            <p className="muted macro-warn">
+              Your protein, carb and fat goals add up to {formatNum(c.kcal)} kcal, more than the {formatNum(targets.kcal!)} kcal goal.{" "}
+              <button className="link-btn" onClick={() => setCalcOpen(true)}>Rework targets</button>
+            </p>
+          ) : null;
+        })()}
         {!targets.kcal && (
           <>
             <p className="muted">No targets yet. Work them out from your body fat goal, or Claude sets them at your weekly review.</p>
@@ -266,7 +278,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
             <button
               className="primary"
               onClick={async () => {
-                await actions.logMeal({ date, title: estimate.name, ...scaleMeal(estimate, 1, portion), time: date === today ? nowTime() : undefined, estimate: { by: "claude", status: "confirmed" }, ...(portion !== 1 ? { portion } : {}) });
+                await actions.logMeal({ date, title: estimate.name, ...scaleMeal(estimate, 1, portion), time: date === today ? nowTime() : undefined, estimate: { by: "claude", status: "confirmed" }, ...(portion !== 1 ? { portion, serving: { kcal: estimate.kcal, proteinG: estimate.proteinG, carbsG: estimate.carbsG, fatG: estimate.fatG } } : {}) });
                 setEstimate(null);
               }}
             >
@@ -337,6 +349,25 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
         </article>
       )}
 
+      {calorieConflicts(state.logs, state.foods, today).map(({ food, others }) => (
+        <article key={food.id} className="card dup-card" role="alert">
+          <p>
+            <strong>Same food, different calories?</strong> Your saved {food.name} is {formatNum(food.kcal)} kcal; on {formatDay(others[0].date, false)} it was logged at {formatNum(others[0].kcal)} kcal.
+          </p>
+          <div className="actions">
+            <button onClick={() => actions.updateFood(food.id, { kcal: food.kcal, confirmedAt: nowIsoString() })}>Keep {formatNum(food.kcal)} kcal</button>
+            <button
+              onClick={() => {
+                const m = others[0].meal;
+                return actions.updateFood(food.id, { kcal: m.kcal ?? food.kcal, proteinG: m.proteinG ?? food.proteinG, carbsG: m.carbsG, fatG: m.fatG, confirmedAt: nowIsoString() });
+              }}
+            >
+              Use {formatNum(others[0].kcal)} kcal
+            </button>
+          </div>
+        </article>
+      ))}
+
       {likelyDuplicates(state.logs)
         .filter((d) => d.meal.date === date || d.matches.date === date)
         .map((d) => (
@@ -381,7 +412,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
             {g.meals.length > 0 && (
               <ul className="meals">
                 {g.meals.map((m) => (
-                  <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} onPortion={(p) => actions.updateLog(m.id, { ...scaleMeal({ kcal: m.kcal ?? 0, proteinG: m.proteinG ?? 0, carbsG: m.carbsG, fatG: m.fatG }, m.portion ?? 1, p), portion: p })} />
+                  <MealRow key={m.id} meal={m} onDelete={() => actions.removeLog(m.id)} onPortion={(p) => actions.updateLog(m.id, mealAtPortion(m, p))} />
                 ))}
               </ul>
             )}

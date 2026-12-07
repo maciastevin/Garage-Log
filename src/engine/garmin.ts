@@ -60,7 +60,8 @@ export function parseGarminCsv(text: string, unit: "mi" | "km", now = new Date()
   const iDate = col("date");
   const iTitle = col("title");
   const iDist = col("distance");
-  const iTime = col("time") >= 0 ? col("time") : col("moving time");
+  // Moving time first, like the connector, so the same run shows the same pace from either source.
+  const iTime = col("moving time") >= 0 ? col("moving time") : col("time");
   const iHr = col("avg hr");
   if (iType < 0 || iDate < 0 || iDist < 0) throw new Error("This doesn't look like a Garmin Connect activities export.");
 

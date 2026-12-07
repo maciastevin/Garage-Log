@@ -84,7 +84,11 @@ export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today:
   const weekRunMin = runs.filter((l) => l.date >= since(7)).reduce((t, l) => t + (l.durationMin ?? 0), 0);
   const mobilityDays = new Set(logs.filter((l) => l.kind === "mobility" && l.date >= since(7)).map((l) => l.date)).size;
   const bwMax = (e?: Exercise) => (e?.state.method === "bodyweight" ? e.state.testedMax : null);
-  const pace = (p: number) => `${Math.floor(p)}:${String(Math.round((p % 1) * 60)).padStart(2, "0")}`;
+  // Round to whole seconds first, so 7.995 min/mi reads 8:00, not 7:60.
+  const pace = (p: number) => {
+    const secs = Math.round(p * 60);
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  };
   // A ladder choice ("Your ladder step: band-assisted, negatives… or full") isn't a step yet: it waits for the test.
   const step =
     pull?.state.method === "bodyweight"

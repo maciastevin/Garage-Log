@@ -12,6 +12,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-06-audit-fixes",
+    date: "2026-12-06",
+    title: "Bug fixes from the audit",
+    items: [
+      "Lifts progress the way the rules say: skipping the \"left in tank\" tap no longer stalls pull-ups, dips and push-ups, and 2-Set lifts step up from the weight you actually lifted.",
+      "Finishing a workout is safe to tap again after a dropped connection: no lift is logged or moved up twice, and the last set you ticked is kept.",
+      "Readiness now lightens Bodyweight lifts (a rep or two fewer) and tells you what it means for today's run.",
+      "Today shows when Garmin last updated, what's still missing, and Sync now. Sleep that arrives after your readiness check fills it in; a late Garmin run updates the one you logged by hand.",
+      "Fuel: portions don't drift, it warns when your macro goals add up to more than your calories, and flags a saved food logged at two very different calories.",
+      "A slow connection keeps loading instead of saving only to this phone. Settings changes no longer undo each other. Routines left open on past days are tidied up.",
+      "Smaller fixes: streak days use your local date, no more \"7:60\" paces, runs say how far you actually ran, restore never rolls lifts back, and the Sheet's Body tab has waist and neck.",
+    ],
+  },
+  {
     id: "2026-12-06-portions",
     date: "2026-12-06",
     title: "Change how much you ate",

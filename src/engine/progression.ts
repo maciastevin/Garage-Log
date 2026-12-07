@@ -118,7 +118,14 @@ export function progressTwoSet(
   const [t1, t2] = twoSetTargets(isPullup);
   const hit = sets.length >= 2 && sets[0].reps >= t1 && sets[1].reps >= t2;
   if (!hit) return { state, outcome: "repeat" };
-  return { state: { ...state, weightKg: state.weightKg + state.incrementKg }, outcome: "add-weight" };
+  // Progress from the weight set 1 was actually lifted at (it may differ from the prescription). Hitting the
+  // targets lighter than prescribed earns nothing: the prescription stays. Heavier counts from what was lifted.
+  const lifted = sets[0].weightKg;
+  // Within half a plate step counts as the prescription: the runner shows it rounded to 5 lb / 2.5 kg.
+  const tolerance = 1.25;
+  if (lifted != null && lifted < state.weightKg - tolerance) return { state, outcome: "repeat" };
+  const base = lifted != null && lifted > state.weightKg + tolerance ? lifted : state.weightKg;
+  return { state: { ...state, weightKg: Math.round((base + state.incrementKg) * 100) / 100 }, outcome: "add-weight" };
 }
 
 /**

@@ -14,7 +14,11 @@ export function sleepChip(hours: number | undefined): 5 | 6 | 7 | 8 | undefined 
   return 8;
 }
 
-const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")} m`;
+// Round to whole minutes first, so 6.995 h reads 7 h 00 m, not 6 h 60 m.
+const hm = (h: number) => {
+  const m = Math.round(h * 60);
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`;
+};
 
 export interface RecoveryNote {
   day: RecoveryDay;
@@ -103,4 +107,15 @@ export function burnLine(eatenKcal: number, totalKcal: number | undefined, activ
 export function clockTime(local: string): string {
   const h = Number(local.slice(11, 13)), m = local.slice(14, 16);
   return `${h % 12 || 12}:${m} ${h < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * Garmin freshness line for Today (Dec 2026). Garage Log only sees what the watch has synced to Garmin Connect,
+ * so when last night's sleep or today's run isn't in yet, say so and how to fix it instead of showing blanks.
+ */
+export function garminFreshness(o: { asOf?: string; fetchedAt?: string; sleepMissing: boolean; runMissing: boolean }): { line: string; waiting: boolean } {
+  const when = o.asOf ? `Garmin updated ${clockTime(o.asOf)}` : o.fetchedAt ? "Garmin checked" : "No Garmin data for today yet";
+  const missing = [o.sleepMissing ? "last night's sleep" : "", o.runMissing ? "today's run" : ""].filter(Boolean);
+  if (!missing.length) return { line: `${when}.`, waiting: false };
+  return { line: `${when}. Waiting on ${missing.join(" and ")}: open Garmin Connect to sync your watch, then Sync now.`, waiting: true };
 }

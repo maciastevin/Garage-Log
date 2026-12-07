@@ -245,7 +245,7 @@ export const LESSON_PACK: Lesson[] = [
       "Missed a session? Move it to the next day; the cycle grows by one day.",
       "6 hours of sleep or less: no hard skill or max session that day.",
     ],
-    cues: ["Readiness check: normal → 100%, a bit off → 80–90%, clearly tired → about 60%."],
+    cues: ["Readiness check: normal → 100%, a bit off → 80–90%, clearly tired → an easy deload day."],
     mistakes: ["Doubling up two sessions to catch up.", "Logging a skip instead of moving the session."],
     exerciseIds: [],
     areas: ["Review"],

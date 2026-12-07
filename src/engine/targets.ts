@@ -96,21 +96,48 @@ export function planTargets(i: TargetInput): TargetPlan {
  * Maintenance measured from the last `days` days: average logged intake minus the energy in the
  * 7-day-average weight change. Needs at least 14 days with meals logged and a week of weigh-in span.
  */
-export function measuredTdee(logs: LogEntry[], today: string, days = 21): { tdee: number; intakeDays: number; spanDays: number } | null {
-  const from = addDays(today, -(days - 1));
+/**
+ * Daily kcal for days from `from` to `to` (inclusive) that look fully logged. A day under half the median of the
+ * logged days is a partial log (one snack entered), not a low-calorie day, so it's left out (audit, Dec 2026).
+ */
+export function loggedDays(logs: LogEntry[], from: string, to: string): Map<string, number> {
   const byDay = new Map<string, number>();
   for (const l of logs) {
-    if (l.kind !== "meal" || l.date < from || l.date >= today || !l.kcal) continue; // today is still being logged
+    if (l.kind !== "meal" || l.date < from || l.date > to || !l.kcal) continue;
     byDay.set(l.date, (byDay.get(l.date) ?? 0) + l.kcal);
   }
+  const sorted = [...byDay.values()].sort((a, b) => a - b);
+  if (sorted.length < 3) return byDay;
+  const median = sorted[Math.floor(sorted.length / 2)];
+  for (const [d, k] of byDay) if (k < median * 0.5) byDay.delete(d);
+  return byDay;
+}
+
+/** Slope of a least-squares line through dated values, per day (one noisy endpoint can't swing it). */
+export function slopePerDay(points: { date: string; value: number }[]): number {
+  if (points.length < 2) return 0;
+  const x0 = points[0].date;
+  const xs = points.map((p) => daysBetween(x0, p.date));
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const my = points.reduce((a, p) => a + p.value, 0) / points.length;
+  let num = 0, den = 0;
+  points.forEach((p, i) => {
+    num += (xs[i] - mx) * (p.value - my);
+    den += (xs[i] - mx) ** 2;
+  });
+  return den ? num / den : 0;
+}
+
+export function measuredTdee(logs: LogEntry[], today: string, days = 21): { tdee: number; intakeDays: number; spanDays: number } | null {
+  const from = addDays(today, -(days - 1));
+  const byDay = loggedDays(logs, from, addDays(today, -1)); // today is still being logged
   if (byDay.size < 14) return null;
   const intake = [...byDay.values()].reduce((s, v) => s + v, 0) / byDay.size;
   const avg = rollingAverage(dailyReadings(logs, "weightLb")).filter((a) => a.date >= from && a.date <= today);
   if (avg.length < 2) return null;
-  const first = avg[0];
-  const last = avg[avg.length - 1];
-  const spanDays = daysBetween(first.date, last.date);
+  const spanDays = daysBetween(avg[0].date, avg[avg.length - 1].date);
   if (spanDays < 7) return null;
-  const lbPerDay = (last.value - first.value) / spanDays;
+  // A fitted trend, not the two 7-day-average endpoints: a water-heavy first or last week skews endpoints.
+  const lbPerDay = slopePerDay(avg);
   return { tdee: Math.round(intake - lbPerDay * KCAL_PER_LB), intakeDays: byDay.size, spanDays };
 }

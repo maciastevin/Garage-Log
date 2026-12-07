@@ -5,7 +5,7 @@ import { bodyFatCheck, navyBodyFat } from "./body";
 import { checkinDue, weeklyCheckIn } from "./checkin";
 import { addDays } from "./dates";
 import { loadCheck, sessions } from "./load";
-import { adviceFor, adviceForDay, applyAdvice, deloadRest, setOneWentBadly } from "./readiness";
+import { adviceFor, adviceForDay, applyAdvice, deloadRest, runAdvice, setOneWentBadly } from "./readiness";
 import { isEasyRun, mileageRamp, runCheck, runTarget } from "./runs";
 import { applyStrength } from "./session";
 import { stallFor } from "./stalls";
@@ -310,5 +310,36 @@ describe("physical therapy checks", () => {
     const x = painDuringLift({ ...b, sets: b.sets.map((s, i) => (i === first ? { ...s, done: true, reps: 9 } : s)) });
     expect(x.sets.filter((s) => s.tag === "work").map((s) => s.weightKg)).toEqual([20, 5]);
     expect(x.light?.why).toMatch(/Pain during this lift/);
+  });
+});
+
+describe("readiness for Bodyweight lifts and runs (Dec 2026)", () => {
+  const push: Exercise = { id: "pushups", name: "Push-ups", movement: "push", state: { method: "bodyweight", repsPerSet: 10, testedMax: 20, needsRetest: false, variation: "full" } };
+  const day = item("push2", "2026-12-07", { title: "Push" });
+  const w = buildWorkout(day, [push], "2026-12-07", "2026-12-07T17:00:00Z");
+  const bw = (x: Workout) => x.blocks.find((b) => b.type === "lift" && b.exerciseId === "pushups") as WorkoutLift;
+  const reps = (b: WorkoutLift) => b.sets.filter((s) => s.tag === "work").map((s) => s.targetReps);
+
+  it("takes a rep off each set on a slightly-off day and marks it light", () => {
+    const x = bw(applyAdvice(w, adviceFor({ feel: "off", pain: "none" }), [push]));
+    expect(reps(x)).toEqual([9, 9, 9, 9]);
+    expect(x.light?.deload).toBe(false);
+    expect(liftResult({ ...x, sets: x.sets.map((s) => ({ ...s, reps: s.targetReps, done: true })) })?.kind).toBe("light");
+  });
+  it("cuts about 40% of the reps on a wiped day", () => {
+    expect(reps(bw(applyAdvice(w, adviceFor({ feel: "fatigued", pain: "none" }), [push])))).toEqual([6, 6, 6, 6]);
+  });
+  it("adds an easier-step note for pain", () => {
+    expect(bw(applyAdvice(w, adviceFor({ feel: "good", pain: "niggle" }), [push])).light?.why).toMatch(/easier ladder step/);
+  });
+  it("leaves a normal day alone", () => {
+    expect(bw(applyAdvice(w, adviceFor({ feel: "good", pain: "none" }), [push]))).toEqual(bw(w));
+  });
+  it("tells runs what a lighter day means", () => {
+    expect(runAdvice(null)).toBeNull();
+    expect(runAdvice(adviceFor({ feel: "good", pain: "none" }))).toBeNull();
+    expect(runAdvice(adviceFor({ feel: "fatigued", pain: "none" }))).toMatch(/walk or jog/);
+    expect(runAdvice(adviceFor({ feel: "off", pain: "none" }))).toMatch(/HR cap/);
+    expect(runAdvice(adviceFor({ feel: "good", pain: "none", sleepH: 5 }))).toMatch(/no intervals/);
   });
 });

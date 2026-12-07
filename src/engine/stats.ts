@@ -1,5 +1,5 @@
 import type { LogEntry, PlanItem } from "../data/model";
-import { addDays, weekStart } from "./dates";
+import { addDays, localDayOf, weekStart } from "./dates";
 
 /** Days that count toward the streak: any log, or any plan session marked done. */
 /** Days with training on them: lifts, runs, mobility, benchmarks or a finished session. Meals, weigh-ins and check-ins don't count. */
@@ -7,7 +7,7 @@ export function activeDays(logs: LogEntry[], items: PlanItem[]): Set<string> {
   const days = new Set<string>();
   for (const l of logs) if (TRAINING_KINDS.has(l.kind)) days.add(l.date);
   for (const i of items) {
-    if (i.kind === "session" && i.status === "done") days.add((i.doneAt ?? i.end).slice(0, 10));
+    if (i.kind === "session" && i.status === "done") days.add(i.doneAt ? localDayOf(i.doneAt) : i.end); // local day: a 9 pm session is today, not tomorrow (UTC)
   }
   return days;
 }

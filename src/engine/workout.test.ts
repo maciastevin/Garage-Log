@@ -69,6 +69,9 @@ describe("finish → progression", () => {
     });
     const bw = liftResult(lift({ method: "bodyweight", sets: [5, 5, 5, 5].map((n, i) => ({ tag: "work" as const, reps: n, done: true, rir: i === 3 ? 3 : undefined })) }));
     expect(bw?.sets[3]).toEqual({ reps: 5, weightKg: undefined, rir: 3 });
+    // Not tapped: RIR stays unset so the engine can count reps past the target as reserve (it used to be 0).
+    const untapped = liftResult(lift({ method: "bodyweight", sets: [5, 5, 5, 7].map((n) => ({ tag: "work" as const, reps: n, done: true })) }));
+    expect(untapped?.sets[3].rir).toBeUndefined();
   });
 });
 

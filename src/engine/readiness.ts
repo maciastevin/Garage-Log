@@ -21,6 +21,8 @@ export interface Readiness {
   pain: Pain;
   /** Where it hurts, free text ("left elbow"). */
   painWhere?: string;
+  /** "garmin" when the sleep hours were filled in after the check, once the watch synced. */
+  sleepFrom?: "garmin";
 }
 
 export interface Advice {
@@ -44,7 +46,7 @@ export function adviceFor(r: Readiness): Advice {
   let intensity = FEEL_INTENSITY[r.feel];
   const shortSleep = r.sleepH != null && r.sleepH <= 6;
   if (r.feel === "off") reasons.push("Slightly off: weights about 10% lighter today. Same plan, nothing to failure on extras.");
-  if (r.feel === "fatigued") reasons.push("Clearly tired: about 60% today. 2-Set lifts become a deload (lighter, stop about 5 reps short).");
+  if (r.feel === "fatigued") reasons.push("Clearly tired: an easy day. 2-Set lifts become a deload (7.5 kg lighter, stop about 5 reps short); Bodyweight sets about 40% fewer reps; runs easy and short.");
   if (shortSleep) reasons.push(`${r.sleepH} h sleep: no max tests or hard skill work today.`);
   const kgOff = PAIN_KG[r.pain];
   const where = r.painWhere?.trim() ? ` (${r.painWhere.trim()})` : "";
@@ -102,6 +104,7 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
     if (b.kind === "test" && advice.noMaxTest) {
       return { ...b, instruction: `Short sleep or a tired day: do this max test on a better-rested day if you can. ${b.instruction}` };
     }
+    if (b.kind === "work" && b.method === "bodyweight") return bodyweightAdvice(b, advice);
     if (b.kind !== "work" || b.method !== "two-set") return b;
     const ex = exercises.find((e) => e.id === b.exerciseId);
     const deload = advice.intensity === 60;
@@ -136,6 +139,29 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
     return { ...b, sets, light: { why, deload } } as WorkoutLift;
   });
   return { ...w, blocks };
+}
+
+/**
+ * Bodyweight Method on a lighter day (Dec 2026): there is no weight to take off, so the cut is in reps.
+ * Slightly off or a pain cut → 1 rep fewer per working set; wiped → about 40% fewer. Marked `light`.
+ */
+function bodyweightAdvice(b: WorkoutLift, advice: Advice): WorkoutLift {
+  const deload = advice.intensity === 60;
+  if (!deload && advice.intensity === 100 && !advice.kgOff) return b;
+  const cut = (t: number) => Math.max(1, deload ? Math.round(t * 0.6) : t - 1);
+  const sets = b.sets.map((s) => (s.tag === "work" && s.targetReps != null ? { ...s, targetReps: cut(s.targetReps) } : s));
+  const pain = advice.kgOff ? " Use an easier ladder step on anything that loads the sore spot." : "";
+  const why = deload ? `Easy day: about 40% fewer reps per set.${pain}` : `Lighter day: 1 rep fewer per set.${pain}`;
+  return { ...b, sets, light: { why, deload } };
+}
+
+/** What a lighter day means for a run, or null on a normal day (shown on the run on Today). */
+export function runAdvice(advice: Advice | null): string | null {
+  if (!advice) return null;
+  if (advice.intensity === 60) return "Easy day: swap this for an easy 20–30 min walk or jog, or rest.";
+  const sleep = advice.noMaxTest ? " Short sleep: no intervals or tempo today." : "";
+  if (advice.intensity === 85) return `A bit off: keep it easy under your HR cap and cut it 10–20% if it feels hard.${sleep}`;
+  return sleep ? sleep.trim() : null;
 }
 
 /**

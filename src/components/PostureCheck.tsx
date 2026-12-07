@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
-import { analyzePosture, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import { analyzePosture, disagreesWithToday, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { suggestFeet } from "../lib/feetLook";
 import { checkDays, compareMoments, compareSummary, compareText, unmeasured, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
@@ -450,6 +450,17 @@ function Result({ stage, onRetake, onNext }: {
       {stage.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
       {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the floor line under your feet.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
+      {(() => {
+        // Same view, same day, very different reading: the setup changed, not the body.
+        const today = localToday();
+        const earlier = state.logs.filter((l) => l.kind === "posture" && l.date === today && l.posture?.view === view && l.posture.findings).map((l) => ({ findings: l.posture!.findings! }));
+        const off = disagreesWithToday(earlier, result.findings);
+        return off.length ? (
+          <p className="banner subtle">
+            This doesn't match your earlier {view} check today ({off.map((o) => `${o.label.toLowerCase()} ${o.before} then ${o.now}`).join("; ")}). Bodies don't change that fast: retake standing on the same spot, same distance, phone level at hip height, and save the one that's set up right.
+          </p>
+        ) : null;
+      })()}
 
       {result.findings.length === 0 ? (
         <div className="actions posture-actions">

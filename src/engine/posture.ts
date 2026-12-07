@@ -528,3 +528,26 @@ export function priorities(results: PostureResult[]): Finding[] {
     .filter((f) => f.severity !== "ok")
     .sort((a, b) => rank[a.severity] - rank[b.severity]);
 }
+
+/**
+ * Repeatability check (audit, Dec 2026): the same view checked again the same day should read about the same.
+ * Returns the findings whose severity differs from an earlier check today by a full step or more (OK vs notable),
+ * e.g. shoulder height 0.5° then 5.2°: that's the setup (distance, stance, phone level), not the body.
+ */
+export function disagreesWithToday(
+  earlier: { findings: { key: string; label: string; severity: Severity; value: string }[] }[],
+  now: { key: string; label: string; severity: Severity; value: string }[]
+): { label: string; before: string; now: string }[] {
+  const rank: Record<Severity, number> = { ok: 0, mild: 1, notable: 2 };
+  const out: { label: string; before: string; now: string }[] = [];
+  for (const f of now) {
+    for (const e of earlier) {
+      const p = e.findings.find((x) => x.key === f.key && x.label === f.label);
+      if (p && Math.abs(rank[p.severity] - rank[f.severity]) >= 2) {
+        out.push({ label: f.label, before: p.value, now: f.value });
+        break;
+      }
+    }
+  }
+  return out;
+}

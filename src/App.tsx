@@ -16,6 +16,7 @@ import { LOCAL_LINE } from "./data/glossary";
 import Today from "./screens/Today";
 import { UpdateBanner, WhatsNew } from "./components/Version";
 import { useAutoBackup } from "./lib/autoBackup";
+import { useStaleWorkouts } from "./lib/staleWorkouts";
 
 type Tab = "today" | "plan" | "fuel" | "progress" | "log";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -46,6 +47,7 @@ function Shell() {
   useGarminSync();
   useSheetSync();
   useAutoBackup();
+  useStaleWorkouts();
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bodyOpen, setBodyOpen] = useState<false | "body" | "posture">(false);

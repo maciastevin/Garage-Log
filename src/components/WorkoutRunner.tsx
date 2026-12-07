@@ -82,7 +82,10 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   };
   const latest = useRef(initial);
   latest.current = w;
+  // Once finished (or discarded), a pending save or retry must not write the workout back as active.
+  const closed = useRef(false);
   function persist(next: Workout) {
+    if (closed.current) return;
     actions
       .saveWorkout(next)
       .then(() => setUnsaved(false))
@@ -94,9 +97,14 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
       });
   }
   useEffect(() => () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
+    // Closing within the debounce flushes the last change instead of dropping it.
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      persist(latest.current);
+    }
     if (retryTimer.current) clearTimeout(retryTimer.current);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const restLeft = rest ? Math.ceil((rest.endAt - now) / 1000) : 0;
   useEffect(() => {
@@ -162,8 +170,15 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     setFinishing(true);
     try {
       if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      if (retryTimer.current) clearTimeout(retryTimer.current);
       setSummary(await actions.finishWorkout(w));
+      closed.current = true;
       setRest(null);
+    } catch (e) {
+      // Finish didn't complete: keep the sets saved (the retry path), so Finish can be tapped again safely.
+      logError("finish workout", e);
+      persist(latest.current);
     } finally {
       setFinishing(false);
     }
@@ -174,6 +189,10 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
       setConfirmDiscard(true);
       return;
     }
+    closed.current = true;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (retryTimer.current) clearTimeout(retryTimer.current);
     await actions.discardWorkout(w.id);
     onClose();
   }

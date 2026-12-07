@@ -6,7 +6,7 @@ import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
 import { logError } from "../lib/errors";
-import { allDoneSets, exerciseRecords, liftResult, newBests, type Workout } from "../engine/workout";
+import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -69,6 +69,7 @@ interface Actions {
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"]; portion?: number }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
+  updateFood(id: string, patch: Partial<Food>): Promise<void>;
   saveGoal(goal: Goal): Promise<void>;
   /** LG-3: edit a strength log's sets and re-run the progression it fed (only allowed when canRerun). */
   editStrengthSets(log: LogEntry, sets: SetResult[]): Promise<string>;
@@ -80,7 +81,8 @@ interface Actions {
   removeExercise(id: string): Promise<void>;
   saveSettings(patch: Partial<Settings>): Promise<void>;
   addRequest(text: string): Promise<void>;
-  replaceAll(state: Partial<AppState>): Promise<void>;
+  /** Restore a backup: adds records that aren't here, keeps the ones that are. Returns how many were added. */
+  replaceAll(state: Partial<AppState>): Promise<number>;
 }
 
 interface Ctx {
@@ -109,6 +111,9 @@ const EMPTY: AppState = {
   garmin: [],
   recovery: [],
 };
+
+/** Log id for one lift of one workout: the same on a retry, so a lift is never logged or progressed twice. */
+export const workoutLiftLogId = (workoutId: string, exerciseId: string) => `l-${workoutId}-${exerciseId}`;
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const [runtime, setRuntime] = useState<Runtime | null>(null);
@@ -242,7 +247,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await guard(need().remove("logs", id));
         // A deleted Garmin run is remembered, so the next sync doesn't bring it back.
         const gIds = log ? garminIdsOf(log) : [];
-        if (gIds.length) await guard(need().set("settings", "app", { ...state.settings, garminDeleted: [...(state.settings.garminDeleted ?? []), ...gIds].slice(-200) }));
+        if (gIds.length)
+          await guard(
+            need().update("settings", "app", (cur) => ({ ...DEFAULT_SETTINGS, ...cur, garminDeleted: [...(((cur?.garminDeleted as string[] | undefined) ?? [])), ...gIds].slice(-200) }))
+          );
         // ...and drops its "<name>: found …" line from the session's results.
         const item = log?.sessionKind === "find" && log.itemId ? state.items.find((i) => i.id === log.itemId) : undefined;
         if (item?.results && log?.exerciseName) {
@@ -259,9 +267,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const old = replaceLogId ? state.logs.find((l) => l.id === replaceLogId) : undefined;
         const prevWeightKg =
           kind !== "find" ? undefined : old ? old.prevWeightKg ?? null : exercise.state.method === "two-set" ? exercise.state.weightKg : null;
-        await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
+        // The log goes first, under an id fixed per workout and lift, so finishing a workout again after a failed
+        // save finds it and never applies progression twice (audit bug C). The exercise state follows.
         await guard(
-          need().set("logs", old?.id ?? newId("l-"), {
+          need().set("logs", old?.id ?? (workoutId ? workoutLiftLogId(workoutId, exercise.id) : newId("l-")), {
             date,
             kind: "strength",
             createdAt: nowIso(),
@@ -281,6 +290,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             note: note?.trim() || undefined,
           })
         );
+        await guard(need().set("exercises", exercise.id, r.exercise as unknown as Record<string, unknown>));
         if (item) {
           // Fixing a find replaces its line (matched on "<name>: found ", so a unit change doesn't matter).
           const results =
@@ -318,6 +328,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+      updateFood: (id, patch) => guard(need().merge("foods", id, patch as Record<string, unknown>)),
 
       saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
       discardWorkout: (id) => guard(need().remove("workouts", id)),
@@ -331,14 +342,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
         let item = original;
         let exercises = state.exercises;
         let logs = state.logs;
+        // Save the sets as they stand first, so nothing ticked in the last second is lost if a later step fails.
+        await guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>));
         for (const b of w.blocks) {
           if (b.type !== "lift") continue;
           const ex = exercises.find((e) => e.id === b.exerciseId);
           const res = liftResult(b);
           if (!ex || !res) continue;
-          const before = exerciseRecords(logs, ex.id);
+          // Finished before (a retry after a failed save): don't progress it again. If the log made it but the
+          // exercise didn't, put the result state on it now.
+          const prior = state.logs.find((l) => l.kind === "strength" && l.workoutId === w.id && l.exerciseId === ex.id);
+          if (prior) {
+            if (prior.resultState && JSON.stringify(ex.state) === JSON.stringify(prior.prevState)) {
+              await guard(need().set("exercises", ex.id, { ...ex, state: prior.resultState } as unknown as Record<string, unknown>));
+            }
+            out.push({ lift: b.name, outcome: prior.outcome ?? "", bests: [] });
+            exercises = exercises.filter((e) => e.id !== ex.id);
+            continue;
+          }
+          const bodyKg = loadsBodyweight(ex) ? latestBodyKg(state.logs) : 0;
+          const before = exerciseRecords(logs, ex.id, bodyKg);
           const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
-          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b) });
+          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b, bodyKg) });
           if (item) {
             const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
             item = { ...item, results: item.results ? `${item.results}\n${line}` : line };
@@ -381,6 +406,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (same) continue;
           await guard(need().set("recovery", d.id, d as unknown as Record<string, unknown>));
           n++;
+          // A readiness check saved before Garmin had last night's sleep gets the hours now (the watch syncs late).
+          if (d.sleepH) {
+            for (const l of state.logs) {
+              if (l.kind !== "readiness" || l.date !== d.date || !l.readiness || l.readiness.sleepH != null) continue;
+              const sleepH = Math.round(d.sleepH * 2) / 2;
+              await guard(need().merge("logs", l.id, { readiness: { ...l.readiness, sleepH, sleepFrom: "garmin" }, title: `${l.title ?? "Readiness"} · ${sleepH} h sleep (from Garmin)`, updatedAt: nowIso() }));
+            }
+          }
         }
         return n;
       },
@@ -422,16 +455,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
 
       markLessonRead: async (lessonId, date, read) => {
-        const learn = state.settings.learn ?? {};
-        const r = { ...(learn.read ?? {}) };
-        const a = { ...(learn.assigned ?? {}) };
-        if (read) {
-          r[lessonId] = date;
-          a[date] = lessonId;
-        } else {
-          delete r[lessonId];
-        }
-        await guard(need().set("settings", "app", { ...state.settings, learn: { read: r, assigned: a } }));
+        await guard(
+          need().update("settings", "app", (cur) => {
+            const learn = ((cur?.learn as Settings["learn"]) ?? {}) as NonNullable<Settings["learn"]>;
+            const r = { ...(learn.read ?? {}) };
+            const a = { ...(learn.assigned ?? {}) };
+            if (read) {
+              r[lessonId] = date;
+              a[date] = lessonId;
+            } else {
+              delete r[lessonId];
+            }
+            return { ...DEFAULT_SETTINGS, ...cur, learn: { read: r, assigned: a } };
+          })
+        );
       },
 
       applySheetChanges: async (changes) => {
@@ -456,22 +493,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
       removeExercise: (id) => guard(need().remove("exercises", id)),
 
       // Whole-document write so a field set to undefined (e.g. drive) is really removed.
-      saveSettings: (patch) => guard(need().set("settings", "app", { ...state.settings, ...patch })),
+      // Read-modify-write on the stored doc, one at a time: two quick changes no longer undo each other.
+      saveSettings: (patch) => guard(need().update("settings", "app", (cur) => ({ ...DEFAULT_SETTINGS, ...cur, ...patch }))),
 
       addRequest: async (text) => {
         await guard(need().set("requests", newId("r-"), { text, status: "open", createdAt: nowIso() }));
         await activity(`Asked Claude: ${text.slice(0, 80)}`);
       },
 
+      // Restore adds what's missing and keeps what's here: an older backup's exercise states or settings must not
+      // roll progression back under newer logs (audit, Dec 2026). Returns how many records were added.
       replaceAll: async (incoming) => {
         const bk = need();
+        let added = 0;
         for (const c of COLLECTIONS) {
           const list = c === "settings" ? (incoming.settings ? [incoming.settings] : []) : ((incoming[c] ?? []) as { id: string }[]);
-          for (const row of list) await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
+          const have = new Set((rows[c] ?? []).map((r) => r.id));
+          for (const row of list) {
+            if (have.has(row.id)) continue;
+            await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
+            added++;
+          }
         }
+        return added;
       },
     };
-  }, [runtime, guard, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin, state.recovery]);
+  }, [runtime, guard, rows, state.logs, state.settings, state.exercises, state.items, state.foods, state.workouts, state.garmin, state.recovery]);
   actionsRef.current = actions;
 
   const loading = !runtime || confirmed.size < COLLECTIONS.length && !stale && !error && Object.keys(rows).length < COLLECTIONS.length;

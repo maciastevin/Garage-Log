@@ -15,6 +15,11 @@ export interface Backend {
   /** Merge fields into a document, creating it if missing. */
   merge(collection: CollectionName, id: string, data: Record<string, unknown>): Promise<void>;
   remove(collection: CollectionName, id: string): Promise<void>;
+  /**
+   * Read the document, change it and write it back, one at a time per document. Used where two quick writes
+   * from stale copies would overwrite each other (settings). Fields left undefined are removed.
+   */
+  update(collection: CollectionName, id: string, fn: (current: Record<string, unknown> | undefined) => Record<string, unknown>): Promise<void>;
 }
 
 // ---------- minimal typing of the artifact runtime ----------
@@ -63,14 +68,15 @@ function clean(data: Record<string, unknown>): Record<string, unknown> {
 
 export function cloudBackend(db: ArtifactDb): Backend {
   const serial = queue();
+  // A dropped connection gets three more tries over about 15 s (it used to get one after a second).
   const withRetry = async (fn: () => Promise<void>) => {
-    try {
-      await fn();
-    } catch (e) {
-      if ((e as DbError)?.code === "unavailable") {
-        await new Promise((r) => setTimeout(r, 400 + Math.random() * 600));
-        await fn();
-      } else throw e;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await fn();
+      } catch (e) {
+        if ((e as DbError)?.code !== "unavailable" || attempt >= 3) throw e;
+        await new Promise((r) => setTimeout(r, [1000, 4000, 10_000][attempt] + Math.random() * 500));
+      }
     }
   };
   return {
@@ -100,6 +106,15 @@ export function cloudBackend(db: ArtifactDb): Backend {
     },
     remove(collection, id) {
       return serial(`${collection}/${id}`, () => withRetry(() => db.collection(collection).doc(id).delete()));
+    },
+    update(collection, id, fn) {
+      return serial(`${collection}/${id}`, () =>
+        withRetry(async () => {
+          const ref = db.collection(collection).doc(id);
+          const snap = await ref.get();
+          await ref.set(clean(fn(snap.exists ? snap.data() : undefined)));
+        })
+      );
     },
   };
 }
@@ -134,11 +149,8 @@ export function localBackend(): Backend {
     }
   };
   const write = (c: CollectionName, map: Record<string, Row>) => {
-    try {
-      localStorage.setItem(LOCAL_PREFIX + c, JSON.stringify(map));
-    } catch {
-      /* quota or private mode */
-    }
+    // A failed write (quota, private mode) throws, so the screen shows the error instead of looking saved.
+    localStorage.setItem(LOCAL_PREFIX + c, JSON.stringify(map));
     const rows = Object.values(map);
     listeners.get(c)?.forEach((fn) => fn(rows, true));
   };
@@ -172,6 +184,11 @@ export function localBackend(): Backend {
     async remove(collection, id) {
       const map = read(collection);
       delete map[id];
+      write(collection, map);
+    },
+    async update(collection, id, fn) {
+      const map = read(collection);
+      map[id] = { ...(clean(fn(map[id])) as Row), id };
       write(collection, map);
     },
   };
@@ -214,16 +231,30 @@ async function waitForClaude(ms: number): Promise<Window["claude"] | undefined> 
   return window.claude;
 }
 
+const TIMED_OUT = Symbol("timed out");
+
+/** Resolves to the value, or TIMED_OUT if it takes longer than `ms` (the promise keeps running). */
+function within<T>(p: Promise<T>, ms: number): Promise<T | typeof TIMED_OUT> {
+  return Promise.race([p, new Promise<typeof TIMED_OUT>((r) => setTimeout(() => r(TIMED_OUT), ms))]);
+}
+
+const isLocalDev = () => typeof location !== "undefined" && /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/.test(location.hostname);
+
 export async function connect(): Promise<Runtime> {
-  const claude = await waitForClaude(1500);
+  // Only `npm run dev` on this machine runs without Claude; hosted, a slow start waits instead of going local.
+  const claude = await waitForClaude(isLocalDev() ? 1500 : 15_000);
   if (!claude) return { backend: localBackend(), mcp: null, user: null, localReason: "dev" };
 
-  const [db, mcp, user, sample] = await Promise.all([
-    withTimeout(claude.use("db").catch(() => null), 10_000),
+  const dbP = claude.use("db").catch(() => null);
+  const [first, mcp, user, sample] = await Promise.all([
+    within(dbP, 10_000),
     withTimeout(claude.use("mcp").catch(() => null), 10_000),
     withTimeout(claude.use("user").catch(() => null), 10_000),
     withTimeout(claude.use("sample").catch(() => null), 10_000),
   ]);
+  // A slow database is not a missing one: keep waiting (the app says "Still loading") rather than switching to
+  // phone-only storage, where logs would never reach Claude, the laptop or the Sheet (audit, Dec 2026).
+  const db = first === TIMED_OUT ? await dbP : first;
   if (!db) {
     return {
       backend: localBackend(),

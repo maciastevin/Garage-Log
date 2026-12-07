@@ -111,6 +111,16 @@ describe("2-Set Method", () => {
   it("keeps the weight on a miss", () => {
     expect(progressTwoSet(ts, false, [{ reps: 10 }, { reps: 14 }]).state.weightKg).toBe(20);
   });
+
+  it("progresses from the weight set 1 was actually lifted at", () => {
+    const st = { ...ts, weightKg: 100, incrementKg: 2.5 };
+    // Lighter than prescribed and both targets hit: no step up, the prescription stays.
+    expect(progressTwoSet(st, false, [{ reps: 10, weightKg: 80 }, { reps: 15, weightKg: 62 }])).toEqual({ state: st, outcome: "repeat" });
+    // Heavier than prescribed: the next step counts from what was lifted.
+    expect(progressTwoSet(st, false, [{ reps: 10, weightKg: 110 }, { reps: 15, weightKg: 85 }]).state.weightKg).toBe(112.5);
+    // The runner shows the prescription rounded to a plate (100 kg shown as 99.79 = 220 lb): that is "as prescribed".
+    expect(progressTwoSet(st, false, [{ reps: 10, weightKg: 99.79 }, { reps: 15, weightKg: 77.11 }]).state.weightKg).toBe(102.5);
+  });
 });
 
 describe("warm-ups", () => {

@@ -166,6 +166,8 @@ export interface LogEntry {
   estimate?: { by: "claude"; status: "pending" | "confirmed" };
   /** Meal: share of the serving as estimated or logged (0.5 = ate half). The numbers are already scaled. */
   portion?: number;
+  /** Meal: the numbers for one full serving, kept when a portion is set so changing it never compounds rounding. */
+  serving?: { kcal: number; proteinG: number; carbsG?: number; fatG?: number };
   /** Posture check: measurements only. The photo itself is never saved or uploaded. */
   posture?: {
     view: "front" | "back" | "side" | "feet";
@@ -198,6 +200,8 @@ export interface Food {
   fatG?: number;
   uses?: number;
   lastUsedAt?: string;
+  /** When its numbers were last confirmed against a conflicting meal; earlier conflicts stop showing. */
+  confirmedAt?: string;
 }
 
 export interface Settings {

@@ -69,6 +69,7 @@ interface Actions {
   /** Log a meal (FU-2). `saveAs` also keeps it as a saved food; `fromFoodId` bumps that food's use count. */
   logMeal(meal: { date: string; title: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; time?: string; estimate?: LogEntry["estimate"]; portion?: number }, opts?: { saveAs?: boolean; fromFoodId?: string }): Promise<void>;
   removeFood(id: string): Promise<void>;
+  updateFood(id: string, patch: Partial<Food>): Promise<void>;
   saveGoal(goal: Goal): Promise<void>;
   /** LG-3: edit a strength log's sets and re-run the progression it fed (only allowed when canRerun). */
   editStrengthSets(log: LogEntry, sets: SetResult[]): Promise<string>;
@@ -327,6 +328,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
       removeFood: (id) => guard(need().remove("foods", id)),
+      updateFood: (id, patch) => guard(need().merge("foods", id, patch as Record<string, unknown>)),
 
       saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
       discardWorkout: (id) => guard(need().remove("workouts", id)),

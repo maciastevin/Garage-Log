@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Food, LogEntry } from "../data/model";
-import { averageIntake, dayTotals, macroGoalCheck, portionLabel, scaleMeal, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
+import { averageIntake, calorieConflicts, mealAtPortion, rebalanceMacros, dayTotals, macroGoalCheck, portionLabel, scaleMeal, mealFields, mealSlot, likelyDuplicates, mealsBySlot, mealsOn, rankFoods, yesterdaysSlots } from "./fuel";
 
 const meal = (date: string, title: string, kcal: number, proteinG: number, time?: string): LogEntry => ({
   id: `${date}-${title}`,
@@ -134,5 +134,27 @@ describe("scaleMeal", () => {
     expect(portionLabel(1)).toBeNull();
     expect(portionLabel(0.5)).toBe("½ serving");
     expect(portionLabel(2)).toBe("2 servings");
+  });
+});
+
+describe("audit fixes (Dec 2026)", () => {
+  it("changing a portion back and forth doesn't drift", () => {
+    const m = { kcal: 130, proteinG: 3, carbsG: 22, fatG: 4 };
+    const q = mealAtPortion(m, 0.25);
+    const back = mealAtPortion(q, 1);
+    expect({ kcal: back.kcal, proteinG: back.proteinG, carbsG: back.carbsG, fatG: back.fatG }).toEqual(m);
+    expect(mealAtPortion(q, 2).kcal).toBe(260);
+  });
+  it("moves carbs (or fat) with the calorie goal", () => {
+    expect(rebalanceMacros({ kcal: 1800, carbsG: 140, fatG: 100 }, 1600)).toEqual({ carbsG: 90 });
+    expect(rebalanceMacros({ kcal: 1800, fatG: 60 }, 1890)).toEqual({ fatG: 70 });
+    expect(rebalanceMacros({ kcal: 1800 }, 1600)).toEqual({});
+  });
+  it("finds a saved food logged at clearly different calories", () => {
+    const food = { id: "f", name: "Crunchmaster multi-seed crackers (1 serving, 14 crackers)", kcal: 260, proteinG: 6 };
+    const meal = { id: "m", kind: "meal", source: "app", date: "2026-12-04", createdAt: "2026-12-04T16:54:00Z", title: "Crunchmaster multi-seed crackers (14 crackers, 1 serving)", kcal: 130, proteinG: 3 } as LogEntry;
+    expect(calorieConflicts([meal], [food], "2026-12-06")).toHaveLength(1);
+    expect(calorieConflicts([meal], [{ ...food, confirmedAt: "2026-12-05T00:00:00Z" }], "2026-12-06")).toHaveLength(0);
+    expect(calorieConflicts([{ ...meal, kcal: 250 }], [food], "2026-12-06")).toHaveLength(0);
   });
 });

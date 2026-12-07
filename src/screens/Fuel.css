@@ -54,3 +54,4 @@
 .portion-picker .chip { flex: 1; min-width: 44px; padding: 0 6px; font-weight: 700; }
 .meal-actions { display: flex; gap: 4px; align-items: center; }
 .meal-amount { grid-column: 1 / -1; }
+.macro-warn { margin: 8px 0 0; }

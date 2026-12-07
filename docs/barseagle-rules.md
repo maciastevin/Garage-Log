@@ -71,7 +71,9 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
 - Food targets (app rule): calories and protein, plus optional carbs and fat goals in grams. Fuel draws a bar for each goal that's set; a blank goal is just tracked. The targets calculator fills carbs and fat too (fat 0.3 g per lb of body weight, carbs the calories left after protein and fat). Settings warns, without blocking, when protein × 4 + carbs × 4 + fat × 9 is more than 5% over the calorie goal (`macroGoalCheck`).
 
-- Portions (app rule): Claude's meal estimate and every logged meal take "How much did you eat?" ¼, ½, ¾, 1, 1½ or 2 servings. Calories, protein, carbs and fat scale from the full serving (`scaleMeal`, whole kcal and grams) and the meal keeps its `portion`, so changing ½ to 1½ later scales from the original serving, not from the half.
+- Portions (app rule): Claude's meal estimate and every logged meal take "How much did you eat?" ¼, ½, ¾, 1, 1½ or 2 servings. Calories, protein, carbs and fat scale from the full serving (`scaleMeal`, whole kcal and grams) and the meal keeps its `portion`, so changing ½ to 1½ later scales from the original serving, not from the half. The full-serving numbers are stored with the meal (`serving`, `mealAtPortion`), so ¼ and back to 1 gives the original numbers (fixed Dec 2026: it rescaled already-rounded numbers and drifted, 3 g protein became 4).
+- Macro goals (app rule, Dec 2026): if protein, carb and fat goals add up to more than the calorie goal (over 5%), Fuel says so with a link to rework targets. When the weekly check-in moves calories, carbs move by the same calories (fat if there's no carb goal); protein stays.
+- Same food, different calories (app rule, Dec 2026): a saved food whose name (same words, any order) matches a meal logged in the last 30 days at over 20% different calories shows a card on Fuel to keep the saved number or take the meal's; the choice is remembered (`confirmedAt`).
 
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.

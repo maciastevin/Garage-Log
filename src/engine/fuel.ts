@@ -172,3 +172,59 @@ export function scaleMeal(m: MealNumbers, from: number, to: number): MealNumbers
   const r = (v: number | undefined) => (v == null ? undefined : Math.round(v * f));
   return { kcal: Math.round(m.kcal * f), proteinG: Math.round(m.proteinG * f), carbsG: r(m.carbsG), fatG: r(m.fatG) };
 }
+
+/**
+ * A logged meal at a new portion (audit, Dec 2026): scales from the stored full serving, so ¼ then back to 1 gives
+ * the original numbers again. Meals logged before `serving` existed derive it once from their numbers.
+ */
+export function mealAtPortion(m: { kcal?: number; proteinG?: number; carbsG?: number; fatG?: number; portion?: number; serving?: MealNumbers }, to: number): MealNumbers & { portion: number; serving: MealNumbers } {
+  const from = m.portion ?? 1;
+  const serving: MealNumbers = m.serving ?? (() => {
+    const f = 1 / (from > 0 ? from : 1);
+    const r = (v: number | undefined) => (v == null ? undefined : Math.round(v * f * 10) / 10);
+    return { kcal: Math.round((m.kcal ?? 0) * f * 10) / 10, proteinG: r(m.proteinG ?? 0)!, carbsG: r(m.carbsG), fatG: r(m.fatG) };
+  })();
+  return { ...scaleMeal(serving, 1, to), portion: to, serving };
+}
+
+/**
+ * When the calorie goal moves (weekly check-in), move carbs by the same calories so the macro goals still add up;
+ * fat takes it if there's no carb goal. Protein stays. Returns only the fields that change.
+ */
+export function rebalanceMacros(t: { kcal?: number; carbsG?: number; fatG?: number }, newKcal: number): { carbsG?: number; fatG?: number } {
+  const delta = newKcal - (t.kcal ?? newKcal);
+  if (!delta) return {};
+  if (t.carbsG != null) return { carbsG: Math.max(0, Math.round(t.carbsG + delta / 4)) };
+  if (t.fatG != null) return { fatG: Math.max(0, Math.round(t.fatG + delta / 9)) };
+  return {};
+}
+
+/** Same words in any order, no punctuation: "Crackers (1 serving, 14 crackers)" = "Crackers (14 crackers, 1 serving)". */
+export function foodKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9.]+/g, " ").trim().split(/\s+/).sort().join(" ");
+}
+
+export interface CalorieConflict {
+  food: Food;
+  /** Other values logged for the same food in the last 30 days, newest first. */
+  others: { kcal: number; date: string; meal: LogEntry }[];
+}
+
+/**
+ * A saved food whose name matches meals logged at clearly different calories (over 20% apart) since it was last
+ * confirmed: one of them is wrong, and every quick-add repeats it (crackers at 130 and 260 kcal, Dec 2026).
+ */
+export function calorieConflicts(logs: LogEntry[], foods: Food[], today: string): CalorieConflict[] {
+  const since = addDays(today, -30);
+  const out: CalorieConflict[] = [];
+  for (const f of foods) {
+    const key = foodKey(f.name);
+    const others = logs
+      .filter((l) => l.kind === "meal" && l.kcal && l.date >= since && (!f.confirmedAt || l.createdAt > f.confirmedAt) && foodKey(l.title ?? "") === key && (l.portion ?? 1) === 1)
+      .filter((l) => Math.abs((l.kcal as number) - f.kcal) > Math.max(f.kcal, l.kcal as number) * 0.2)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .map((l) => ({ kcal: l.kcal as number, date: l.date, meal: l }));
+    if (others.length) out.push({ food: f, others });
+  }
+  return out;
+}

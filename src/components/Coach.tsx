@@ -14,6 +14,7 @@ import { mileageRamp } from "../engine/runs";
 import { recoveryNote, sleepChip } from "../engine/recovery";
 import { missedSessions, shiftFromMissed } from "../engine/week";
 import { kgToLiftUnit, liftToKg, showDistance, formatNum } from "../lib/units";
+import { rebalanceMacros } from "../engine/fuel";
 import "./Coach.css";
 
 /** Coaching cards (audit R2–R6, R10): readiness, easy mode, back on track, weekly check-in, load, benchmarks. */
@@ -254,7 +255,9 @@ export function CheckInCard({ today }: { today: string }) {
     setBusy(true);
     try {
       if (decision === "accept" && c.proposedKcal != null) {
-        await actions.saveSettings({ targets: { ...state.settings.targets, kcal: c.proposedKcal } });
+        // Carbs (or fat) move by the same calories, so the macro goals still add up to the new calorie goal.
+        const t = state.settings.targets ?? {};
+        await actions.saveSettings({ targets: { ...t, ...rebalanceMacros(t, c.proposedKcal), kcal: c.proposedKcal } });
       }
       if (decision === "claude") {
         await actions.addRequest(`Weekly check-in (week of ${weekOf}): ${summary}. ${c.reason} Please look at my logs and set next week's calories and training.`);

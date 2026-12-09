@@ -115,10 +115,13 @@ export function qualityHeadlines(logs: LogEntry[], exercises: Exercise[], today:
                 : "",
       label: pull?.state.method === "two-set" ? "method unlocked" : "pull-up / dip max · goal 15 / 20",
     },
+    { quality: "hypertrophy", value: "", label: "muscle index · tested from Block 2" },
     { quality: "gymnastics", value: step ? STEP_NAME[step.toLowerCase()] ?? step : "", label: step === "test" ? "pull-up step: set at your test" : "pull-up step" },
     { quality: "mobility", value: `${mobilityDays}/7 days`, label: "mobility days this week" },
     { quality: "power", value: "", label: "not in this block" },
     { quality: "speed", value: bestPace ? `${pace(bestPace)}/mi` : "", label: "best pace · 4 wk" },
+    { quality: "agility", value: "", label: "5-10-5 shuttle · tested from Block 2" },
+    { quality: "anaerobic", value: "", label: "60 s all-out · tested from Block 2" },
     { quality: "cardio", value: weekRunMin ? `${Math.round(weekRunMin)} min` : "", label: "running this week" },
     { quality: "endurance", value: longest ? `${Math.round(longest * 10) / 10} mi` : "", label: "longest run · 4 wk" },
   ];

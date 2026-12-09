@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-three-new-qualities",
+    date: "2026-12-09",
+    title: "Three new training qualities",
+    items: [
+      "Agility (changing momentum), Muscle size and Anaerobic (all-out 30–60 s efforts) join the other seven tags.",
+      "They show on Progress now and get their first tests in Block 2: a 5-10-5 shuttle, a muscle index from the scale, and a 60-second all-out effort.",
+    ],
+  },
+  {
     id: "2026-12-09-lighter-sessions",
     date: "2026-12-09",
     title: "Lighter sessions, any day",

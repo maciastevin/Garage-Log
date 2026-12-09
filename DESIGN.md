@@ -53,9 +53,17 @@
 
 Use these only for tags, balance-bar segments and chart series that mean that quality. They are not general-purpose colours.
 
-| Strength | Gymnastics | Mobility | Power | Speed | Cardio | Endurance |
-|---|---|---|---|---|---|---|
-| `--q-strength #E0B18A` | `--q-gymnastics #C2A8EE` | `--q-mobility #74D3C3` | `--q-power #F29BBB` | `--q-speed #B4DC7C` | `--q-cardio #F08A8A` | `--q-endurance #7FB3E3` |
+Ten qualities (Dec 9, 2026: agility, muscle size and anaerobic added; see the Training Philosophy and Testing doc). The tag text comes from `QUALITY_LABEL` (hypertrophy reads "muscle size").
+
+| Strength | Muscle size | Gymnastics | Mobility | Power |
+|---|---|---|---|---|
+| `--q-strength #E0B18A` | `--q-hypertrophy #D9A3E6` | `--q-gymnastics #C2A8EE` | `--q-mobility #74D3C3` | `--q-power #F29BBB` |
+
+| Speed | Agility | Anaerobic | Cardio | Endurance |
+|---|---|---|---|---|
+| `--q-speed #B4DC7C` | `--q-agility #E3E07A` | `--q-anaerobic #F5A66B` | `--q-cardio #F08A8A` | `--q-endurance #7FB3E3` |
+
+Cardio = aerobic capacity (VO2 max); Endurance = muscular endurance and long steady efforts. Daylight uses darker values for all ten (≥4.8:1 on its surfaces).
 
 Endurance blue also serves as the **second data series** and **targets/projections** (`.target-line`, `.projection`, protein meter). Chalk is the first series. Chart code must read these tokens, not copy hex (`Charts.tsx SERIES`).
 

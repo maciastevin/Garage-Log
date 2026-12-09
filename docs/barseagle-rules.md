@@ -35,7 +35,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - ≤ 6 h sleep → no intense skill session; the app keeps a max test on the plan but says to move it to a better-rested day, and treats the day as 85%.
 - Pain or a "weird" feeling after the warm-up: fine once warm → −5 kg; last warm-up set felt off → −10 kg; bad → −15–20 kg (the app takes 15). Train lighter, don't skip; stop a lift where pain goes above 3/10.
 - Slightly off and a pain cut on the same day stack: the working weight is first 10% lighter (85% day), then the pain cut comes off that (fixed Dec 2026: before, the pain cut replaced the 85% and could make the lift heavier than "slightly off" alone).
-- "Not feeling 100%" mode (3, 7 or 14 days): with no check that day, the day counts as wiped; with a check, at most 85% and no max tests.
+- Lighter sessions (was "Not feeling 100%" mode; today only, 3, 7 or 14 days; reason sick, run down, labs or doctor, niggle or injury, busy): with no check that day, the day counts as wiped (deload); with a check, at most 85% and no max tests. Started from Today ("Take it easy today"), Settings → Training → Lighter sessions, or a lighter readiness check; ended any time with End now. App-only addition (Dec 2026), not from the program.
 - A lighter lift is logged as kind `light`: the working weight never moves on a lighter day, and the lift card and summary say why.
 
 - Garmin recovery (when the connector sends it): last night's sleep prefills the check's sleep chip (<5.5 h → ≤5, <6.5 → 6, <7.5 → 7, else 8+). HRV status LOW / POOR / UNBALANCED, or a resting heart rate 5+ above the previous 7 days' average, adds a line suggesting "Slightly off". Advice only; Tevin's answers decide the day. (`src/engine/recovery.ts`.)

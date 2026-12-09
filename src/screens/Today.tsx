@@ -132,7 +132,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {date === today && <GarminFresh date={date} />}
       {date === today && <IfThenLine today={today} />}
 
-      <EasyModeBanner date={date} />
+      <EasyModeBanner date={date} today={today} />
       {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
       {date === today && readinessFocus && <ReadinessCard date={date} focus={readinessFocus} />}
 

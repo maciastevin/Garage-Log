@@ -229,7 +229,7 @@ export interface Settings {
   /** R8: height in inches, for the waist/neck body-fat estimate. */
   heightIn?: number;
   /** R10: "Not feeling 100%" mode, dates inclusive. */
-  easyMode?: { from: string; until: string; reason: "sick" | "run-down" | "injury" | "busy" };
+  easyMode?: { from: string; until: string; reason: "sick" | "run-down" | "injury" | "busy" | "medical" };
   sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
 }
 

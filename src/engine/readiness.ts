@@ -75,6 +75,20 @@ export function easyModeOn(settings: Settings, date: string): Settings["easyMode
   return m && date >= m.from && date <= m.until ? m : undefined;
 }
 
+export const EASY_REASON_TEXT: Record<NonNullable<Settings["easyMode"]>["reason"], string> = {
+  sick: "sick",
+  "run-down": "run down",
+  injury: "niggle or injury",
+  busy: "busy stretch",
+  medical: "labs or doctor",
+};
+
+/** One line for an active lighter-sessions stretch, e.g. "Lighter sessions today · labs or doctor". */
+export function easyModeLine(m: NonNullable<Settings["easyMode"]>, date: string, untilText: string): string {
+  const when = m.until === date ? "today" : `until ${untilText}`;
+  return `Lighter sessions ${when} · ${EASY_REASON_TEXT[m.reason] ?? m.reason}`;
+}
+
 /** Advice for a day: the check if done, else easy mode's default (fatigued), else nothing. */
 export function adviceForDay(logs: LogEntry[], settings: Settings, date: string): Advice | null {
   const r = readinessOn(logs, date)?.readiness;
@@ -82,9 +96,9 @@ export function adviceForDay(logs: LogEntry[], settings: Settings, date: string)
   if (!r && !easy) return null;
   const a = adviceFor(r ?? { feel: "fatigued", pain: "none" });
   if (easy && a.intensity === 100) {
-    return { ...a, intensity: 85, noMaxTest: true, reasons: [`Not-feeling-100% mode until ${easy.until}: lighter sessions, no max tests.`, ...a.reasons], headline: "Train, a bit lighter." };
+    return { ...a, intensity: 85, noMaxTest: true, reasons: [`Lighter sessions${easy.until === date ? " today" : ` until ${easy.until}`}: no max tests.`, ...a.reasons], headline: "Train, a bit lighter." };
   }
-  if (easy && !r) return { ...a, reasons: [`Not-feeling-100% mode until ${easy.until}.`, ...a.reasons] };
+  if (easy && !r) return { ...a, reasons: [`Lighter sessions${easy.until === date ? " today" : ` until ${easy.until}`}.`, ...a.reasons] };
   return a;
 }
 

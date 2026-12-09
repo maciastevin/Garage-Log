@@ -5,7 +5,7 @@ import { bodyFatCheck, navyBodyFat } from "./body";
 import { checkinDue, weeklyCheckIn } from "./checkin";
 import { addDays } from "./dates";
 import { loadCheck, sessions } from "./load";
-import { adviceFor, adviceForDay, applyAdvice, deloadRest, runAdvice, setOneWentBadly } from "./readiness";
+import { adviceFor, adviceForDay, easyModeLine, applyAdvice, deloadRest, runAdvice, setOneWentBadly } from "./readiness";
 import { isEasyRun, mileageRamp, runCheck, runTarget } from "./runs";
 import { applyStrength } from "./session";
 import { stallFor } from "./stalls";
@@ -83,6 +83,15 @@ describe("readiness (Barseagle pain and sleep rules)", () => {
     expect(adviceForDay([], s, "2026-12-09")).toBeNull();
     const checked = [log({ date: "2026-12-07", kind: "readiness", readiness: { feel: "good", pain: "none", sleepH: 8 } })];
     expect(adviceForDay(checked, s, "2026-12-07")).toMatchObject({ intensity: 85, noMaxTest: true });
+  });
+
+  it("lighter sessions can run for today only, with a plain line", () => {
+    const m = { from: "2026-12-09", until: "2026-12-09", reason: "medical" as const };
+    const s: Settings = { ...DEFAULT_SETTINGS, easyMode: m };
+    expect(adviceForDay([], s, "2026-12-09")?.intensity).toBe(60);
+    expect(adviceForDay([], s, "2026-12-10")).toBeNull();
+    expect(easyModeLine(m, "2026-12-09", "Wed Dec 9")).toBe("Lighter sessions today · labs or doctor");
+    expect(easyModeLine({ ...m, until: "2026-12-11" }, "2026-12-09", "Fri Dec 11")).toBe("Lighter sessions until Fri Dec 11 · labs or doctor");
   });
 
   it("deloads the rest of a lift when set 1 goes badly (3+ under target)", () => {

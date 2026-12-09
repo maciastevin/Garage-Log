@@ -65,3 +65,6 @@
 .checkin-ifthen span { font-size: var(--fs-sm); color: var(--text-2); }
 .if-then-line { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--line); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; font-size: var(--fs-body-sm); }
 .if-then-line .tile-label { display: block; margin-bottom: 2px; }
+
+/* "Take it easy today" on Today: a quiet start for lighter sessions (Settings → Training has the same). */
+.easy-start { align-self: flex-start; min-height: 44px; }

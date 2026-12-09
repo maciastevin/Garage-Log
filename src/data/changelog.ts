@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-lighter-sessions",
+    date: "2026-12-09",
+    title: "Lighter sessions, any day",
+    items: [
+      "Need an easy day (labs, sick, run down)? Tap Take it easy today on Today, or go to Settings → Training → Lighter sessions.",
+      "Pick today only, 3 days, 1 week or 2 weeks. Lifts deload, Bodyweight sets get fewer reps, max tests wait and runs stay easy. End now turns it off.",
+    ],
+  },
+  {
     id: "2026-12-07-finisher-sets",
     date: "2026-12-07",
     title: "Log your finishers set by set",

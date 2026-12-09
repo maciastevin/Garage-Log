@@ -9,7 +9,7 @@ import { checkinDue, weeklyCheckIn } from "../engine/checkin";
 import { addDays, formatDay } from "../engine/dates";
 import { latestIfThen, weekOnPlan, weekTally } from "../engine/habit";
 import { loadCheck } from "../engine/load";
-import { adviceFor, easyModeOn, painPattern, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
+import { adviceFor, easyModeLine, easyModeOn, painPattern, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { mileageRamp } from "../engine/runs";
 import { recoveryNote, sleepChip } from "../engine/recovery";
 import { missedSessions, shiftFromMissed } from "../engine/week";
@@ -73,7 +73,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
           return p ? <p className="coach-why warn-text">{p}</p> : null;
         })()}
         {a.intensity < 100 && !easyModeOn(state.settings, date) && (
-          <button className="link-btn" onClick={() => setEasy(true)}>Not feeling 100% for a few days?</button>
+          <button className="link-btn" onClick={() => setEasy(true)}>Lighter sessions for a few days?</button>
         )}
         {easy && <EasyModeSheet date={date} onClose={() => setEasy(false)} />}
       </article>
@@ -140,13 +140,14 @@ function GarminLine({ note }: { note: NonNullable<ReturnType<typeof recoveryNote
   );
 }
 
-const EASY_REASONS: [NonNullable<Settings["easyMode"]>["reason"], string][] = [["sick", "Sick"], ["run-down", "Run down"], ["injury", "Niggle or injury"], ["busy", "Busy stretch"]];
+const EASY_REASONS: [NonNullable<Settings["easyMode"]>["reason"], string][] = [["run-down", "Run down"], ["sick", "Sick"], ["medical", "Labs or doctor"], ["injury", "Niggle or injury"], ["busy", "Busy stretch"]];
+const EASY_DAYS: [number, string][] = [[1, "Today"], [3, "3 days"], [7, "1 week"], [14, "2 weeks"]];
 
-/** R10: lighter sessions and no max tests for 3–14 days. */
-export function EasyModeSheet({ date, onClose }: { date: string; onClose: () => void }) {
+/** R10: lighter sessions and no max tests for today or up to 14 days. */
+export function EasyModeSheet({ date, onClose, defaultDays = 3 }: { date: string; onClose: () => void; defaultDays?: number }) {
   const { actions } = useData();
   const [reason, setReason] = useState<NonNullable<Settings["easyMode"]>["reason"]>("run-down");
-  const [days, setDays] = useState(3);
+  const [days, setDays] = useState(defaultDays);
   const [busy, setBusy] = useState(false);
   async function start() {
     setBusy(true);
@@ -158,25 +159,34 @@ export function EasyModeSheet({ date, onClose }: { date: string; onClose: () => 
     }
   }
   return (
-    <div className="coach-sheet" role="group" aria-label="Not feeling 100%">
+    <div className="coach-sheet" role="group" aria-label="Lighter sessions">
       <p className="coach-why">Sessions stay on the plan but run lighter (2-Set lifts become deloads), max tests wait, runs stay easy. Train lighter; don't skip.</p>
       <Chips label="Why" options={EASY_REASONS} value={reason} onPick={setReason} />
-      <Chips label="For" options={[[3, "3 days"], [7, "1 week"], [14, "2 weeks"]]} value={days} onPick={setDays} />
+      <Chips label="For" options={EASY_DAYS} value={days} onPick={setDays} />
       <div className="actions">
-        <button disabled={busy} onClick={start}>Start</button>
+        <button disabled={busy} onClick={start}>Start lighter sessions</button>
         <button className="link-btn" onClick={onClose}>Cancel</button>
       </div>
     </div>
   );
 }
 
-export function EasyModeBanner({ date }: { date: string }) {
+/** Today: the active stretch with End now, or (today only) a quiet way to start one. */
+export function EasyModeBanner({ date, today }: { date: string; today?: string }) {
   const { state, actions } = useData();
+  const [open, setOpen] = useState(false);
   const m = easyModeOn(state.settings, date);
-  if (!m) return null;
+  if (!m) {
+    if (date !== today) return null;
+    return open ? (
+      <EasyModeSheet date={date} defaultDays={1} onClose={() => setOpen(false)} />
+    ) : (
+      <button className="link-btn easy-start" onClick={() => setOpen(true)}>Take it easy today</button>
+    );
+  }
   return (
     <div className="coach-banner" role="status">
-      <span>Not feeling 100% · lighter sessions until {formatDay(m.until, false)}</span>
+      <span>{easyModeLine(m, date, formatDay(m.until, false))}</span>
       <button className="link-btn" onClick={() => actions.saveSettings({ easyMode: undefined })}>End now</button>
     </div>
   );

@@ -22,6 +22,8 @@ import { macroGoalCheck } from "../engine/fuel";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 import { DataCheckSection, ProblemsSection } from "../components/Health";
 import { AboutSection } from "../components/Version";
+import { EasyModeSheet } from "../components/Coach";
+import { easyModeLine, easyModeOn } from "../engine/readiness";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
@@ -73,7 +75,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <AppearanceSection />
         </Group>
 
-        <Group title="Training" hint="Rest beep, run heart rate, goals, exercises and level">
+        <Group title="Training" hint="Rest beep, run heart rate, lighter sessions, goals, exercises">
         <article className="card">
           <label className="toggle">
             <input type="checkbox" checked={s.restSound} onChange={(e) => actions.saveSettings({ restSound: e.target.checked })} />
@@ -100,6 +102,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           <p className="muted">Easy, long and zone 2 runs show this cap, and a run's average heart rate is checked against it. A common start: 180 minus your age, or a lab or Garmin zone 2 top.</p>
         </article>
 
+        <EasyModeSection />
         <GoalsSection />
         <ExercisesSection />
         </Group>
@@ -159,6 +162,29 @@ function VariantPicker({ ex, onSave }: { ex: Exercise; onSave: (e: Exercise) => 
 }
 
 /** ST-2: add, change and retire goals (PR-4 shows the active ones). */
+function EasyModeSection() {
+  const { state, actions } = useData();
+  const today = localToday();
+  const m = easyModeOn(state.settings, today);
+  const [open, setOpen] = useState(false);
+  return (
+    <article className="card">
+      <h2>Lighter sessions</h2>
+      <p className="muted">For a sick day, labs, a niggle or a busy stretch: sessions stay on the plan but run lighter (2-Set lifts deload, Bodyweight sets get fewer reps), max tests wait and runs stay easy.</p>
+      {m ? (
+        <div className="actions">
+          <p>{easyModeLine(m, today, formatDay(m.until, false))}</p>
+          <button className="link-btn" onClick={() => actions.saveSettings({ easyMode: undefined })}>End now</button>
+        </div>
+      ) : open ? (
+        <EasyModeSheet date={today} defaultDays={1} onClose={() => setOpen(false)} />
+      ) : (
+        <button onClick={() => setOpen(true)}>Start lighter sessions</button>
+      )}
+    </article>
+  );
+}
+
 function GoalsSection() {
   const { state, actions } = useData();
   const [adding, setAdding] = useState(false);

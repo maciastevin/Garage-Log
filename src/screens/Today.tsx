@@ -6,6 +6,7 @@ import { CameraIcon, CheckIcon, ChevronLeft, ChevronRight, CloseIcon } from "../
 import { WorkoutRunner } from "../components/WorkoutRunner";
 import { GarminAttach } from "../components/GarminAttach";
 import { buildWorkout, liftLine, sessionTitle, progressOf, roundPlanToUnit, workoutId, type Workout, type WorkoutLift } from "../engine/workout";
+import { postureWarmup, withPostureWarmup } from "../engine/postureWarmup";
 import { photoDue } from "../engine/photos";
 import { weekDays } from "../engine/week";
 import { dailyLesson, lessonsForDay } from "../engine/learn";
@@ -592,7 +593,7 @@ function FreeDay({ date }: { date: string }) {
     const item: PlanItem = { id: "free", kind: "session", area: "Strength", title: "Extra strength", start: date, end: date, status: "todo", owner: "me", detail: "", results: "", exercises: picked };
     const existing = state.workouts.find((w) => w.id === workoutId(item.id, date) && w.status === "active");
     if (existing) return setOpen(existing);
-    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString()), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString()), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }
@@ -822,7 +823,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
     if (existing && existing.status === "active") return setOpen(existing);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
-    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }

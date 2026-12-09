@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-steady-posture",
+    date: "2026-12-09",
+    title: "Posture check you can repeat",
+    items: [
+      "Each view now takes 3 photos. Every line keeps the reading in the middle, so one off photo can't move it, and the app says when your photos disagree.",
+      "Show aligned moves your joints to where they'd be with every line on target. Last check draws your previous check faintly over the new photo.",
+      "Posture warm-up: your top 3 drills can start every workout. Turn it on from a posture result or on Plan.",
+    ],
+  },
+  {
     id: "2026-12-09-three-new-qualities",
     date: "2026-12-09",
     title: "Three new training qualities",

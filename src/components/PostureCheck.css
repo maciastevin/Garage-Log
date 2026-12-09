@@ -72,3 +72,23 @@ section[aria-label] { flex: none; }
 .posture-compare-row.ch-better .posture-compare-change, .posture-compare-row.ch-gone .posture-compare-change { color: var(--good); font-weight: 600; }
 .posture-compare-row.ch-worse, .posture-compare-row.ch-new { border-left-color: var(--danger); }
 .posture-compare-row.ch-worse .posture-compare-change, .posture-compare-row.ch-new .posture-compare-change { color: var(--danger); font-weight: 600; }
+
+/* Steady reading (several photos per view) */
+.posture-steady { display: grid; gap: 8px; }
+.posture-steady.varied { border-color: var(--caution); }
+.posture-steady button { justify-self: start; }
+.posture-spread { color: var(--muted); font-weight: 400; }
+.posture-spread.varied { color: var(--caution); }
+
+/* Extra layers on the photo: last check and aligned figure */
+.posture-layers { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.pl-ghost { stroke: rgba(255, 255, 255, 0.7); stroke-linecap: round; }
+.pl-aligned { stroke: var(--series-2); stroke-linecap: round; opacity: 0.95; }
+.pl-aligned-joint { fill: var(--series-2); }
+
+/* Plan: posture warm-up card */
+.posture-warm { display: grid; gap: 10px; }
+.posture-warm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.posture-warm-list li { display: grid; gap: 2px; }
+.posture-warm-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.posture-warm-switch input { width: 22px; height: 22px; accent-color: var(--accent); }

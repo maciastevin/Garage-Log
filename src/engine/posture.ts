@@ -48,6 +48,11 @@ export interface Finding {
   value: string;
   /** Plain sentence: what the line shows. */
   detail: string;
+  /**
+   * The measurement as a signed number, so photos can be combined (steady reading). Sign: + = the person's left
+   * side lower / toward the left (tilts, shift), knee in, foot out; side view = forward. Missing on feet ratings.
+   */
+  n?: number;
   /** Lines to draw (from, to) and which landmarks they join, in image pixels. */
   lines: { a: Pt; b: Pt }[];
 }
@@ -158,7 +163,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
   if (seen(b.lShoulder, b.rShoulder)) {
     const t = tilt(b.lShoulder, b.rShoulder);
     findings.push({
-      key: "shoulderTilt", label: "Shoulder height", severity: grade(t.deg, LIMITS.shoulderTilt), value: `${t.deg}°`,
+      key: "shoulderTilt", label: "Shoulder height", severity: grade(t.deg, LIMITS.shoulderTilt), value: `${t.deg}°`, n: t.lowSide === "left" ? t.deg : -t.deg,
       detail: t.deg < LIMITS.shoulderTilt.mild ? "Shoulders sit level." : `Your ${t.lowSide} shoulder sits lower.`,
       lines: [{ a: b.lShoulder, b: b.rShoulder }],
     });
@@ -166,7 +171,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
   if (seen(b.lHip, b.rHip)) {
     const t = tilt(b.lHip, b.rHip);
     findings.push({
-      key: "hipTilt", label: "Hip height", severity: grade(t.deg, LIMITS.hipTilt), value: `${t.deg}°`,
+      key: "hipTilt", label: "Hip height", severity: grade(t.deg, LIMITS.hipTilt), value: `${t.deg}°`, n: t.lowSide === "left" ? t.deg : -t.deg,
       detail: t.deg < LIMITS.hipTilt.mild ? "Hips sit level." : `Your ${t.lowSide === "left" ? "right" : "left"} hip sits higher.`,
       lines: [{ a: b.lHip, b: b.rHip }],
     });
@@ -174,7 +179,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
   if (view === "front" && seen(b.lEar, b.rEar)) {
     const t = tilt(b.lEar, b.rEar);
     findings.push({
-      key: "headTilt", label: "Head tilt", severity: grade(t.deg, LIMITS.headTilt), value: `${t.deg}°`,
+      key: "headTilt", label: "Head tilt", severity: grade(t.deg, LIMITS.headTilt), value: `${t.deg}°`, n: t.lowSide === "left" ? t.deg : -t.deg,
       detail: t.deg < LIMITS.headTilt.mild ? "Head sits level." : `Your head tilts toward your ${t.lowSide} shoulder.`,
       lines: [{ a: b.lEar, b: b.rEar }],
     });
@@ -186,7 +191,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
     const toward = (raw > 0) === leftIsPlusX ? "left" : "right";
     const pct = Math.round(Math.abs(raw));
     findings.push({
-      key: "lateralShift", label: "Weight shift", severity: grade(pct, LIMITS.lateralShift), value: `${pct}%`,
+      key: "lateralShift", label: "Weight shift", severity: grade(pct, LIMITS.lateralShift), value: `${pct}%`, n: toward === "left" ? pct : -pct,
       detail: pct < LIMITS.lateralShift.mild ? "Upper body sits centred over your feet." : `Your upper body sits over your ${toward} foot, ${pct}% of your shoulder width off centre.`,
       lines: [{ a: shoulderMid, b: ankleMid }],
     });
@@ -203,7 +208,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
     const sev = grade(off, LIMITS.knee);
     if (sev === "ok") continue;
     findings.push({
-      key: inward ? "kneeIn" : "kneeOut", label: `${side === "left" ? "Left" : "Right"} knee`, severity: sev, value: `${round1(off)}°`,
+      key: inward ? "kneeIn" : "kneeOut", label: `${side === "left" ? "Left" : "Right"} knee`, severity: sev, value: `${round1(off)}°`, n: inward ? round1(off) : -round1(off),
       detail: inward ? `Your ${side} knee drifts in from the hip–ankle line.` : `Your ${side} knee bows out from the hip–ankle line.`,
       lines: [{ a: hip, b: knee }, { a: knee, b: ankle }],
     });
@@ -223,7 +228,7 @@ function analyzeFront(b: Body, view: View): PostureResult {
       const out = a >= 0;
       const sev = out ? grade(a, LIMITS.footOut) : grade(-a, LIMITS.footIn);
       findings.push({
-        key: out ? "footOut" : "footIn", label: `${side === "left" ? "Left" : "Right"} foot`, severity: sev, value: `${Math.abs(a)}° ${out ? "out" : "in"}`,
+        key: out ? "footOut" : "footIn", label: `${side === "left" ? "Left" : "Right"} foot`, severity: sev, value: `${Math.abs(a)}° ${out ? "out" : "in"}`, n: a,
         detail: sev === "ok" ? `Your ${side} foot points close to straight ahead.` : out ? `Your ${side} foot turns out.` : `Your ${side} foot turns in.`,
         lines: [{ a: heel, b: toe }],
       });
@@ -263,7 +268,7 @@ function analyzeSide(b: Body): PostureResult {
   if (seen(ear, sh)) {
     const a = round1(deg(Math.atan2((ear.x - sh.x) * dir, sh.y - ear.y)));
     findings.push({
-      key: "forwardHead", label: "Head position", severity: grade(a, LIMITS.forwardHead), value: `${a}°`,
+      key: "forwardHead", label: "Head position", severity: grade(a, LIMITS.forwardHead), value: `${a}°`, n: a,
       detail: a < LIMITS.forwardHead.mild ? "Your ear stacks over your shoulder." : "Your head sits forward of your shoulders.",
       lines: [{ a: sh, b: ear }],
     });
@@ -271,7 +276,7 @@ function analyzeSide(b: Body): PostureResult {
   if (seen(sh, hip)) {
     const pct = Math.round((((sh.x - hip.x) * dir) / height) * 1000) / 10;
     findings.push({
-      key: "roundedShoulders", label: "Shoulder position", severity: grade(pct, LIMITS.roundedShoulders), value: `${Math.max(0, pct)}%`,
+      key: "roundedShoulders", label: "Shoulder position", severity: grade(pct, LIMITS.roundedShoulders), value: `${Math.max(0, pct)}%`, n: pct,
       detail: pct < LIMITS.roundedShoulders.mild ? "Shoulders stack over your hips." : `Your shoulders sit forward of your hips by ${pct}% of your height.`,
       lines: [{ a: hip, b: sh }],
     });
@@ -279,7 +284,7 @@ function analyzeSide(b: Body): PostureResult {
   if (seen(sh, hip, ankle)) {
     const pct = Math.round(((offsetFromLine(hip, sh, ankle) * dir) / height) * 1000) / 10;
     findings.push({
-      key: "hipsForward", label: "Hip position", severity: grade(pct, LIMITS.hipsForward), value: `${Math.max(0, pct)}%`,
+      key: "hipsForward", label: "Hip position", severity: grade(pct, LIMITS.hipsForward), value: `${Math.max(0, pct)}%`, n: pct,
       detail: pct < LIMITS.hipsForward.mild ? "Hips sit on the line from shoulder to ankle." : `Your hips push forward of the shoulder–ankle line by ${pct}% of your height (sway).`,
       lines: [{ a: sh, b: hip }, { a: hip, b: ankle }],
     });
@@ -289,7 +294,7 @@ function analyzeSide(b: Body): PostureResult {
     const behind = offsetFromLine(knee, hip, ankle) * dir < 0;
     const back = behind ? round1(off) : 0;
     findings.push({
-      key: "kneeHyperextension", label: "Knees", severity: grade(back, LIMITS.kneeHyperextension), value: `${back}°`,
+      key: "kneeHyperextension", label: "Knees", severity: grade(back, LIMITS.kneeHyperextension), value: `${back}°`, n: back,
       detail: back < LIMITS.kneeHyperextension.mild ? "Knees are straight without locking back." : "Your knees lock back past straight.",
       lines: [{ a: hip, b: knee }, { a: knee, b: ankle }],
     });

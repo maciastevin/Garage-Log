@@ -1,4 +1,6 @@
 import { DialogKeys } from "../components/DialogKeys";
+import { PostureWarmupCard } from "../components/PostureWarmupCard";
+import "../components/PostureCheck.css";
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
@@ -59,6 +61,8 @@ export default function Plan() {
           )}
         </article>
       )}
+
+      <PostureWarmupCard />
 
       <article className="card">
         <div className="card-head">

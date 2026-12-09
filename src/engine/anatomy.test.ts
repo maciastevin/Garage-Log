@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import bp3d from "../../public/anatomy/bp3d.json";
-import { bodyFrame, fromImage, fuseViews, planeSource, LM, MUSCLES, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
+import { bodyFrame, fromImage, fuseViews, levelImage, planeSource, LM, MUSCLES, muscleName, musclesFor, muscleStates, packWorld, segmentTransforms, toScene, transformPoint, type Vec3 } from "./anatomy";
 
 /** A standing person facing the camera, MediaPipe world style (metres, hips at origin, y down, z toward camera < 0). */
 function standing(): { x: number; y: number; z: number }[] {
@@ -140,6 +140,22 @@ describe("anatomy: geometry", () => {
     const f = fuseViews({ front: rolled }, model);
     expect(f.tilt).toBeCloseTo(4, 0);
     expect(Math.abs(f.points[LM.lShoulder][1] - f.points[LM.rShoulder][1])).toBeLessThan(0.002);
+  });
+  it("a check saved level (Dec 9 2026 on) isn't levelled again on uneven heels", () => {
+    const photo = frontPhoto((p) => { p[LM.lHeel][1] += 0.008; }); // heels at different heights: feet apart in depth
+    const flat = (pts: Vec3[]) => pts.flatMap(([x, y, z]) => [x, -y, -z]);
+    expect(fuseViews({ front: toScene(flat(photo)) }, model).tilt).toBeGreaterThan(1);
+    const marked = toScene([...flat(photo), -7, -7, 0]);
+    expect(fuseViews({ front: marked }, model).tilt).toBe(0);
+  });
+  it("levelImage turns saved landmarks about the ankles and planeSource marks them", () => {
+    const img: number[] = Array.from({ length: 66 }, (_, i) => (i % 2 ? 1 : 0.5));
+    img[27 * 2] = 0.45; img[28 * 2] = 0.55; img[0] = 0.5; img[1] = 0.1; // nose straight above the ankles
+    const out = levelImage(img, 10);
+    expect(out[0]).toBeLessThan(0.5); // a clockwise-rolled photo: the top swings back left
+    expect(levelImage(img, 0)).toBe(img);
+    expect(planeSource({ image: img, levelled: true })!.length).toBe(102);
+    expect(planeSource({ image: img })!.length).toBe(99);
   });
   it("the head stays on the neck: C7 sits where the trunk puts it, ears where you measured them", () => {
     const f = fuseViews({ front: frontPhoto(), side: sidePhoto((p) => { p[LM.lEar][0] += 0.05; p[LM.rEar][0] += 0.05; p[LM.nose][0] += 0.05; }) }, model);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, BIG_TOE_OFFSET_DEG, FEET_UNSEEN, rotatePoint, bodyFromLandmarks, DRILLS, feetFindings, floorTilt, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
+import { analyzePosture, BIG_TOE_OFFSET_DEG, CHIN_UP, LEVEL_UNKNOWN, rotatePoint, bodyFromLandmarks, DRILLS, feetFindings, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -98,30 +98,45 @@ describe("posture: side view", () => {
   });
 });
 
-describe("posture: phone tilt", () => {
+describe("posture: phone tilt (roll read from the background)", () => {
   it("a level body photographed with the phone rolled 3° reads level, and says it corrected", () => {
-    const r = analyzePosture(rotateBody(front(), -3), "front");
+    const r = analyzePosture(rotateBody(front(), -3), "front", 3);
     expect(r.cameraTilt).toBe(3);
     expect(find(r, "shoulderTilt")?.severity).toBe("ok");
     expect(find(r, "hipTilt")?.severity).toBe("ok");
     expect(r.warnings).toEqual([]);
   });
   it("a real low shoulder survives the correction", () => {
-    const r = analyzePosture(rotateBody(front({ lShoulder: p(600, 215) }), 4), "front");
+    const r = analyzePosture(rotateBody(front({ lShoulder: p(600, 215) }), 4), "front", -4);
     expect(find(r, "shoulderTilt")?.detail).toBe("Your left shoulder sits lower.");
     expect(find(r, "shoulderTilt")?.value).toBe("4.3°");
   });
   it("too much tilt asks for a retake", () => {
-    const r = analyzePosture(rotateBody(front(), 10), "front");
+    const r = analyzePosture(rotateBody(front(), 10), "front", -10);
     expect(r.cameraTilt).toBe(0);
+    expect(r.findings).toEqual([]);
     expect(r.warnings[0]).toMatch(/tilted about 10°/);
   });
-  it("side view levels on the foot (heel to toe)", () => {
-    const level = side({ lHeel: p(470, 1010), lFoot: p(600, 1010) });
-    const r = analyzePosture(rotateBody(level, 5), "side");
+  it("the floor line no longer levels: staggered heels don't tip a level body (Dec 9 photo test)", () => {
+    const staggered = front({ lHeel: p(560, 1040), rHeel: p(440, 1010), lFoot: p(570, 1060), rFoot: p(430, 1030) });
+    const r = analyzePosture(staggered, "front", 0);
+    expect(r.cameraTilt).toBe(0);
+    expect(find(r, "shoulderTilt")?.severity).toBe("ok");
+    expect(find(r, "lateralShift")?.value).toBe("0%");
+  });
+  it("no background edges: measured as taken, with a note", () => {
+    const r = analyzePosture(front(), "front", null);
+    expect(find(r, "shoulderTilt")?.severity).toBe("ok");
+    expect(r.warnings).toContain(LEVEL_UNKNOWN);
+  });
+  it("side view is levelled by the same roll", () => {
+    const r = analyzePosture(rotateBody(side(), 5), "side", -5);
     expect(r.cameraTilt).toBe(5);
     expect(find(r, "forwardHead")?.severity).toBe("ok");
-    expect(floorTilt(level, "side")).toBeCloseTo(0, 5);
+  });
+  it("a raised chin in a front photo is a warning", () => {
+    expect(analyzePosture(front({ nose: p(500, 80) }), "front", 0).warnings).toContain(CHIN_UP);
+    expect(analyzePosture(front(), "front", 0).warnings).not.toContain(CHIN_UP);
   });
 });
 
@@ -197,19 +212,6 @@ describe("posture: feet", () => {
   });
 });
 
-describe("posture: no grading without a level floor", () => {
-  it("too much tilt: nothing graded, so nothing can be saved", () => {
-    const r = analyzePosture(side({ lHeel: p(470, 980), lFoot: p(600, 1010) }), "side");
-    expect(r.findings).toEqual([]);
-    expect(r.warnings[0]).toMatch(/too much to correct/);
-  });
-  it("feet not seen: nothing graded, asks to step back", () => {
-    const r = analyzePosture(side({ lHeel: undefined, lFoot: undefined }), "side");
-    expect(r.findings).toEqual([]);
-    expect(r.warnings).toContain(FEET_UNSEEN);
-  });
-});
-
 describe("posture: lines on a tilted photo", () => {
   it("rotatePoint undoes rotateBody", () => {
     const b = front();
@@ -220,8 +222,8 @@ describe("posture: lines on a tilted photo", () => {
     expect(back.y).toBeCloseTo(b.nose.y, 6);
   });
   it("the plumb line follows the tilted photo, not the levelled body", () => {
-    const tilted = rotateBody(front({ lHeel: p(560, 1030), rHeel: p(440, 1030) }), -4);
-    const r = analyzePosture(tilted, "front");
+    const tilted = rotateBody(front(), -4);
+    const r = analyzePosture(tilted, "front", 4);
     expect(r.cameraTilt).toBeCloseTo(4, 0);
     const plumb = r.guides.find((g) => g.kind === "plumb")!;
     const lean = (Math.atan2(plumb.b.x - plumb.a.x, plumb.a.y - plumb.b.y) * 180) / Math.PI;

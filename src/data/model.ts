@@ -183,8 +183,12 @@ export interface LogEntry {
     world?: number[];
     /** Photo landmarks (33 × x, y in image-height units). Poses the 3D figure's left–right and height. */
     image?: number[];
-    /** Degrees of phone tilt levelled out using the floor line (2D and 3D both use this one figure). */
+    /** Degrees of phone tilt levelled out (2D and 3D both use this one figure). */
     cameraTilt?: number;
+    /** Phone roll read from door frames and wall edges (+ = clockwise), null when none were found. From Dec 9 2026. */
+    roll?: number | null;
+    /** `image` is saved already levelled by `roll`, so the 3D figure must not level it again on the feet. */
+    levelled?: boolean;
     /** Photo warnings shown when the check was taken. */
     warnings?: string[];
   };

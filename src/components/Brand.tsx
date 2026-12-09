@@ -1,5 +1,5 @@
 /** Brand pieces shared across screens (see claude/garage-log-brand.md). */
-import type { Quality } from "../engine/qualities";
+import { QUALITY_LABEL, type Quality } from "../engine/qualities";
 
 /** The mark: pull-up bar over garage-door panels in a rounded square. */
 export function Mark({ size = 28, variant = "amber" }: { size?: number; variant?: "amber" | "dark" | "chalk" }) {
@@ -26,7 +26,7 @@ const AREA_TAG: Record<string, string> = { Review: "Review", Race: "Race", Plan:
 
 /** Mono label + small square. The label always shows; the color is only a hint. */
 export function QualityTag({ quality }: { quality: Quality }) {
-  return <span className={`tag q-${quality}`}>{quality}</span>;
+  return <span className={`tag q-${quality}`}>{QUALITY_LABEL[quality] ?? quality}</span>;
 }
 
 /** Quality tags (from data, GL-1); a plain area label for non-training items; plus extra plain labels. */

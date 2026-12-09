@@ -25,6 +25,9 @@
   --q-speed: #B4DC7C;
   --q-cardio: #F08A8A;
   --q-endurance: #7FB3E3;
+  --q-hypertrophy: #D9A3E6;
+  --q-agility: #E3E07A;
+  --q-anaerobic: #F5A66B;
   --series-1: var(--text);       /* chart lines and bars */
   --series-2: var(--q-endurance);
   --font-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
@@ -82,6 +85,7 @@
   --claude: #8A929B;
   --q-strength: #9A5B2B; --q-gymnastics: #6E4BB8; --q-mobility: #187A6C; --q-power: #B0336A;
   --q-speed: #4E7A12; --q-cardio: #B83A3A; --q-endurance: #2B66A8;
+  --q-hypertrophy: #8E3FA3; --q-agility: #66630A; --q-anaerobic: #A24E14;
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -188,6 +192,9 @@ a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; 
 .tag.q-speed { color: var(--q-speed); }
 .tag.q-cardio { color: var(--q-cardio); }
 .tag.q-endurance { color: var(--q-endurance); }
+.tag.q-hypertrophy { color: var(--q-hypertrophy); }
+.tag.q-agility { color: var(--q-agility); }
+.tag.q-anaerobic { color: var(--q-anaerobic); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .status { font-size: var(--fs-body-sm); padding: 6px 14px; min-height: 44px; }
@@ -410,6 +417,7 @@ textarea.note { font: inherit; line-height: 1.4; min-height: calc(4.2em + 22px);
 .balance-bar .seg { display: block; height: 100%; }
 .seg.q-strength { background: var(--q-strength); } .seg.q-gymnastics { background: var(--q-gymnastics); } .seg.q-mobility { background: var(--q-mobility); }
 .seg.q-power { background: var(--q-power); } .seg.q-speed { background: var(--q-speed); } .seg.q-cardio { background: var(--q-cardio); } .seg.q-endurance { background: var(--q-endurance); }
+.seg.q-hypertrophy { background: var(--q-hypertrophy); } .seg.q-agility { background: var(--q-agility); } .seg.q-anaerobic { background: var(--q-anaerobic); }
 .target-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
 .balance-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .week li li { grid-template-columns: 1fr auto; }

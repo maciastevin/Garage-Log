@@ -80,7 +80,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
       <GoalsStrip />
 
       {full && (
-      <div className="quality-strip" role="list" aria-label="Seven qualities">
+      <div className="quality-strip" role="list" aria-label="Ten qualities">
         {heads.map((h) => (
           <button key={h.quality} role="listitem" className="quality-chip" onClick={() => setQualitiesOpen(!qualitiesOpen)} aria-expanded={qualitiesOpen}>
             <QualityTag quality={h.quality} />
@@ -92,7 +92,7 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
       {full && qualitiesOpen && (
         <article className="card">
           <div className="row-between">
-            <h2 style={{ fontSize: "var(--fs-xl)" }}>Seven qualities</h2>
+            <h2 style={{ fontSize: "var(--fs-xl)" }}>Ten qualities</h2>
             <button className="link-btn" onClick={() => setQualitiesOpen(false)}>Close</button>
           </div>
           <div className="quality-grid">

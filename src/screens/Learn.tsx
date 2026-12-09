@@ -6,7 +6,7 @@ import type { Lesson } from "../data/lessons";
 import { useData } from "../data/store";
 import { localToday } from "../engine/dates";
 import { lessonsForDay, searchLessons } from "../engine/learn";
-import { QUALITIES } from "../engine/qualities";
+import { QUALITIES, QUALITY_LABEL } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
 import "./Learn.css";
 
@@ -126,7 +126,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
         <div className="chips-row scroll">
           <button aria-pressed={quality == null} className={quality == null ? "chip on" : "chip"} onClick={() => setQuality(null)}>All</button>
           {QUALITIES.filter((q) => state.lessons.some((l) => l.qualities.includes(q))).map((q) => (
-            <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{q[0].toUpperCase() + q.slice(1)}</button>
+            <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{QUALITY_LABEL[q][0].toUpperCase() + QUALITY_LABEL[q].slice(1)}</button>
           ))}
         </div>
         {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{list.map(row)}</ul>}

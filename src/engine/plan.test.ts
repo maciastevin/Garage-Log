@@ -66,7 +66,7 @@ describe("progress", () => {
     const tested = exs.map((e) => (e.id === "pullups" && e.state.method === "bodyweight" ? { ...e, state: { ...e.state, testedMax: 6, variation: "Band-assisted pull-up" } } : e));
     const logs = [log({ date: "2026-11-30", distanceMi: 3, durationMin: 30 }), log({ kind: "mobility", date: "2026-12-01" })];
     const h = qualityHeadlines(logs, tested, "2026-12-01");
-    expect(h.map((x) => x.quality)).toEqual(["strength", "gymnastics", "mobility", "power", "speed", "cardio", "endurance"]);
+    expect(h.map((x) => x.quality)).toEqual(["strength", "hypertrophy", "gymnastics", "mobility", "power", "speed", "agility", "anaerobic", "cardio", "endurance"]);
     expect(h.find((x) => x.quality === "strength")?.value).toBe("6 pull-ups");
     expect(h.find((x) => x.quality === "gymnastics")?.value).toBe("Band-assisted");
     expect(h.find((x) => x.quality === "speed")?.value).toBe("10:00/mi");

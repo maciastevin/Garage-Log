@@ -1,9 +1,27 @@
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
 
-/** The seven training qualities (Q-1..Q-4, GL-1). */
-export const QUALITIES = ["strength", "gymnastics", "mobility", "power", "speed", "cardio", "endurance"] as const;
+/**
+ * The ten training qualities (Q-1..Q-4, GL-1): Galpin's nine exercise adaptations plus mobility and agility,
+ * with cardio = aerobic capacity (VO2 max) and endurance = muscular + long steady endurance.
+ * See the Training Philosophy and Testing doc. Agility, hypertrophy and anaerobic added Dec 9, 2026.
+ */
+export const QUALITIES = ["strength", "hypertrophy", "gymnastics", "mobility", "power", "speed", "agility", "anaerobic", "cardio", "endurance"] as const;
 export type Quality = (typeof QUALITIES)[number];
+
+/** What a tag says. Most are the id; hypertrophy reads "muscle size". */
+export const QUALITY_LABEL: Record<Quality, string> = {
+  strength: "strength",
+  hypertrophy: "muscle size",
+  gymnastics: "gymnastics",
+  mobility: "mobility",
+  power: "power",
+  speed: "speed",
+  agility: "agility",
+  anaerobic: "anaerobic",
+  cardio: "cardio",
+  endurance: "endurance",
+};
 
 /** Used only when the data carries no qualities: the plan area's main quality. Never guessed from titles. */
 const AREA_DEFAULT: Record<string, Quality[]> = {

@@ -1,4 +1,5 @@
 import { packImage } from "../engine/anatomy";
+import { toGray, verticalRoll } from "../engine/roll";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { bodyFromLandmarks, type Body } from "../engine/posture";
 import type { SampleLike } from "../data/backend";
@@ -120,6 +121,30 @@ export interface Found {
   world: { x: number; y: number; z: number }[] | null;
   /** Photo landmarks (packImage), on-device only: what the 3D figure's left–right and height come from. */
   image?: number[] | null;
+  /** Phone roll read from the photo's background (engine/roll.ts), degrees; null when no straight vertical edges. */
+  roll?: number | null;
+}
+
+/**
+ * Phone roll from door frames and wall edges beside the person: the photo is shrunk to 600 px tall, the person's
+ * box (with a margin) and everything below their ankles are left out.
+ */
+export function photoRoll(img: HTMLImageElement, body: Body): number | null {
+  try {
+    const h = 600, scale = h / img.naturalHeight, w = Math.round(img.naturalWidth * scale);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h);
+    const pts = Object.values(body).filter((q): q is { x: number; y: number; v?: number } => !!q && (q.v ?? 1) > 0.3);
+    const xs = pts.map((q) => q.x * scale);
+    const margin = 0.08 * w;
+    const yMax = Math.max(body.lAnkle.y, body.rAnkle.y) * scale;
+    return verticalRoll(toGray(px.data, w, h), { x0: Math.min(...xs) - margin, x1: Math.max(...xs) + margin, yMax })?.roll ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<Found | null> {
@@ -129,12 +154,12 @@ export async function findBody(img: HTMLImageElement, sample: SampleLike | null)
   if (stub?.length) return stub.shift()!;
   try {
     const found = await onDevice(img);
-    if (found) return { ...found, source: "device" };
+    if (found) return { ...found, source: "device", roll: photoRoll(img, found.body) };
     return null; // The model ran and saw no one: a fallback guess would be worse than "retake".
   } catch (e) {
     console.warn("pose: on-device detection failed", e);
     if (!sample) throw new Error("Pose detection couldn't start on this phone. Try again in your phone's browser, or update it.");
     const body = await byClaude(img, sample);
-    return body ? { body, source: "claude", world: null } : null;
+    return body ? { body, source: "claude", world: null, roll: photoRoll(img, body) } : null;
   }
 }

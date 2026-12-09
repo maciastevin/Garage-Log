@@ -6,14 +6,15 @@
  *
  * Rules: docs/barseagle-rules.md, "Posture check: steady reading".
  */
-import { LIMITS, type Finding, type FindingKey, type PostureResult, type View } from "./posture";
+import { LIMITS, type Finding, type FindingKey, type PostureResult, type Severity, type View } from "./posture";
 
 /** Photos per view the app asks for. Two is allowed; three gives a true middle. */
 export const STEADY_SHOTS = 3;
 
 /**
- * How far apart the photos of one line can read before the check says "these varied". Set at each line's
- * "slightly off" limit: a spread that big could move the line from OK to slightly off on its own.
+ * How far apart the photos of one line can read before the check says "these varied": at least each line's
+ * "slightly off" limit, and only when the photos would also grade the line differently (Dec 9 photo test: small
+ * readings either side of zero, all OK, aren't worth another photo).
  */
 export const SPREAD_LIMIT: Record<FindingKey, number> = {
   shoulderTilt: LIMITS.shoulderTilt.mild,
@@ -31,6 +32,15 @@ export const SPREAD_LIMIT: Record<FindingKey, number> = {
   archLow: Infinity,
   archHigh: Infinity,
 };
+
+/** The grade a single signed reading would get on its own, for the "photos disagree" check. */
+export function gradeReading(key: FindingKey, n: number): Severity {
+  const g = (v: number, l: { mild: number; notable: number }): Severity => (v >= l.notable ? "notable" : v >= l.mild ? "mild" : "ok");
+  if (key === "footOut" || key === "footIn") return n >= 0 ? g(n, LIMITS.footOut) : g(-n, LIMITS.footIn);
+  if (key === "kneeIn" || key === "kneeOut") return g(Math.abs(n), LIMITS.knee);
+  if (key === "archLow" || key === "archHigh") return "ok";
+  return g(Math.abs(n), LIMITS[key]);
+}
 
 /** Unit of each line's number, for the "readings varied by" text. */
 export function unitOf(key: FindingKey): string {
@@ -105,7 +115,7 @@ export function combineShots(shots: PostureResult[]): Steady | null {
     if (mid.f) findings.push(mid.f);
     const key = (got.find((g) => g.f)?.f?.key ?? "kneeIn") as FindingKey;
     const spread = rnd(sorted[sorted.length - 1].n - sorted[0].n);
-    lines.push({ label, key, spread, readings: per.map((p) => p?.n ?? null), varied: got.length > 1 && spread >= SPREAD_LIMIT[key] });
+    lines.push({ label, key, spread, readings: per.map((p) => p?.n ?? null), varied: got.length > 1 && spread >= SPREAD_LIMIT[key] && new Set(got.map((g) => gradeReading(key, g.n))).size > 1 });
   }
 
   // Show the photo that gave the most middle readings (ties: the earliest).

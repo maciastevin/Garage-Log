@@ -10,7 +10,7 @@ import { analyzePosture, disagreesWithToday, DRILLS, feetFindings, limitText, pr
 import { suggestFeet } from "../lib/feetLook";
 import { checkDays, compareMoments, compareSummary, compareText, unmeasured, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
-import { packWorld, planeSource, type FindingInput } from "../engine/anatomy";
+import { levelImage, packWorld, planeSource, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
@@ -59,7 +59,7 @@ const SETTLE = [
 const SEV_TEXT: Record<Severity, string> = { ok: "Looks good", mild: "Slightly off", notable: "Work on this" };
 
 /** One photo of a view, measured. A check combines up to STEADY_SHOTS of these (steady reading). */
-interface Shot { url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null }
+interface Shot { url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null; roll: number | null }
 
 type Stage =
   | { at: "intro" }
@@ -107,7 +107,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         setStage({ at: "error", view, shots: before, message: "No full body found in that photo. Step back so you're head to feet in the frame, in good light, and try again." });
         return;
       }
-      const shot: Shot = { url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, image: found.image ?? null, result: analyzePosture(found.body, view) };
+      const shot: Shot = { url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, image: found.image ?? null, roll: found.roll ?? null, result: analyzePosture(found.body, view, found.roll) };
       // A photo that measured nothing (bad set-up) is kept only so its photo and warnings show; combining skips it.
       setStage({ at: "result", view, shots: [...before, shot] });
     } catch (e) {
@@ -457,7 +457,9 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
           return { key, label, severity, value, detail, ...(sp != null ? { spread: sp } : {}) };
         }),
         ...(shown.world ? { world: shown.world } : {}),
-        ...(shown.image ? { image: shown.image } : {}),
+        // Saved level, so the 3D figure and the next check's "last check" lines don't need the feet to level them.
+        ...(shown.image ? { image: levelImage(shown.image, shown.roll != null && Math.abs(shown.roll) <= 8 ? shown.roll : 0), levelled: true } : {}),
+        roll: shown.roll,
         cameraTilt: result.cameraTilt,
         ...(result.warnings.length ? { warnings: result.warnings } : {}),
         ...(usedShots > 1 ? { shots: usedShots } : {}),
@@ -475,7 +477,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
   return (
     <>
       {show3d && shown.world && (
-        <Body3D views={{ ...latestWorlds(state.logs), [view]: planeSource({ world: shown.world, image: shown.image ?? undefined }) }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+        <Body3D views={{ ...latestWorlds(state.logs), [view]: planeSource({ world: shown.world, image: shown.image ? levelImage(shown.image, shown.roll != null && Math.abs(shown.roll) <= 8 ? shown.roll : 0) : undefined, levelled: !!shown.image }) }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
       )}
       <PhotoLines shot={shown} result={result} view={view} focus={focus} prevImage={lastFailed ? undefined : prev?.posture?.image} prevDate={prev?.date} />
       {usedShots > 1 && !lastFailed && <p className="muted posture-note">Showing photo {steady!.shown + 1} of {shots.length}: the one closest to the middle reading.</p>}
@@ -483,7 +485,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
         <button className="posture-3d-btn" onClick={() => setShow3d(true)}>See muscles and skeleton in 3D</button>
       )}
       {shown.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
-      {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the floor line under your feet.</p>}
+      {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the door frame and wall edges behind you.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
       {!lastFailed && (() => {
         // Same view, same day, very different reading: the setup changed, not the body.

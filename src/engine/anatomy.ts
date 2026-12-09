@@ -248,10 +248,36 @@ export function packImage(lm: { x: number; y: number }[], width: number, height:
  * 3D estimate guesses foot positions badly enough to tip the figure against what the photo shows.
  * Returns the saved 3D layout (99 numbers, y down), with z = 0 for photo points: only x and y are used.
  */
-export function planeSource(p: { world?: number[]; image?: number[] }): number[] | undefined {
-  if (p.image && p.image.length >= 66) return Array.from({ length: 33 }, (_, i) => [p.image![i * 2], p.image![i * 2 + 1], 0]).flat();
+export function planeSource(p: { world?: number[]; image?: number[]; levelled?: boolean }): number[] | undefined {
+  if (p.image && p.image.length >= 66) {
+    const pts = Array.from({ length: 33 }, (_, i) => [p.image![i * 2], p.image![i * 2 + 1], 0]).flat();
+    // Checks from Dec 9 2026 are saved levelled by the phone roll read from the background: mark them so the figure
+    // isn't levelled a second time on the feet (a 34th point, LEVELLED_MARK).
+    return p.levelled ? [...pts, ...LEVELLED_MARK] : pts;
+  }
   return p.world;
 }
+
+/**
+ * Saved photo landmarks turned level by the phone roll (+ = the photo is rotated clockwise), about the ankles'
+ * midpoint, the same turn the 2D check makes before measuring.
+ */
+export function levelImage(image: number[], roll: number): number[] {
+  if (!roll || image.length < 66) return image;
+  const cx = (image[27 * 2] + image[28 * 2]) / 2, cy = (image[27 * 2 + 1] + image[28 * 2 + 1]) / 2;
+  const r = (-roll * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
+  const out = image.slice();
+  for (let i = 0; i + 1 < image.length; i += 2) {
+    const dx = image[i] - cx, dy = image[i + 1] - cy;
+    out[i] = Math.round((cx + dx * c - dy * sn) * 10000) / 10000;
+    out[i + 1] = Math.round((cy + dx * sn + dy * c) * 10000) / 10000;
+  }
+  return out;
+}
+
+/** Marker point appended to a plane source that is already level (see planeSource). */
+export const LEVELLED_MARK = [-7, -7, 0];
+const isLevelled = (pts: Vec3[]) => pts.length > 33 && pts[33][0] === -7 && pts[33][1] === 7;
 
 /**
  * True when a plane source came from the photo's own landmarks (planeSource fills z with 0). Older checks only
@@ -332,7 +358,7 @@ export function fuseViews(views: Views, model: Record<string, Vec3>): Fused {
       : (pts[LM.nose][0] >= mid(pts[LM.lEar], pts[LM.rEar])[0] ? 1 : -1); // facing +x or −x
     const out = pts.map((p) => [(p[0] - ankle[0]) * flip, p[1] - ankle[1]] as [number, number]);
     const near = (pts[LM.lHeel] && pts[LM.lFoot]) ? "l" : "r";
-    tilt = Math.max(tilt, kind === "lateral" ? levelPlane(out, out[LM.rHeel], out[LM.lHeel], MAX_CAMERA_TILT.front) : levelPlane(out, near === "l" ? out[LM.lHeel] : out[LM.rHeel], near === "l" ? out[LM.lFoot] : out[LM.rFoot], MAX_CAMERA_TILT.side));
+    if (!isLevelled(pts)) tilt = Math.max(tilt, kind === "lateral" ? levelPlane(out, out[LM.rHeel], out[LM.lHeel], MAX_CAMERA_TILT.front) : levelPlane(out, near === "l" ? out[LM.lHeel] : out[LM.rHeel], near === "l" ? out[LM.lFoot] : out[LM.rFoot], MAX_CAMERA_TILT.side));
     const h = (out[LM.lShoulder][1] + out[LM.rShoulder][1]) / 2 || 1;
     return out.map(([u, y]) => [(u * mH) / h, (y * mH) / h]);
   };

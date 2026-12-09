@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-posture-level",
+    date: "2026-12-09",
+    title: "Posture check: steadier numbers",
+    items: [
+      "The app now checks the phone was level using the door frame and wall edges behind you, not the line under your feet. Feet slightly apart front-to-back used to tip every line by a few degrees.",
+      "Tested on your Dec 9 photos: four back photos now agree within 1.5° and 3%, where before they swung from one side to the other.",
+      "Keep a door frame or wall corner in the shot. A raised chin in the front photo now asks for a retake.",
+    ],
+  },
+  {
     id: "2026-12-09-steady-posture",
     date: "2026-12-09",
     title: "Posture check you can repeat",

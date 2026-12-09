@@ -303,9 +303,13 @@ function analyzeSide(b: Body): PostureResult {
   return { view: "side", findings, guides, warnings, cameraTilt: 0 };
 }
 
-export const FEET_UNSEEN = "Your feet aren't clear in the photo, so the app can't tell if the phone was level. Step back so both feet and the floor under them are in the shot, then retake.";
+/** No door frame or wall edge was found to check the phone's roll, so the photo is measured as taken. */
+export const LEVEL_UNKNOWN = "The app couldn't find a door frame or wall corner to check the phone was level, so it measured the photo as taken. Keep a door frame or wall corner in the shot next time.";
 
-/** How far the phone can be tilted and still be corrected, by view. Beyond it, retake. */
+/** Chin raised in a front photo: the nose tip sits above the line between the ears. */
+export const CHIN_UP = "Your chin is raised (looking up). Look straight ahead at eye level and retake: a tipped head moves the shoulder and neck lines too.";
+
+/** How far the phone can be rolled and still be corrected, by view. Beyond it, retake. */
 export const MAX_CAMERA_TILT = { front: 6, back: 6, side: 8 } as const;
 
 /**
@@ -347,20 +351,27 @@ export function rotateBody(b: Body, angle: number): Body {
   return out;
 }
 
-export function analyzePosture(raw: Body, view: View): PostureResult {
-  const tilt = floorTilt(raw, view);
+/**
+ * Measures one photo. `roll` is the phone's roll read from the photo's background (engine/roll.ts, + = rotated
+ * clockwise); null when it was looked for and no straight vertical edges were found (a note says so); missing
+ * when it wasn't looked for (joints placed by Claude, tests). The floor line under the feet is no
+ * longer used to level: feet a little apart in depth tip it by several degrees (Dec 9 2026 photo test).
+ */
+export function analyzePosture(raw: Body, view: View, roll?: number | null): PostureResult {
   const max = MAX_CAMERA_TILT[view];
-  const fix = tilt != null && Math.abs(tilt) <= max ? tilt : 0;
+  const known = typeof roll === "number" && Number.isFinite(roll);
+  const fix = known && Math.abs(roll) <= max ? roll : 0;
   const b = fix ? rotateBody(raw, fix) : raw;
   const r = view === "side" ? analyzeSide(b) : analyzeFront(b, view);
   r.cameraTilt = round1(Math.abs(fix));
-  // Every angle is measured against level, so without a trustworthy floor line nothing is graded or saved.
-  if (tilt != null && Math.abs(tilt) > max) {
-    return { ...r, findings: [], guides: [], cameraTilt: 0, warnings: [`The phone was tilted about ${Math.round(Math.abs(tilt))}°, too much to correct. Hold it upright (a door frame in the shot should look vertical) and retake.`] };
+  if (known && Math.abs(roll) > max) {
+    return { ...r, findings: [], guides: [], cameraTilt: 0, warnings: [`The phone was tilted about ${Math.round(Math.abs(roll))}°, too much to correct. Hold it upright (a door frame in the shot should look vertical) and retake.`] };
   }
-  if (tilt == null && r.findings.length) {
-    return { ...r, findings: [], guides: [], warnings: [...r.warnings, FEET_UNSEEN] };
+  if (view === "front" && r.findings.length && seen(b.nose, b.lEar, b.rEar)) {
+    const earY = (b.lEar.y + b.rEar.y) / 2, span = Math.abs(b.lEar.x - b.rEar.x) || 1;
+    if ((b.nose.y - earY) / span < CHIN_UP_RATIO) r.warnings.push(CHIN_UP);
   }
+  if (roll === null && r.findings.length) r.warnings.push(LEVEL_UNKNOWN);
   if (fix) {
     // Measured on the levelled body; drawn on the photo as taken, so turn the lines back with it.
     const cx = (raw.lAnkle.x + raw.rAnkle.x) / 2, cy = (raw.lAnkle.y + raw.rAnkle.y) / 2;
@@ -370,6 +381,9 @@ export function analyzePosture(raw: Body, view: View): PostureResult {
   }
   return r;
 }
+
+/** Nose tip above the ear line by more than this share of the ear-to-ear width = chin raised (front view). */
+export const CHIN_UP_RATIO = -0.05;
 
 export interface Drill { name: string; dose: string; cue: string }
 

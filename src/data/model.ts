@@ -189,6 +189,8 @@ export interface LogEntry {
     roll?: number | null;
     /** `image` is saved already levelled by `roll`, so the 3D figure must not level it again on the feet. */
     levelled?: boolean;
+    /** Side checks: which of your sides faced the camera. Different sides read differently, so compare like with like. */
+    nearSide?: "left" | "right";
     /** Photo warnings shown when the check was taken. */
     warnings?: string[];
   };

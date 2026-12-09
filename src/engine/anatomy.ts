@@ -87,6 +87,7 @@ export function musclesFor(f: FindingInput): Record<string, MuscleNote> {
 
   switch (f.key) {
     case "forwardHead":
+    case "cva":
       both("upperTrap", "tight", "Holds the head up when it sits forward, so it stays short and busy.");
       both("scm", "tight", "Shortens as the chin pokes forward.");
       both("deepNeckFlexors", "weak", "These tuck the chin and keep the head stacked; a forward head means they're underworked.");

@@ -17,3 +17,14 @@ Set-up: phone at about hip height ~2.5 m away, door behind, socks on, hardwood f
 - C7 and tragus from the person's outline (segmentation mask) for a real craniovertebral angle; compare with by-eye points on 10+ side photos.
 - Warn when a side check uses the other side from the last one; head-bowed check for back photos.
 - More photos: same day ×2 sessions for repeatability (Stage 3).
+
+## 2026-12-09 · Stage 2 continued · neck angle and set-up checks (same 8 photos)
+- Body outline (segmentation mask) works only on MediaPipe's GPU path; on CPU it aborts (`image_frame.cc: Check failed: 1 == ChannelSize()`), so the app asks for masks on GPU only.
+- Hand-placed tragus and C7 on the 3 side photos: craniovertebral angle 55.5°, 52.0°, 50.3° (normal range; placement ±4 px ≈ ±6 mm).
+- Rule (neck.ts): tragus 47 % back-of-head → nose; C7 where the back-of-neck outline turns back (slope 0.5). With CPU landmarks: 54.1 / 54.8 / 51.8° (within 1.4–2.8°). With GPU landmarks (the phone's path): 56.4 / 58.2 / 52.9° (within 0.9–6.2°; the GPU run put the whole head ~5 px higher, which lifts the tragus). Same verdict (normal) on every photo.
+- Head bowed: ears above shoulders 0.53–0.58 shoulder-widths standing tall, 0.40 on back photo 3 → warning at < 0.45.
+- GPU vs CPU landmarks differ by a few pixels overall: back hips 0.2–0.4° (GPU) vs 0.6–1.0° (CPU). Future runs use GPU to match phones.
+
+**Next**
+- 10+ side photos (Tevin, then others) with hand-placed tragus and C7 to recalibrate the 47 % share and the C7 slope, aiming for within 3°.
+- Run the app on Tevin's phone with the Drive photos ("Choose from your photos") and compare its saved checks with this harness.

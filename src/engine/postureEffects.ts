@@ -27,6 +27,7 @@ interface AreaRule { area: PainArea; side?: "s" | "o"; why: string }
 interface Effect { areas: AreaRule[]; causes: string[] }
 
 export const EFFECTS: Record<string, Effect> = {
+  get cva() { return EFFECTS.forwardHead; },
   forwardHead: {
     areas: [
       { area: "neck", why: "Every inch the head moves forward adds load the neck muscles hold all day." },

@@ -6,6 +6,7 @@
  *
  * Rules: docs/barseagle-rules.md, "Posture check: steady reading".
  */
+import { CVA_LIMITS } from "./neck";
 import { LIMITS, type Finding, type FindingKey, type PostureResult, type Severity, type View } from "./posture";
 
 /** Photos per view the app asks for. Two is allowed; three gives a true middle. */
@@ -24,6 +25,7 @@ export const SPREAD_LIMIT: Record<FindingKey, number> = {
   kneeIn: LIMITS.knee.mild,
   kneeOut: LIMITS.knee.mild,
   forwardHead: 6,
+  cva: 4,
   roundedShoulders: LIMITS.roundedShoulders.mild,
   hipsForward: LIMITS.hipsForward.mild,
   kneeHyperextension: LIMITS.kneeHyperextension.mild,
@@ -39,6 +41,7 @@ export function gradeReading(key: FindingKey, n: number): Severity {
   if (key === "footOut" || key === "footIn") return n >= 0 ? g(n, LIMITS.footOut) : g(-n, LIMITS.footIn);
   if (key === "kneeIn" || key === "kneeOut") return g(Math.abs(n), LIMITS.knee);
   if (key === "archLow" || key === "archHigh") return "ok";
+  if (key === "cva") return -n < CVA_LIMITS.notable ? "notable" : -n < CVA_LIMITS.mild ? "mild" : "ok";
   return g(Math.abs(n), LIMITS[key]);
 }
 

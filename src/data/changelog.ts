@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-neck-angle",
+    date: "2026-12-09",
+    title: "Head position: the neck angle clinicians use",
+    items: [
+      "Side checks now measure the angle from the base of your neck to your ear (the craniovertebral angle), from your outline. 50° or more reads as normal.",
+      "Your Dec 9 side photos read 53–58°, normal. The old measure called them forward because the detector puts the ear point about 3 cm too far forward.",
+      "New set-up checks: a bowed head in back photos, and a note when a side check shows your other side from last time.",
+    ],
+  },
+  {
     id: "2026-12-09-posture-level",
     date: "2026-12-09",
     title: "Posture check: steadier numbers",

@@ -460,6 +460,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
         // Saved level, so the 3D figure and the next check's "last check" lines don't need the feet to level them.
         ...(shown.image ? { image: levelImage(shown.image, shown.roll != null && Math.abs(shown.roll) <= 8 ? shown.roll : 0), levelled: true } : {}),
         roll: shown.roll,
+        ...(shown.result.nearSide ? { nearSide: shown.result.nearSide } : {}),
         cameraTilt: result.cameraTilt,
         ...(result.warnings.length ? { warnings: result.warnings } : {}),
         ...(usedShots > 1 ? { shots: usedShots } : {}),
@@ -487,6 +488,14 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
       {shown.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
       {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the door frame and wall edges behind you.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
+      {(() => {
+        // Your two sides read differently (Dec 9 photo test: 14–15° one side, 23° the other): compare like with like.
+        const lastSide = view === "side" ? state.logs.filter((l) => l.kind === "posture" && l.posture?.view === "side" && l.posture.nearSide).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0]?.posture?.nearSide : undefined;
+        const now = shown.result.nearSide;
+        return !lastFailed && lastSide && now && lastSide !== now ? (
+          <p className="banner subtle">Your last side check showed your {lastSide} side; this one shows your {now} side. Your two sides can read differently, so turn the same side to the camera each time to compare checks.</p>
+        ) : null;
+      })()}
       {!lastFailed && (() => {
         // Same view, same day, very different reading: the setup changed, not the body.
         const today = localToday();

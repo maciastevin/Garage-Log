@@ -6,6 +6,7 @@
  * Landmarks follow MediaPipe Pose (33 points). Left/right are the person's own sides.
  * Coordinates are image pixels, y pointing down.
  */
+import { CVA_LIMITS, craniovertebralAngle } from "./neck";
 
 export type View = "front" | "back" | "side";
 export type Severity = "ok" | "mild" | "notable";
@@ -18,9 +19,11 @@ export interface Body {
   lKnee: Pt; rKnee: Pt; lAnkle: Pt; rAnkle: Pt;
   /** Heel and toe tip: the floor line, used to correct for a tilted phone. Missing when Claude placed the joints. */
   lHeel?: Pt; rHeel?: Pt; lFoot?: Pt; rFoot?: Pt;
+  /** Side photos: the ear's tragus and C7 found on the body outline (engine/neck.ts); missing without an outline. */
+  tragus?: Pt; c7?: Pt;
 }
 
-const IDX: Record<keyof Body, number> = {
+const IDX: Record<Exclude<keyof Body, "tragus" | "c7">, number> = {
   nose: 0, lEar: 7, rEar: 8, lShoulder: 11, rShoulder: 12, lHip: 23, rHip: 24, lKnee: 25, rKnee: 26, lAnkle: 27, rAnkle: 28,
   lHeel: 29, rHeel: 30, lFoot: 31, rFoot: 32,
 };
@@ -29,7 +32,7 @@ const IDX: Record<keyof Body, number> = {
 export function bodyFromLandmarks(lm: { x: number; y: number; visibility?: number }[], width: number, height: number): Body | null {
   if (lm.length < 33) return null;
   const out = {} as Body;
-  for (const [k, i] of Object.entries(IDX) as [keyof Body, number][]) {
+  for (const [k, i] of Object.entries(IDX) as [Exclude<keyof Body, "tragus" | "c7">, number][]) {
     out[k] = { x: lm[i].x * width, y: lm[i].y * height, v: lm[i].visibility ?? 1 };
   }
   return out;
@@ -37,7 +40,7 @@ export function bodyFromLandmarks(lm: { x: number; y: number; visibility?: numbe
 
 export type FindingKey =
   | "shoulderTilt" | "hipTilt" | "headTilt" | "lateralShift" | "kneeIn" | "kneeOut"
-  | "forwardHead" | "roundedShoulders" | "hipsForward" | "kneeHyperextension"
+  | "forwardHead" | "cva" | "roundedShoulders" | "hipsForward" | "kneeHyperextension"
   | "footOut" | "footIn" | "archLow" | "archHigh";
 
 export interface Finding {
@@ -64,8 +67,10 @@ export interface PostureResult {
   guides: { a: Pt; b: Pt; kind: "plumb" | "level" }[];
   /** Problems with the photo itself, said plainly. Empty when it's usable. */
   warnings: string[];
-  /** Degrees of phone tilt taken out using the floor line (0 when level or not measurable). */
+  /** Degrees of phone tilt taken out (0 when level or not measurable). */
   cameraTilt: number;
+  /** Side view: which of your sides faced the camera, so checks are compared like with like. */
+  nearSide?: "left" | "right";
 }
 
 /** Thresholds, shared with the rules doc. Degrees unless marked. */
@@ -75,7 +80,7 @@ export const LIMITS = {
   headTilt: { mild: 2, notable: 4 },
   lateralShift: { mild: 5, notable: 10 }, // % of shoulder width
   knee: { mild: 4, notable: 8 }, // degrees off a straight hip–knee–ankle line (front)
-  forwardHead: { mild: 12, notable: 20 }, // shoulder→ear angle from vertical (side)
+  forwardHead: { mild: 12, notable: 20 }, // shoulder→ear angle from vertical (side), used when there's no outline
   roundedShoulders: { mild: 2.5, notable: 5 }, // shoulder ahead of hip, % of height (side)
   hipsForward: { mild: 1.5, notable: 3 }, // hip ahead of the shoulder–ankle line, % of height (side)
   kneeHyperextension: { mild: 3, notable: 6 }, // knee behind the hip–ankle line, degrees (side)
@@ -101,6 +106,7 @@ export function footAngle(heel: Pt, toe: Pt, footLen: number, outwardIsPlusX: bo
 
 /** "OK under 1.5°": the limit for each finding, shown next to the measurement. */
 export function limitText(key: FindingKey): string {
+  if (key === "cva") return `OK at ${CVA_LIMITS.mild}° or more`;
   if (key === "archLow" || key === "archHigh") return "OK when the arch holds and the heel stands straight";
   if (key === "footOut") return `OK between 0° and ${LIMITS.footOut.mild}° out`;
   if (key === "footIn") return `OK up to ${LIMITS.footIn.mild}° in`;
@@ -235,6 +241,10 @@ function analyzeFront(b: Body, view: View): PostureResult {
     }
   }
 
+  if (view === "back" && findings.length && seen(b.lEar, b.rEar) && shoulderW > 0) {
+    const earsAbove = (shoulderMid.y - (b.lEar.y + b.rEar.y) / 2) / shoulderW;
+    if (earsAbove < HEAD_DOWN_RATIO) warnings.push(HEAD_DOWN);
+  }
   const guides: PostureResult["guides"] = [];
   if (seen(b.lAnkle, b.rAnkle)) guides.push({ a: { x: ankleMid.x, y: ankleMid.y }, b: { x: ankleMid.x, y: top }, kind: "plumb" });
   for (const y of [shoulderMid.y, mid(b.lHip, b.rHip).y]) {
@@ -265,7 +275,16 @@ function analyzeSide(b: Body): PostureResult {
     warnings.push("You look turned toward the camera. Stand fully side-on and retake.");
   }
 
-  if (seen(ear, sh)) {
+  if (b.tragus && b.c7) {
+    // The published measure, from the outline (engine/neck.ts). Lower = head further forward.
+    const cva = craniovertebralAngle(b.tragus, b.c7);
+    const sev: Severity = cva < CVA_LIMITS.notable ? "notable" : cva < CVA_LIMITS.mild ? "mild" : "ok";
+    findings.push({
+      key: "cva", label: "Head position (neck angle)", severity: sev, value: `${cva}°`, n: -cva,
+      detail: sev === "ok" ? "Your ear sits well above the base of your neck." : "Your head sits forward of the base of your neck.",
+      lines: [{ a: b.c7, b: b.tragus }, { a: b.c7, b: { x: b.c7.x + (b.tragus.x - b.c7.x) * 1.1, y: b.c7.y } }],
+    });
+  } else if (seen(ear, sh)) {
     const a = round1(deg(Math.atan2((ear.x - sh.x) * dir, sh.y - ear.y)));
     findings.push({
       key: "forwardHead", label: "Head position", severity: grade(a, LIMITS.forwardHead), value: `${a}°`, n: a,
@@ -300,7 +319,7 @@ function analyzeSide(b: Body): PostureResult {
     });
   }
   const guides: PostureResult["guides"] = seen(ankle) ? [{ a: { x: ankle.x, y: ankle.y }, b: { x: ankle.x, y: Math.min(ear.y, b.nose.y) - height * 0.05 }, kind: "plumb" }] : [];
-  return { view: "side", findings, guides, warnings, cameraTilt: 0 };
+  return { view: "side", findings, guides, warnings, cameraTilt: 0, nearSide: left ? "left" : "right" };
 }
 
 /** No door frame or wall edge was found to check the phone's roll, so the photo is measured as taken. */
@@ -382,6 +401,13 @@ export function analyzePosture(raw: Body, view: View, roll?: number | null): Pos
   return r;
 }
 
+/**
+ * Back view: ears less than this many shoulder-widths above the shoulder line = head bowed (Dec 9 photo test: 0.53–0.58
+ * standing tall, 0.40 looking down).
+ */
+export const HEAD_DOWN_RATIO = 0.45;
+export const HEAD_DOWN = "Your head looks bowed (looking down). Look straight ahead at eye level and retake: a dropped head pulls the shoulder line too.";
+
 /** Nose tip above the ear line by more than this share of the ear-to-ear width = chin raised (front view). */
 export const CHIN_UP_RATIO = -0.05;
 
@@ -389,6 +415,7 @@ export interface Drill { name: string; dose: string; cue: string }
 
 /** Corrective work for each finding: garage-friendly, bodyweight, band or rings. */
 export const DRILLS: Record<FindingKey, { why: string; drills: Drill[] }> = {
+  get cva() { return DRILLS.forwardHead; },
   forwardHead: {
     why: "A forward head usually goes with tight chest and neck extensors and weak deep neck flexors and upper back.",
     drills: [

@@ -115,7 +115,9 @@ export function compareMoments(before: Moment, after: Moment): CompareRow[] {
           row.change = RANK[y.severity] < RANK[x.severity] ? "better" : "worse";
         } else if (mb != null && ma != null && sameUnit) {
           const floor = u ? SAME_WITHIN[u as keyof typeof SAME_WITHIN] : 0.5;
-          row.change = Math.abs(ma - mb) < floor ? "same" : ma < mb ? "better" : "worse";
+          // Values are distances from the line (smaller = better), except the neck angle, where bigger is better.
+          const better = x.key === "cva" ? ma > mb : ma < mb;
+          row.change = Math.abs(ma - mb) < floor ? "same" : better ? "better" : "worse";
         }
         // Switched sides of the line (turned out → in, left → right): a real change even at the same size.
         if (row.change === "same" && RANK[y.severity] > 0) {

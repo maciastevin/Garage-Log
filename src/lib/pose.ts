@@ -1,5 +1,6 @@
 import { packImage } from "../engine/anatomy";
 import { toGray, verticalRoll } from "../engine/roll";
+import { neckPoints } from "../engine/neck";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { bodyFromLandmarks, type Body } from "../engine/posture";
 import type { SampleLike } from "../data/backend";
@@ -30,10 +31,13 @@ async function loadModel(): Promise<Uint8Array> {
 async function loadLandmarker(): Promise<PoseLandmarker> {
   const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
   const [files, model] = await Promise.all([FilesetResolver.forVisionTasks(base()), loadModel()]);
+  // The body outline (segmentation mask) finds C7 and the ear for the neck angle. Only on the GPU: on the CPU
+  // delegate this MediaPipe build aborts when asked for masks (Dec 9 2026), so the CPU fallback goes without.
   const opts = (delegate: "GPU" | "CPU") => ({
     baseOptions: { modelAssetBuffer: model, delegate },
     runningMode: "IMAGE" as const,
     numPoses: 3,
+    outputSegmentationMasks: delegate === "GPU",
   });
   const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
   if (gl) {
@@ -85,6 +89,26 @@ async function onDevice(img: HTMLImageElement): Promise<{ body: Body; world: { x
   if (!order.length) return null;
   const i = order[0][1];
   const body = bodyFromLandmarks(res.landmarks[i], img.naturalWidth, img.naturalHeight);
+  const masks = (res as { segmentationMasks?: { width: number; height: number; getAsFloat32Array(): Float32Array; close(): void }[] }).segmentationMasks;
+  try {
+    const m = masks?.[i];
+    if (body && m) {
+      // Mask pixels → photo pixels.
+      const sx = img.naturalWidth / m.width, sy = img.naturalHeight / m.height;
+      const toMask = (q: { x: number; y: number }) => ({ x: q.x / sx, y: q.y / sy });
+      const near = (body.lShoulder.v ?? 1) >= (body.rShoulder.v ?? 1) ? body.lShoulder : body.rShoulder;
+      const ear = { x: (body.lEar.x + body.rEar.x) / 2, y: (body.lEar.y + body.rEar.y) / 2 };
+      const neck = neckPoints({ data: m.getAsFloat32Array(), width: m.width, height: m.height }, toMask(ear), toMask(body.nose), toMask(near));
+      if (neck) {
+        body.tragus = { x: neck.tragus.x * sx, y: neck.tragus.y * sy, v: 1 };
+        body.c7 = { x: neck.c7.x * sx, y: neck.c7.y * sy, v: 1 };
+      }
+    }
+  } catch (e) {
+    console.warn("pose: outline unavailable", e);
+  } finally {
+    masks?.forEach((m) => m.close());
+  }
   return body ? { body, world: res.worldLandmarks?.[i] ?? null, image: packImage(res.landmarks[i], img.naturalWidth, img.naturalHeight) } : null;
 }
 

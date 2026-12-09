@@ -123,6 +123,10 @@ export interface Found {
 }
 
 export async function findBody(img: HTMLImageElement, sample: SampleLike | null): Promise<Found | null> {
+  // Browser tests only (e2e/posture-steady.spec.ts): queued joints stand in for detection, since the test
+  // machine has no photos of a person. Never set by the app.
+  const stub = (globalThis as { __glPoseStub?: Found[] }).__glPoseStub;
+  if (stub?.length) return stub.shift()!;
   try {
     const found = await onDevice(img);
     if (found) return { ...found, source: "device" };

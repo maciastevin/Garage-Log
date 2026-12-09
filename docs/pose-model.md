@@ -10,3 +10,6 @@
 - At build, `scripts/copy-pose-wasm.mjs` writes it to `public/pose/pose_landmarker_full.b64.txt` as base64: the
   artifact host serves `.wasm` and `.txt` but not `.task`. `src/lib/pose.ts` decodes it and passes the bytes to
   MediaPipe (`modelAssetBuffer`).
+
+## Browser tests
+The test machine has no photos of a person, so `e2e/posture-steady.spec.ts` sets `globalThis.__glPoseStub` (a queue of `Found` joints) before choosing a photo; `findBody` uses the queue instead of detection when it's set. The app never sets it. `e2e/fixtures/photo.jpg` is a plain generated picture (wall and floor); its joints come from the stub.

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
-import { analyzePosture, disagreesWithToday, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type Finding, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import { combineShots, STEADY_SHOTS, variedText } from "../engine/postureSteady";
+import { alignedBody, ghostBody, lerpBody } from "../engine/postureAlign";
+import { analyzePosture, disagreesWithToday, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
 import { suggestFeet } from "../lib/feetLook";
 import { checkDays, compareMoments, compareSummary, compareText, unmeasured, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
 import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
@@ -56,13 +58,16 @@ const SETTLE = [
 
 const SEV_TEXT: Record<Severity, string> = { ok: "Looks good", mild: "Slightly off", notable: "Work on this" };
 
+/** One photo of a view, measured. A check combines up to STEADY_SHOTS of these (steady reading). */
+interface Shot { url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null }
+
 type Stage =
   | { at: "intro" }
   | { at: "ready"; view: View }
-  | { at: "camera"; view: View }
+  | { at: "camera"; view: View; shots?: Shot[] }
   | { at: "working"; view: View }
-  | { at: "result"; view: View; url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null }
-  | { at: "error"; view: View; message: string }
+  | { at: "result"; view: View; shots: Shot[] }
+  | { at: "error"; view: View; message: string; shots: Shot[] }
   | { at: "feet-ready" }
   | { at: "feet-camera" }
   | { at: "feet"; url: string | null; reading: boolean; suggested: FeetLook | null; note: string | null };
@@ -72,7 +77,10 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
   const { runtime } = useData();
   const [stage, setStage] = useState<Stage>({ at: "intro" });
   useEffect(() => { warmPose(); }, []);
-  useEffect(() => () => { if (stage.at === "result" || (stage.at === "feet" && stage.url)) URL.revokeObjectURL(stage.url!); }, [stage]);
+  // Photo URLs live as long as the check that uses them: freed when the view changes or the check closes.
+  const [urls] = useState(() => new Set<string>());
+  useEffect(() => () => { for (const u of urls) URL.revokeObjectURL(u); }, [urls]);
+  useEffect(() => { if (stage.at === "feet" && stage.url) urls.add(stage.url); }, [stage, urls]);
 
   /** Feet photo: shown back to you for rating; if Claude is available it suggests the rating first. */
   async function readFeet(blob: Blob) {
@@ -88,19 +96,22 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function analyze(view: View, blob: Blob) {
+  /** Measures one photo and adds it to the photos already taken of this view (steady reading). */
+  async function analyze(view: View, blob: Blob, before: Shot[]) {
     setStage({ at: "working", view });
     try {
       const img = await decodePhoto(blob);
+      urls.add(img.src);
       const found = await findBody(img, runtime?.sample ?? null);
       if (!found) {
-        URL.revokeObjectURL(img.src);
-        setStage({ at: "error", view, message: "No full body found in that photo. Step back so you're head to feet in the frame, in good light, and try again." });
+        setStage({ at: "error", view, shots: before, message: "No full body found in that photo. Step back so you're head to feet in the frame, in good light, and try again." });
         return;
       }
-      setStage({ at: "result", view, url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, image: found.image ?? null, result: analyzePosture(found.body, view) });
+      const shot: Shot = { url: img.src, w: img.naturalWidth, h: img.naturalHeight, body: found.body, source: found.source, world: found.world ? packWorld(found.world) : null, image: found.image ?? null, result: analyzePosture(found.body, view) };
+      // A photo that measured nothing (bad set-up) is kept only so its photo and warnings show; combining skips it.
+      setStage({ at: "result", view, shots: [...before, shot] });
     } catch (e) {
-      setStage({ at: "error", view, message: e instanceof Error ? e.message : "Something went wrong reading the photo." });
+      setStage({ at: "error", view, shots: before, message: e instanceof Error ? e.message : "Something went wrong reading the photo." });
     }
   }
 
@@ -117,6 +128,7 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
     );
   }
   if (stage.at === "camera") {
+    const before = stage.shots ?? [];
     const v = VIEWS.find((x) => x.view === stage.view)!;
     return (
       <CameraSheet
@@ -124,8 +136,8 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
         eyebrow="Posture check"
         hint={v.hint}
         overlay={<PoseOutline pose={stage.view} />}
-        onPhoto={(blob) => analyze(stage.view, blob)}
-        onClose={() => setStage({ at: "intro" })}
+        onPhoto={(blob) => analyze(stage.view, blob, before)}
+        onClose={() => setStage(before.length ? { at: "result", view: stage.view, shots: before } : { at: "intro" })}
         timer={10}
       />
     );
@@ -156,15 +168,20 @@ export function PostureCheck({ onClose }: { onClose: () => void }) {
           <div className="card">
             <p>{stage.message}</p>
             <div className="actions">
-              <button onClick={() => setStage({ at: "camera", view: stage.view })}>Retake</button>
-              <button className="link-btn" onClick={() => setStage({ at: "intro" })}>Back</button>
+              <button onClick={() => setStage({ at: "camera", view: stage.view, shots: stage.shots })}>Retake</button>
+              {stage.shots.length > 0
+                ? <button className="link-btn" onClick={() => setStage({ at: "result", view: stage.view, shots: stage.shots })}>Back to the photos you took</button>
+                : <button className="link-btn" onClick={() => setStage({ at: "intro" })}>Back</button>}
             </div>
           </div>
         )}
         {stage.at === "result" && (
           <Result
+            key={stage.view}
             stage={stage}
+            onMore={() => setStage({ at: "camera", view: stage.view, shots: stage.shots })}
             onRetake={() => setStage({ at: "camera", view: stage.view })}
+            onRetakeLast={() => setStage({ at: "camera", view: stage.view, shots: stage.shots.slice(0, -1) })}
             onNext={(view) => setStage({ at: "ready", view })}
           />
         )}
@@ -389,15 +406,24 @@ function trend(f: { key: string; label: string; value: string }, prev?: { key: s
   return p && p.value !== f.value ? ` (was ${p.value})` : "";
 }
 
-function Result({ stage, onRetake, onNext }: {
+function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
   stage: Extract<Stage, { at: "result" }>;
+  onMore: () => void;
   onRetake: () => void;
+  onRetakeLast: () => void;
   onNext: (v: View) => void;
 }) {
   const { state, actions } = useData();
-  const { result, view } = stage;
+  const { view, shots } = stage;
+  const last = shots[shots.length - 1];
+  const steady = useMemo(() => combineShots(shots.map((s) => s.result)), [shots]);
+  // The newest photo measured nothing: show it with its warnings so the set-up can be fixed, and retake it.
+  const lastFailed = last.result.findings.length === 0;
+  const shown = lastFailed || !steady ? last : shots[steady.shown];
+  const result = lastFailed || !steady ? last.result : steady.result;
+  const usedShots = steady?.used ?? 0;
   const [show3d, setShow3d] = useState(false);
-  const [focus, setFocus] = useState<Finding | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [asked, setAsked] = useState(false);
   const work = useMemo(() => priorities([result]), [result]);
@@ -409,21 +435,32 @@ function Result({ stage, onRetake, onNext }: {
       .filter((g) => g.drills.length > 0);
   }, [work]);
   const nextView: View | null = view === "front" ? "side" : view === "side" ? "back" : null;
+  const spreadOf = (label: string) => steady?.lines.find((l) => l.label === label);
+  // Last saved check of this view with photo landmarks: drawn faintly under this one.
+  const prev = useMemo(
+    () => state.logs.filter((l) => l.kind === "posture" && l.posture?.view === view && l.posture.image).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))[0],
+    [state.logs, view],
+  );
+  const warmOn = !!state.settings.postureWarmup;
 
   async function save() {
     await actions.addLog({
       date: localToday(),
       kind: "posture",
       title: `Posture check · ${view}`,
-      note: work.length ? work.map((f) => `${f.label}: ${f.detail} (${f.value})`).join(" ") : "Nothing stood out.",
+      note: (work.length ? work.map((f) => `${f.label}: ${f.detail} (${f.value})`).join(" ") : "Nothing stood out.") + (usedShots > 1 ? ` Middle of ${usedShots} photos.` : ""),
       posture: {
         view,
-        source: stage.source,
-        findings: result.findings.map(({ key, label, severity, value, detail }) => ({ key, label, severity, value, detail })),
-        ...(stage.world ? { world: stage.world } : {}),
-        ...(stage.image ? { image: stage.image } : {}),
+        source: shown.source,
+        findings: result.findings.map(({ key, label, severity, value, detail }) => {
+          const sp = usedShots > 1 ? spreadOf(label)?.spread : undefined;
+          return { key, label, severity, value, detail, ...(sp != null ? { spread: sp } : {}) };
+        }),
+        ...(shown.world ? { world: shown.world } : {}),
+        ...(shown.image ? { image: shown.image } : {}),
         cameraTilt: result.cameraTilt,
         ...(result.warnings.length ? { warnings: result.warnings } : {}),
+        ...(usedShots > 1 ? { shots: usedShots } : {}),
       },
     });
     setSaved(true);
@@ -437,20 +474,18 @@ function Result({ stage, onRetake, onNext }: {
 
   return (
     <>
-      {show3d && stage.world && (
-        <Body3D views={{ ...latestWorlds(state.logs), [view]: planeSource({ world: stage.world, image: stage.image ?? undefined }) }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
+      {show3d && shown.world && (
+        <Body3D views={{ ...latestWorlds(state.logs), [view]: planeSource({ world: shown.world, image: shown.image ?? undefined }) }} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, view)]} onClose={() => setShow3d(false)} />
       )}
-      <figure className="posture-figure">
-        <img src={stage.url} alt={`Your ${view} photo with alignment lines`} />
-        <Overlay w={stage.w} h={stage.h} body={stage.body} result={result} focus={focus} />
-      </figure>
-      {stage.world && result.findings.length > 0 && (
+      <PhotoLines shot={shown} result={result} view={view} focus={focus} prevImage={lastFailed ? undefined : prev?.posture?.image} prevDate={prev?.date} />
+      {usedShots > 1 && !lastFailed && <p className="muted posture-note">Showing photo {steady!.shown + 1} of {shots.length}: the one closest to the middle reading.</p>}
+      {shown.world && result.findings.length > 0 && (
         <button className="posture-3d-btn" onClick={() => setShow3d(true)}>See muscles and skeleton in 3D</button>
       )}
-      {stage.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
+      {shown.source === "claude" && <p className="muted posture-note">Joints placed by Claude from the photo (on-device detection couldn't start). Treat the numbers as rough.</p>}
       {result.cameraTilt > 0 && <p className="muted posture-note">Corrected {result.cameraTilt}° of phone tilt using the floor line under your feet.</p>}
       {result.warnings.map((w) => <p key={w} className="banner subtle">{w}</p>)}
-      {(() => {
+      {!lastFailed && (() => {
         // Same view, same day, very different reading: the setup changed, not the body.
         const today = localToday();
         const earlier = state.logs.filter((l) => l.kind === "posture" && l.date === today && l.posture?.view === view && l.posture.findings).map((l) => ({ findings: l.posture!.findings! }));
@@ -462,34 +497,39 @@ function Result({ stage, onRetake, onNext }: {
         ) : null;
       })()}
 
-      {result.findings.length === 0 ? (
+      {lastFailed ? (
         <div className="actions posture-actions">
-          <button className="primary" onClick={onRetake}>Retake</button>
+          <button className="primary" onClick={onRetakeLast}>Retake this photo</button>
+          {usedShots > 0 && <p className="muted posture-note">Your other {usedShots === 1 ? "photo is" : `${usedShots} photos are`} kept.</p>}
         </div>
       ) : (<>
+      <SteadyCard used={usedShots} varied={steady?.varied ?? []} onMore={onMore} />
       <section aria-label="What the lines show">
         <h3 className="posture-h">{work.length ? `${work.length} thing${work.length === 1 ? "" : "s"} to work on` : "Nothing stood out"}</h3>
         <ul className="posture-findings">
-          {result.findings.map((f) => (
-            <li key={f.key + f.label}>
-              <button className={`posture-finding sev-${f.severity}${focus === f ? " on" : ""}`} onClick={() => setFocus(focus === f ? null : f)} aria-pressed={focus === f}>
-                <span className="posture-finding-head">
-                  <span>{f.label}</span>
-                  <span className="mono">{f.value}</span>
-                </span>
-                <span className="posture-finding-detail">{f.detail}</span>
-                <span className="posture-sev">{SEV_TEXT[f.severity]} <span className="posture-limit">· {limitText(f.key)}</span></span>
-              </button>
-            </li>
-          ))}
+          {result.findings.map((f) => {
+            const sp = usedShots > 1 ? spreadOf(f.label) : undefined;
+            return (
+              <li key={f.key + f.label}>
+                <button className={`posture-finding sev-${f.severity}${focus === f.label ? " on" : ""}`} onClick={() => setFocus(focus === f.label ? null : f.label)} aria-pressed={focus === f.label}>
+                  <span className="posture-finding-head">
+                    <span>{f.label}</span>
+                    <span className="mono">{f.value}{sp && sp.spread > 0 ? <span className={`posture-spread${sp.varied ? " varied" : ""}`}> ±{Math.round(sp.spread * 5) / 10}</span> : null}</span>
+                  </span>
+                  <span className="posture-finding-detail">{f.detail}</span>
+                  <span className="posture-sev">{SEV_TEXT[f.severity]} <span className="posture-limit">· {limitText(f.key)}</span></span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
-        <p className="muted posture-note">Tap a row to highlight its line on the photo.</p>
+        <p className="muted posture-note">Tap a row to highlight its line on the photo.{usedShots > 1 ? " ± is half the gap between your photos' readings." : ""}</p>
       </section>
 
       {work.length > 0 && (
         <section aria-label="Exercises to help">
           <h3 className="posture-h">Exercises to help</h3>
-          <p className="muted posture-note">Three times a week is enough, for example as part of your warm-up. Re-check in 4 weeks.</p>
+          <p className="muted posture-note">Three times a week is enough. The posture warm-up puts the most important ones at the start of every workout. Re-check in 4 weeks.</p>
           {groups.map((g) => (
             <div key={g.finding.key + g.finding.label} className="posture-group">
               <h4>{g.finding.label}</h4>
@@ -509,14 +549,82 @@ function Result({ stage, onRetake, onNext }: {
 
       <div className="actions posture-actions">
         <button className="primary" disabled={saved} onClick={save}>{saved ? "Saved" : "Save this check"}</button>
+        {work.length > 0 && !warmOn && <button onClick={() => actions.saveSettings({ postureWarmup: true })}>Add to my warm-ups</button>}
         {work.length > 0 && <button disabled={asked} onClick={askClaude}>{asked ? "Saved for Claude" : "Ask Claude to add to my plan"}</button>}
         {nextView && <button onClick={() => onNext(nextView)}>Take {nextView} view</button>}
-        <button className="link-btn" onClick={onRetake}>Retake</button>
+        <button className="link-btn" onClick={onRetake}>Start this view over</button>
       </div>
+      {work.length > 0 && warmOn && <p className="muted posture-note" role="status">Posture warm-up is on: once saved, these drills start your next workouts. Turn it off in Plan.</p>}
       </>)}
       {asked && <p className="muted posture-note">Saved as a note for Claude. Plan changes go in at the next review, or say "check the Garage Log" in chat.</p>}
     </>
   );
+}
+
+/** Steady reading: asks for more photos of the view, and says plainly when they disagree. */
+function SteadyCard({ used, varied, onMore }: { used: number; varied: import("../engine/postureSteady").SteadyLine[]; onMore: () => void }) {
+  const more = used < STEADY_SHOTS;
+  if (!more && !varied.length) {
+    return <p className="muted posture-note posture-steady-ok">Steady reading: the middle of {used} photos. Each line keeps the reading in the middle, so one off photo can't move it.</p>;
+  }
+  return (
+    <article className={`card posture-steady${varied.length ? " varied" : ""}`}>
+      <p className="eyebrow">Steady reading · photo {used} of {STEADY_SHOTS}</p>
+      {varied.length > 0 ? (
+        <p>Your photos disagree: {varied.map(variedText).join("; ")}. That's the set-up moving, not your body. {more ? "Take another and the middle reading wins." : "The middle reading is kept; next time mark where your feet go and keep the phone in the same spot."}</p>
+      ) : (
+        <p>One photo can read a few degrees off from how you really stand. Step out, march 5 steps, settle, and take {STEADY_SHOTS - used} more: each line keeps the middle reading.</p>
+      )}
+      {more && <button className={varied.length ? "primary" : ""} onClick={onMore}>Take photo {used + 1}</button>}
+    </article>
+  );
+}
+
+/** The photo with its lines, plus two optional layers: the last check (faint) and the aligned figure (animated). */
+function PhotoLines({ shot, result, view, focus, prevImage, prevDate }: { shot: Shot; result: PostureResult; view: View; focus: string | null; prevImage?: number[]; prevDate?: string }) {
+  const [showPrev, setShowPrev] = useState(false);
+  const [showAligned, setShowAligned] = useState(false);
+  const ghost = useMemo(() => ghostBody(prevImage, shot.body), [prevImage, shot.body]);
+  const target = useMemo(() => alignedBody(shot.body, view), [shot.body, view]);
+  const t = useTween(showAligned);
+  const moving = showAligned ? lerpBody(shot.body, target, t) : null;
+  const sev = new Map(result.findings.map((f) => [f.label, f.severity] as const));
+  return (
+    <>
+      <figure className="posture-figure">
+        <img src={shot.url} alt={`Your ${view} photo with alignment lines`} />
+        <Overlay w={shot.w} h={shot.h} body={shot.body} result={shot.result} sev={sev} focus={focus} ghost={showPrev ? ghost : null} aligned={moving} />
+      </figure>
+      {result.findings.length > 0 && (
+        <div className="posture-layers" role="group" aria-label="Extra lines on the photo">
+          {ghost && <button className={showPrev ? "chip on" : "chip"} aria-pressed={showPrev} onClick={() => setShowPrev(!showPrev)}>Last check{prevDate ? ` · ${formatDay(prevDate, false)}` : ""}</button>}
+          <button className={showAligned ? "chip on" : "chip"} aria-pressed={showAligned} onClick={() => setShowAligned(!showAligned)}>Show aligned</button>
+        </div>
+      )}
+      {showPrev && ghost && <p className="muted posture-note">Faint lines: your last {view} check, scaled to this photo and lined up at the feet.</p>}
+      {showAligned && <p className="muted posture-note">The coloured figure moves your joints to where the lines would be on target. It's a picture of the goal, not a measurement.</p>}
+    </>
+  );
+}
+
+/** 0 → 1 over about a second when switched on, then holds (no motion when the phone asks for reduced motion). */
+function useTween(on: boolean): number {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (!on) { setT(0); return; }
+    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { setT(1); return; }
+    let raf = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const x = Math.min(1, (now - start) / 1100);
+      setT(x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+      if (x < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [on]);
+  return t;
 }
 
 const FEET_STEPS = [
@@ -664,20 +772,27 @@ function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "
 
 const SEV_CLASS: Record<Severity, string> = { ok: "ok", mild: "mild", notable: "notable" };
 
-/** The drawing: faint skeleton, dashed plumb and level guides, and each finding's line in its severity colour. */
-function Overlay({ w, h, body, result, focus }: { w: number; h: number; body: Body; result: PostureResult; focus: Finding | null }) {
+const BONES: [keyof Body, keyof Body][] = [
+  ["lShoulder", "rShoulder"], ["lHip", "rHip"], ["lShoulder", "lHip"], ["rShoulder", "rHip"],
+  ["lHip", "lKnee"], ["lKnee", "lAnkle"], ["rHip", "rKnee"], ["rKnee", "rAnkle"], ["lEar", "rEar"],
+];
+
+/**
+ * The drawing: faint skeleton, dashed plumb and level guides, and each finding's line in its severity colour
+ * (sev: the combined grade when several photos were taken). ghost = last check, aligned = the moving target figure.
+ */
+function Overlay({ w, h, body, result, sev, focus, ghost, aligned }: { w: number; h: number; body: Body; result: PostureResult; sev: Map<string, Severity>; focus: string | null; ghost: Body | null; aligned: Body | null }) {
   const sw = Math.max(w, h) / 300; // stroke scales with the photo
-  const bones: [Pt, Pt][] = [
-    [body.lShoulder, body.rShoulder], [body.lHip, body.rHip], [body.lShoulder, body.lHip], [body.rShoulder, body.rHip],
-    [body.lHip, body.lKnee], [body.lKnee, body.lAnkle], [body.rHip, body.rKnee], [body.rKnee, body.rAnkle],
-  ];
-  const vis = (p: Pt) => (p.v ?? 1) >= 0.5;
+  const vis = (p?: Pt) => !!p && (p.v ?? 1) >= 0.5;
   const joints = Object.values(body).filter(vis);
+  const skeleton = (b: Body, cls: string, width: number, dash?: string) =>
+    BONES.filter(([a, c]) => (cls === "pl-bone" ? !(a === "lEar") : true) && vis(b[a]) && vis(b[c])).map(([a, c], i) => (
+      <line key={`${cls}${i}`} x1={b[a]!.x} y1={b[a]!.y} x2={b[c]!.x} y2={b[c]!.y} className={cls} strokeWidth={width} strokeDasharray={dash} />
+    ));
   return (
     <svg className="posture-overlay" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      {bones.filter(([a, b]) => vis(a) && vis(b)).map(([a, b], i) => (
-        <line key={`b${i}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="pl-bone" strokeWidth={sw} />
-      ))}
+      {ghost && skeleton(ghost, "pl-ghost", sw * 1.4, `${sw * 2} ${sw * 2}`)}
+      {skeleton(body, "pl-bone", sw)}
       {result.guides.map((g, i) => (
         <line key={`g${i}`} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} className={`pl-guide pl-${g.kind}`} strokeWidth={sw * 0.9} strokeDasharray={`${sw * 4} ${sw * 3}`} />
       ))}
@@ -686,12 +801,14 @@ function Overlay({ w, h, body, result, focus }: { w: number; h: number; body: Bo
           <line
             key={f.key + f.label + i}
             x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y}
-            className={`pl-find sev-${SEV_CLASS[f.severity]}${focus && focus !== f ? " dim" : ""}`}
-            strokeWidth={sw * (focus === f ? 2.4 : 1.6)}
+            className={`pl-find sev-${SEV_CLASS[sev.get(f.label) ?? "ok"]}${focus && focus !== f.label ? " dim" : ""}`}
+            strokeWidth={sw * (focus === f.label ? 2.4 : 1.6)}
           />
         )),
       )}
       {joints.map((p, i) => <circle key={`j${i}`} cx={p.x} cy={p.y} r={sw * 2} className="pl-joint" strokeWidth={sw * 0.8} />)}
+      {aligned && skeleton(aligned, "pl-aligned", sw * 1.8)}
+      {aligned && Object.values(aligned).filter(vis).map((p, i) => <circle key={`a${i}`} cx={p.x} cy={p.y} r={sw * 1.6} className="pl-aligned-joint" />)}
     </svg>
   );
 }

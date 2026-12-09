@@ -175,7 +175,10 @@ export interface LogEntry {
     source: "device" | "claude" | "you";
     /** Feet check: the arch and heel rating behind the findings. */
     feet?: { left: { arch: "flat" | "low" | "neutral" | "high"; heel: "in" | "straight" | "out" }; right: { arch: "flat" | "low" | "neutral" | "high"; heel: "in" | "straight" | "out" } };
-    findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string }[];
+    /** spread: steady reading, how far apart the photos read this line (its unit); only when 2+ photos. */
+    findings: { key: string; label: string; severity: "ok" | "mild" | "notable"; value: string; detail: string; spread?: number }[];
+    /** Steady reading: photos combined into this check (missing = 1, checks before Dec 9 2026). */
+    shots?: number;
     /** 3D joints from the photo (33 × x, y, z in metres, MediaPipe world space). Drives the 3D body view. */
     world?: number[];
     /** Photo landmarks (33 × x, y in image-height units). Poses the 3D figure's left–right and height. */
@@ -230,6 +233,8 @@ export interface Settings {
   heightIn?: number;
   /** R10: "Not feeling 100%" mode, dates inclusive. */
   easyMode?: { from: string; until: string; reason: "sick" | "run-down" | "injury" | "busy" | "medical" };
+  /** Posture warm-up: the drills for your latest posture checks start every workout's warm-up (engine/postureWarmup). */
+  postureWarmup?: boolean;
   sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };
 }
 

@@ -28,3 +28,27 @@ Set-up: phone at about hip height ~2.5 m away, door behind, socks on, hardwood f
 **Next**
 - 10+ side photos (Tevin, then others) with hand-placed tragus and C7 to recalibrate the 47 % share and the C7 slope, aiming for within 3°.
 - Run the app on Tevin's phone with the Drive photos ("Choose from your photos") and compare its saved checks with this harness.
+
+## 2026-12-09 · Stage 2 · generated test people (90 pictures, exact true points)
+Why: Tevin's photos give no true answer to check against. Generated people do: every joint and the tragus and C7 are known exactly in each picture.
+
+Set-up (`scripts/posture-gen/`, README there): MakeHuman (CC0) body shapes and skeleton, posed in Python (linear-blend skinning), rendered with Blender Cycles in a room with a door frame, 720 × 1280. 6 people (3 men, 3 women; slim to heavy, short to tall, light to dark skin; shorts, sports top for women). Per person 15 pictures: front (level, left shoulder girdle dropped 6°, trunk leaned 6° left, pelvis dropped 4°, phone rolled 3°), back (level, shoulder, pelvis, phone rolled −3°), side (level, head forward 10/20/30°, sway 5°, head 20° with phone rolled 3°). Door frame off to one side in 4 of 5 pictures; door painted grey, wood or white on white (hard to see). Detector: MediaPipe Pose full, GPU with masks (the phone's path). The app's own engine (bodyFromLandmarks, neckPoints, verticalRoll, analyzePosture) runs on MediaPipe's points and, for the truth, on the true points with the true roll.
+
+**Found**
+1. Person found in 88/90 (missed 2 of 6 "head 30° forward" side views).
+2. Phone roll found in 44/90 (none on white-on-white doors or a door straight behind the person); where found, within 0.6° (mean 0.34°).
+3. Shoulder height: within 0.9° on average (front), 1.4° (back). Head tilt: 1.7° (reads ~1.7° toward the right on level heads). Weight shift: 3 % (front), 5 % (back) on average, most of it from rolled phones where no door frame was found (see 5).
+4. Hip height is the weak line. The hip points follow the upper body: a 6° lean over a level pelvis read 2.8–4.6° of hip tilt (notable 5 of 6 times), a true 4° pelvic drop read 0.1–3.5°, level hips up to 3.7°. Fix: hip height is never rated worse than "slightly off" and says why.
+5. A 3° phone roll with no door frame found: 3–6° of false tilt and 18–21 % false weight shift, graded notable. Fix: with no level found, the four lines that tip with the phone are rated no worse than "slightly off" and say why (the "keep a door frame in the shot" note was already there).
+6. Effect of 4 and 5 on grades (276 graded lines, knees left out): false "notable" 18 → 1; real problems caught unchanged (66 of 77). False "slightly off" rise 32 → 49 (the capped lines).
+7. Side lines: shoulder position within 1.3 % of height, hip position 1.3 %, knees 0; grades agree 34/34 and 29/34.
+8. Neck angle (craniovertebral): within 2.65° on average of the angle from the true tragus and C7 (max 6.5°, bias 0.6°). The tragus point is within 4 px (≈ 1 cm). The C7 point lands ~3 cm higher on the neck than the true C7 on every person, and the mannequin's neck is smoother than a real one, so the C7 rule isn't recalibrated from these pictures: Tevin's photos (hand-placed C7, within 1.4–2.8°) still set it. Change from the person's own level stance: within 2.4° on average, but a large head-forward change reads too big (head 30°: −15.8 to −20° read vs −12.6 to −14° true, 1.25–1.45×). Verdict on direction of change is right every time.
+
+**Not changed, and why**
+- Tragus share (47 %): the mannequins would want ~53 %, but anthropometry (tragus to back of head vs to nose tip ≈ 0.44–0.47) and Tevin's hand marks agree on 47 %; MakeHuman heads are stylised.
+- C7 slope rule: the mannequin truth for C7 sits inside the outline (midline groove) and its neck has no C7 bump; a rule at a fixed height between ear and shoulder tracked change better on mannequins (1.1° vs 2.8°) but put C7 ~6 cm too low on Tevin's photos. Needs real side photos with a marked C7.
+
+**Next**
+- Real side photos with a small sticker on C7 (a partner places it, or by feel in a mirror): the true C7 point for recalibrating the neck angle.
+- More generated pictures for roll-finding: a room corner and shelves (most rooms have more verticals than one door).
+- Walking (Fukuchi 2018 gait curves) once standing checks are settled.

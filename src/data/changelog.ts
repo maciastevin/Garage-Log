@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-09-generated-people",
+    date: "2026-12-09",
+    title: "Posture check: tested on 90 generated people",
+    items: [
+      "Tested against generated people whose true joint positions are known exactly. Shoulder lines read within about 1°, the neck angle within about 3°.",
+      "Hip height is now never rated worse than slightly off: from a photo the hip points follow your upper body, so a lean can look like a tilted pelvis.",
+      "With no door frame in the shot, shoulder, hip, head and weight-shift lines are rated no worse than slightly off: a tilted phone looks the same as a tilted body.",
+    ],
+  },
+  {
     id: "2026-12-09-neck-angle",
     date: "2026-12-09",
     title: "Head position: the neck angle clinicians use",

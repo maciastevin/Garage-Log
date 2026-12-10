@@ -41,6 +41,7 @@ export function gradeReading(key: FindingKey, n: number): Severity {
   if (key === "footOut" || key === "footIn") return n >= 0 ? g(n, LIMITS.footOut) : g(-n, LIMITS.footIn);
   if (key === "kneeIn" || key === "kneeOut") return g(Math.abs(n), LIMITS.knee);
   if (key === "archLow" || key === "archHigh") return "ok";
+  if (key === "hipTilt") { const s = g(Math.abs(n), LIMITS.hipTilt); return s === "notable" ? "mild" : s; } // posture.ts HIP_TILT_CAPPED
   if (key === "cva") return -n < CVA_LIMITS.notable ? "notable" : -n < CVA_LIMITS.mild ? "mild" : "ok";
   return g(Math.abs(n), LIMITS[key]);
 }

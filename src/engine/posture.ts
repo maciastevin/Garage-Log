@@ -325,6 +325,23 @@ function analyzeSide(b: Body): PostureResult {
 /** No door frame or wall edge was found to check the phone's roll, so the photo is measured as taken. */
 export const LEVEL_UNKNOWN = "The app couldn't find a door frame or wall corner to check the phone was level, so it measured the photo as taken. Keep a door frame or wall corner in the shot next time.";
 
+/**
+ * Lines that tip with the phone. When no door frame or wall corner shows the level, a phone held 3° off reads as a
+ * 3–6° tilt and a 20% weight shift (generated-people test, Dec 2026), so these are rated no worse than "slightly off".
+ */
+export const LEVEL_SENSITIVE: readonly FindingKey[] = ["shoulderTilt", "hipTilt", "headTilt", "lateralShift"];
+export const LEVEL_CAPPED = "Rated no worse than slightly off: without a door frame or wall corner the app can't tell this from a tilted phone.";
+
+/**
+ * The pose model's hip points follow the upper body, not the pelvis: a 6° lean with a level pelvis read 3–4.6° of
+ * hip tilt, and a 4° pelvic drop read 0.1–3.5° (generated-people test, Dec 2026, 48 front and back pictures). So the
+ * hip line is a rough guide from a photo and never rated worse than "slightly off".
+ */
+export const HIP_TILT_CAPPED = "A photo reads the hip line only roughly (the hip points follow your upper body), so it's never rated worse than slightly off. A tape measure or a coach checks it properly.";
+
+const capMild = (f: Finding, why: string): Finding =>
+  f.severity === "notable" ? { ...f, severity: "mild", detail: `${f.detail} ${why}` } : f;
+
 /** Chin raised in a front photo: the nose tip sits above the line between the ears. */
 export const CHIN_UP = "Your chin is raised (looking up). Look straight ahead at eye level and retake: a tipped head moves the shoulder and neck lines too.";
 
@@ -390,7 +407,11 @@ export function analyzePosture(raw: Body, view: View, roll?: number | null): Pos
     const earY = (b.lEar.y + b.rEar.y) / 2, span = Math.abs(b.lEar.x - b.rEar.x) || 1;
     if ((b.nose.y - earY) / span < CHIN_UP_RATIO) r.warnings.push(CHIN_UP);
   }
-  if (roll === null && r.findings.length) r.warnings.push(LEVEL_UNKNOWN);
+  if (roll === null && r.findings.length) {
+    r.warnings.push(LEVEL_UNKNOWN);
+    r.findings = r.findings.map((f) => (LEVEL_SENSITIVE.includes(f.key) ? capMild(f, LEVEL_CAPPED) : f));
+  }
+  r.findings = r.findings.map((f) => (f.key === "hipTilt" ? capMild(f, HIP_TILT_CAPPED) : f));
   if (fix) {
     // Measured on the levelled body; drawn on the photo as taken, so turn the lines back with it.
     const cx = (raw.lAnkle.x + raw.rAnkle.x) / 2, cy = (raw.lAnkle.y + raw.rAnkle.y) / 2;

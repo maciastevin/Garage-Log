@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzePosture, BIG_TOE_OFFSET_DEG, CHIN_UP, LEVEL_UNKNOWN, rotatePoint, bodyFromLandmarks, DRILLS, feetFindings, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
+import { analyzePosture, BIG_TOE_OFFSET_DEG, CHIN_UP, HIP_TILT_CAPPED, LEVEL_CAPPED, LEVEL_UNKNOWN, rotatePoint, bodyFromLandmarks, DRILLS, feetFindings, FOOT_LENGTH_RATIO, limitText, priorities, rotateBody, TOE_DEPTH_SHARE, type Body, type Pt } from "./posture";
 
 const p = (x: number, y: number, v = 1): Pt => ({ x, y, v });
 
@@ -123,6 +123,19 @@ describe("posture: phone tilt (roll read from the background)", () => {
     expect(r.cameraTilt).toBe(0);
     expect(find(r, "shoulderTilt")?.severity).toBe("ok");
     expect(find(r, "lateralShift")?.value).toBe("0%");
+  });
+  it("hip tilt is never rated worse than slightly off: the hip points follow the upper body (generated-people test)", () => {
+    const f = find(analyzePosture(front({ rHip: p(440, 488) }), "front", 0), "hipTilt")!; // ≈ 5.7°
+    expect(f.severity).toBe("mild");
+    expect(f.detail).toContain(HIP_TILT_CAPPED);
+  });
+  it("level unknown: lines that tip with the phone are rated no worse than slightly off", () => {
+    const tilted = front({ rShoulder: p(400, 215) }); // right shoulder 15 px lower over 200 px ≈ 4.3°
+    expect(find(analyzePosture(tilted, "front", 0), "shoulderTilt")?.severity).toBe("notable");
+    const f = find(analyzePosture(tilted, "front", null), "shoulderTilt")!;
+    expect(f.severity).toBe("mild");
+    expect(f.detail).toContain(LEVEL_CAPPED);
+    expect(find(analyzePosture(tilted, "front"), "shoulderTilt")?.severity).toBe("notable"); // not looked for (Claude's joints, tests)
   });
   it("no background edges: measured as taken, with a note", () => {
     const r = analyzePosture(front(), "front", null);

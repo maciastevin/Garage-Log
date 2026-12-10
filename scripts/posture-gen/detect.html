@@ -1,0 +1,30 @@
+<!doctype html><html><body><script type="module">
+import { FilesetResolver, PoseLandmarker } from "/vision_bundle.mjs";
+window.run = async (names) => {
+  const files = await FilesetResolver.forVisionTasks(location.origin);
+  const model = new Uint8Array(await (await fetch("/pose_landmarker_full.task")).arrayBuffer());
+  const lm = await PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: model, delegate: "GPU" }, runningMode: "IMAGE", numPoses: 1, outputSegmentationMasks: true });
+  const out = {};
+  for (const n of names) {
+    const img = new Image(); img.src = `/${n}`; await img.decode();
+    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0, c.width, c.height);
+    const res = lm.detect(ctx.getImageData(0, 0, c.width, c.height));
+    let mask = null;
+    if (res.segmentationMasks && res.segmentationMasks[0]) {
+      const m = res.segmentationMasks[0]; const f = m.getAsFloat32Array();
+      let bin = ""; for (let i = 0; i < f.length; i++) bin += String.fromCharCode(Math.round(f[i] * 255));
+      mask = { w: m.width, h: m.height, b64: btoa(bin) }; m.close();
+    }
+    const gh = 600, gw = Math.round(img.naturalWidth * gh / img.naturalHeight);
+    const g = document.createElement("canvas"); g.width = gw; g.height = gh;
+    const gctx = g.getContext("2d", { willReadFrequently: true }); gctx.drawImage(img, 0, 0, gw, gh);
+    const px = gctx.getImageData(0, 0, gw, gh).data; let gs = "";
+    for (let i = 0; i < gw * gh; i++) gs += String.fromCharCode(Math.floor((px[4*i] * 299 + px[4*i+1] * 587 + px[4*i+2] * 114) / 1000));
+    out[n] = { gray: { w: gw, h: gh, b64: btoa(gs) }, w: img.naturalWidth, h: img.naturalHeight, poses: res.landmarks, world: res.worldLandmarks, mask };
+  }
+  return out;
+};
+window.ready = true;
+</script></body></html>

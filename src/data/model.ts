@@ -159,6 +159,8 @@ export interface LogEntry {
   readiness?: import("../engine/readiness").Readiness;
   /** benchmark (R2): which test and the result (seconds for holds and times, kg per hand for the carry). */
   benchmarkId?: string;
+  /** Quality test (engine/tests): conditions it was done under, plus extra readings. */
+  test?: import("../engine/tests").TestData;
   value?: number;
   /** checkin (R5): week checked, what was proposed and what Tevin chose. */
   checkin?: { weekOf: string; proposedKcal: number | null; previousKcal?: number; decision: "accept" | "keep" | "claude"; summary: string; /** Habit: the if-then plan for the week ahead ("If work runs late, I'll do the short version at 6 pm"). */ ifThen?: string };

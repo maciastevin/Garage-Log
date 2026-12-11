@@ -8,8 +8,10 @@ import { KM_PER_MI } from "../data/model";
 import { kgToLiftUnit, liftLabel, showDistance, showWeight } from "../lib/units";
 import { dailyReadings, isStale, latestAverage, projectTarget } from "../engine/body";
 import { formatDay } from "../engine/dates";
-import { goalProgress, qualityHeadlines, raceReadiness, GOAL_MEASURES } from "../engine/plan";
-import { QualityTag } from "../components/Brand";
+import { goalProgress, raceReadiness, GOAL_MEASURES } from "../engine/plan";
+import { TenQualitiesCard } from "../components/TestDay";
+import { useLadder } from "../components/Foundation";
+import { painFreeDays } from "../engine/tests";
 import { progressInsights } from "../engine/insights";
 import { BenchmarksCard, LoadCard } from "../components/Coach";
 import "./Progress.css";
@@ -42,13 +44,11 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const unlocked = pull?.state.method === "two-set" || readyForTwoSet(maxOf(pull), maxOf(dip));
 
   const km = settings.distanceUnit === "km";
-  const heads = useMemo(() => qualityHeadlines(logs, exercises, today), [logs, exercises, today]);
   const ready = useMemo(() => raceReadiness(logs, items, today), [logs, items, today]);
   const insights = useMemo(
     () => progressInsights({ logs, items, exercises, today, weightUnit: settings.weightUnit, distanceUnit: settings.distanceUnit }),
     [logs, items, exercises, today, settings.weightUnit, settings.distanceUnit]
   );
-  const [qualitiesOpen, setQualitiesOpen] = useState(false);
   // First week: only cards with something in them (plus the benchmarks), so a new user isn't met by a wall of dashes.
   const warmup = progressWarmupDaysLeft(logs, today);
   const full = warmup === 0;
@@ -79,33 +79,9 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
 
       <GoalsStrip />
 
-      {full && (
-      <div className="quality-strip" role="list" aria-label="Ten qualities">
-        {heads.map((h) => (
-          <button key={h.quality} role="listitem" className="quality-chip" onClick={() => setQualitiesOpen(!qualitiesOpen)} aria-expanded={qualitiesOpen}>
-            <QualityTag quality={h.quality} />
-            <span className="quality-chip-num">{h.value || "–"}</span>
-          </button>
-        ))}
-      </div>
-      )}
-      {full && qualitiesOpen && (
-        <article className="card">
-          <div className="row-between">
-            <h2 style={{ fontSize: "var(--fs-xl)" }}>Ten qualities</h2>
-            <button className="link-btn" onClick={() => setQualitiesOpen(false)}>Close</button>
-          </div>
-          <div className="quality-grid">
-            {heads.map((h) => (
-              <div key={h.quality} className="quality-cell">
-                <QualityTag quality={h.quality} />
-                <span className="quality-num">{h.value || "–"}</span>
-                <span className="tile-label">{h.label}</span>
-              </div>
-            ))}
-          </div>
-        </article>
-      )}
+      {/* Philosophy measures: pain free first, then the foundation, then body fat (goals in their fixed order). */}
+      <PhilosophyStats today={today} fat={fatAvg?.value ?? null} fatTarget={fatTarget ?? null} />
+      <TenQualitiesCard today={today} />
 
       {ready.length > 0 && (
         <article className="card">
@@ -251,6 +227,20 @@ function GoalsStrip() {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** D1 top row: pain-free days, foundation score, body fat. */
+function PhilosophyStats({ today, fat, fatTarget }: { today: string; fat: number | null; fatTarget: number | null }) {
+  const { state } = useData();
+  const l = useLadder(today);
+  const pf = useMemo(() => painFreeDays(state.logs, today, 30), [state.logs, today]);
+  return (
+    <div className="stat-grid three" aria-label="Pain free, foundation and body fat">
+      <div className="stat-cell"><span className="eyebrow">Pain free</span><span className="stat-num">{pf.checked ? `${pf.free}/${pf.checked}` : "–"}</span><span className="stat-sub">{pf.checked ? "days checked · 30 days" : "rate readiness on Today"}</span></div>
+      <div className="stat-cell"><span className="eyebrow">Foundation</span><span className="stat-num">{l.screened ? `${l.totals.score}/${l.totals.max}` : "–"}</span><span className="stat-sub">{l.screened ? "screen" : "not screened yet"}</span></div>
+      <div className="stat-cell"><span className="eyebrow">Body fat</span><span className="stat-num">{fat != null ? `${fat}%` : "–"}</span><span className="stat-sub">{fatTarget != null ? `goal ${fatTarget}%` : "7-day average"}</span></div>
     </div>
   );
 }

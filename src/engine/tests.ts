@@ -1,0 +1,220 @@
+/**
+ * Ten-quality tests (Garage Log training philosophy, Dec 2026): one headline test per quality, run over a 3-day
+ * test week, each saved with the conditions it was done under so retests compare like with like.
+ * Pure functions; Progress and the test day show what these return.
+ *
+ * Rules: docs/barseagle-rules.md, "Quality tests". Tests and targets: the Training Philosophy doc (Galpin's
+ * battery; marked targets are Garage Log's own).
+ */
+import type { LogEntry } from "../data/model";
+import { QUALITIES, type Quality } from "./qualities";
+import type { Exercise } from "./types";
+import type { BodyArea, Ladder } from "./foundation";
+import { dailyReadings, latestAverage } from "./body";
+import { addDays } from "./dates";
+
+export type TestUnit = "reps" | "seconds" | "time" | "m" | "score" | "ffmi";
+
+export interface QualityTest {
+  /** Saved as LogEntry.benchmarkId. */
+  id: string;
+  quality: Quality;
+  name: string;
+  how: string;
+  unit: TestUnit;
+  better: "higher" | "lower";
+  /** Day of the test week (0 = not on a test day: computed from other data). */
+  day: 0 | 1 | 2 | 3;
+  /** Areas that must be past Correct before this test loads them. */
+  needs: BodyArea[];
+  /** Hours of rest the tested area needs first. */
+  restHours: number;
+  /** Target, if any (the unit's own number). */
+  target?: number;
+  targetText?: string;
+}
+
+export const QUALITY_TESTS: QualityTest[] = [
+  { id: "t-broad-jump", quality: "power", name: "Broad jump", how: "Both feet, swing the arms, land and hold. Best of 3, measured to the back heel.", unit: "m", better: "higher", day: 1, needs: ["hips", "ankles"], restHours: 72, targetText: "≈ your height" },
+  { id: "t-sprint-40", quality: "speed", name: "40 m sprint", how: "Standing start, flat ground. Best of 2, full rest between.", unit: "seconds", better: "lower", day: 1, needs: ["hips", "ankles"], restHours: 72 },
+  { id: "t-shuttle-5105", quality: "agility", name: "5-10-5 shuttle", how: "Start at the middle cone: 5 yd one way, 10 back, 5 to the middle. Touch each line. Best of 2.", unit: "seconds", better: "lower", day: 1, needs: ["hips", "ankles"], restHours: 72 },
+  { id: "t-allout-60", quality: "anaerobic", name: "60 s all-out", how: "60 seconds as far as you can (run or bike), then stand still: heart rate at the finish and 1 minute later.", unit: "m", better: "higher", day: 1, needs: ["ankles"], restHours: 48, targetText: "HR drops 30+ in 1 min" },
+  { id: "t-pullups-max", quality: "strength", name: "Strict pull-ups", how: "Dead hang, chin over the bar, no kip. One set to failure.", unit: "reps", better: "higher", day: 2, needs: [], restHours: 48, target: 15 },
+  { id: "t-dips-max", quality: "strength", name: "Dips", how: "Shoulders below the elbows, lock out at the top. One set to failure.", unit: "reps", better: "higher", day: 2, needs: [], restHours: 48, target: 20 },
+  { id: "t-lsit", quality: "gymnastics", name: "L-sit hold", how: "Parallettes or the floor, legs straight and level. Hold until the heels drop.", unit: "seconds", better: "higher", day: 2, needs: [], restHours: 48, target: 30 },
+  { id: "t-pushups", quality: "endurance", name: "Push-ups nonstop", how: "Chest to the floor, lock out at the top, no pauses. Any break ends the test.", unit: "reps", better: "higher", day: 2, needs: [], restHours: 48, target: 25 },
+  { id: "t-cooper", quality: "cardio", name: "12-minute run (Cooper)", how: "Flat course or track, even pace, as far as you can in 12 minutes. Distance in metres.", unit: "m", better: "higher", day: 3, needs: ["ankles"], restHours: 48, target: 50, targetText: "VO2 max 50+" },
+  { id: "t-mobility", quality: "mobility", name: "Mobility screen", how: "The 8 mobility checks of the foundation screen.", unit: "score", better: "higher", day: 0, needs: [], restHours: 0, target: 24 },
+  { id: "t-ffmi", quality: "hypertrophy", name: "Muscle index (FFMI)", how: "From your 7-day weight, body fat and height.", unit: "ffmi", better: "higher", day: 0, needs: [], restHours: 0, target: 20, targetText: "goal 20+" },
+];
+
+export const testById = (id: string) => QUALITY_TESTS.find((t) => t.id === id);
+
+export const TEST_DAYS: { day: 1 | 2 | 3; title: string; note: string }[] = [
+  { day: 1, title: "Day 1", note: "Screen retest, then fast and explosive tests while fresh, the 60 s all-out last" },
+  { day: 2, title: "Day 2", note: "Upper-body max tests, then the L-sit and push-ups" },
+  { day: 3, title: "Day 3", note: "The 12-minute run on its own day" },
+];
+
+/** Same-conditions checklist saved with every result. */
+export const CONDITIONS = [
+  { id: "rested", label: "Rested 48 h for this area (72 h for legs)" },
+  { id: "warmup", label: "Same warm-up as last test" },
+  { id: "clean", label: "Full range, count clean reps only" },
+  { id: "video", label: "Filmed it" },
+] as const;
+
+export interface TestData {
+  /** Condition ids ticked when the result was saved. */
+  conditions: string[];
+  /** 60 s all-out: heart rate at the finish and 1 minute later. */
+  hrEnd?: number;
+  hr1?: number;
+}
+
+/** VO2 max from a 12-minute run (Cooper): (metres − 504.9) / 44.73. */
+export function cooperVo2(metres: number): number {
+  return Math.round(((metres - 504.9) / 44.73) * 10) / 10;
+}
+
+/** Normalized FFMI: lean kg / height m² + 6.1 × (1.8 − height m). Null without all three. */
+export function ffmi(weightLb: number | null | undefined, bodyFatPct: number | null | undefined, heightIn: number | null | undefined): number | null {
+  if (!weightLb || bodyFatPct == null || !heightIn) return null;
+  const kg = weightLb * 0.45359237;
+  const m = heightIn * 0.0254;
+  const lean = kg * (1 - bodyFatPct / 100);
+  return Math.round((lean / (m * m) + 6.1 * (1.8 - m)) * 10) / 10;
+}
+
+export interface TestResult {
+  test: QualityTest;
+  /** Latest result (the unit's own number; Cooper = metres). */
+  value: number | null;
+  date: string | null;
+  previous: number | null;
+  /** Latest vs previous, signed so positive = better. */
+  change: number | null;
+  /** Shown value, e.g. "12 pull-ups", "VO2 max ≈ 46". */
+  text: string;
+  /** "goal 15", "≈ height 1.80 m". */
+  targetLine: string;
+  /** null = no target. */
+  metTarget: boolean | null;
+  history: { date: string; value: number; note?: string }[];
+}
+
+function fmt(t: QualityTest, v: number): string {
+  switch (t.unit) {
+    case "reps":
+      return `${v} ${t.id === "t-pullups-max" ? "pull-ups" : t.id === "t-dips-max" ? "dips" : t.id === "t-pushups" ? "push-ups" : "reps"}`;
+    case "seconds":
+      return `${Math.round(v * 100) / 100} s`;
+    case "m":
+      return t.id === "t-cooper" ? `VO2 max ≈ ${cooperVo2(v)}` : `${Math.round(v * 100) / 100} m`;
+    case "score":
+      return `${v} / 24`;
+    case "ffmi":
+      return `FFMI ${v}`;
+    default:
+      return String(v);
+  }
+}
+
+export interface MeasureInput {
+  logs: LogEntry[];
+  today: string;
+  heightIn?: number;
+  ladder?: Ladder;
+}
+
+/** Every result of one test, oldest first (test-day logs only). */
+function testLogs(logs: LogEntry[], id: string, today: string): LogEntry[] {
+  return logs
+    .filter((l) => l.kind === "benchmark" && l.benchmarkId === id && l.value != null && l.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
+}
+
+export function testResult(t: QualityTest, m: MeasureInput): TestResult {
+  let history: { date: string; value: number; note?: string }[];
+  if (t.id === "t-mobility") {
+    // Mobility comes from screens: the mobility checks' running total after each screen.
+    history = m.ladder && m.ladder.screened ? [{ date: m.ladder.lastOn!, value: m.ladder.totals.mobility }] : [];
+  } else if (t.id === "t-ffmi") {
+    const w = latestAverage(dailyReadings(m.logs, "weightLb"));
+    const f = latestAverage(dailyReadings(m.logs, "bodyFatPct"));
+    const v = ffmi(w?.value, f?.value, m.heightIn);
+    history = v != null && w ? [{ date: w.date, value: v }] : [];
+  } else {
+    history = testLogs(m.logs, t.id, m.today).map((l) => {
+      const d = l.test;
+      const note = t.id === "t-allout-60" && d?.hrEnd && d?.hr1 ? `HR −${d.hrEnd - d.hr1} at 1 min` : undefined;
+      return { date: l.date, value: l.value!, note };
+    });
+  }
+  const last = history[history.length - 1];
+  const prev = history.length >= 2 ? history[history.length - 2] : null;
+  const value = last?.value ?? null;
+  const change = value != null && prev ? Math.round((t.better === "higher" ? value - prev.value : prev.value - value) * 100) / 100 : null;
+
+  let targetLine = t.targetText ?? (t.target != null ? `goal ${t.target}${t.unit === "seconds" ? " s" : t.unit === "reps" ? "+" : ""}` : "");
+  let metTarget: boolean | null = null;
+  if (t.id === "t-broad-jump" && m.heightIn) {
+    const h = Math.round(m.heightIn * 0.0254 * 100) / 100;
+    targetLine = `≈ height ${h} m`;
+    if (value != null) metTarget = value >= h;
+  } else if (t.id === "t-cooper") {
+    if (value != null) metTarget = cooperVo2(value) >= 50;
+  } else if (t.id === "t-allout-60") {
+    const n = last?.note ? Number(/−(\d+)/.exec(last.note)?.[1]) : NaN;
+    if (Number.isFinite(n)) metTarget = n >= 30;
+  } else if (t.target != null && value != null) {
+    metTarget = t.better === "higher" ? value >= t.target : value <= t.target;
+  }
+  const text = value == null ? "" : `${fmt(t, value)}${last?.note ? ` · ${last.note}` : ""}`;
+  return { test: t, value, date: last?.date ?? null, previous: prev?.value ?? null, change, text, targetLine, metTarget, history };
+}
+
+/** One result per quality for Progress: strength shows pull-ups (dips sit in its detail). */
+export function qualityResults(m: MeasureInput): TestResult[] {
+  return QUALITY_TESTS.filter((t) => t.id !== "t-dips-max")
+    .sort((a, b) => QUALITIES.indexOf(a.quality) - QUALITIES.indexOf(b.quality))
+    .map((t) => testResult(t, m));
+}
+
+/** A test waits while any area it loads is still at Evaluate or Correct. */
+export function testLocked(t: QualityTest, l: Ladder | undefined): string | null {
+  if (!l || !t.needs.length) return null;
+  const weak = l.areas.filter((a) => t.needs.includes(a.area) && a.stage <= 2);
+  if (!weak.length) return null;
+  return `Waits until ${weak.map((a) => a.label.toLowerCase()).join(" and ")} ${weak.length === 1 ? "passes" : "pass"} ${weak[0].stage === 1 ? "the screen" : "the retest"}`;
+}
+
+/** Pain-free days: days with a readiness check that said no pain, out of days checked, over the last `days`. */
+export function painFreeDays(logs: LogEntry[], today: string, days = 30): { free: number; checked: number } {
+  const from = addDays(today, -(days - 1));
+  const byDay = new Map<string, boolean>();
+  for (const l of logs) {
+    if (l.kind !== "readiness" || !l.readiness || l.date < from || l.date > today) continue;
+    const ok = l.readiness.pain === "none";
+    byDay.set(l.date, (byDay.get(l.date) ?? true) && ok);
+  }
+  return { free: [...byDay.values()].filter(Boolean).length, checked: byDay.size };
+}
+
+/** Strength result falls back to the Bodyweight Method's tested max when no test-day result is newer. */
+export function strengthFromExercises(r: TestResult, exercises: Exercise[]): TestResult {
+  if (r.value != null) return r;
+  const pull = exercises.find((e) => e.isPullup);
+  const max = pull?.state.method === "bodyweight" ? pull.state.testedMax : null;
+  if (max == null) return r;
+  return { ...r, value: max, text: `${max} pull-ups`, metTarget: max >= 15 };
+}
+
+/** One line for the result in Log. */
+export function testSummary(l: LogEntry): string | null {
+  const t = testById(l.benchmarkId ?? "");
+  if (!t || l.value == null) return null;
+  const note = t.id === "t-allout-60" && l.test?.hrEnd && l.test?.hr1 ? ` · HR −${l.test.hrEnd - l.test.hr1} at 1 min` : "";
+  const extra = t.id === "t-cooper" ? ` · ${Math.round(l.value)} m` : "";
+  return `${t.name}: ${fmt(t, l.value)}${extra}${note}`;
+}

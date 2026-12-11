@@ -387,4 +387,8 @@ Garage Log.
   3 / 1 / 0 as `.row-btn` with a coloured number square: good / caution / rust), results (big score out of 39, one
   card per area with its ladder step as a pill), and the ladder card on Today (area, step number and name in
   mono, step colour: muted Evaluate, caution Correct, good Build and up; retest date on its own muted line).
+- **Stage 2, measure:** Progress opens with a 3-cell stat row (pain free, foundation, body fat: the goals' order),
+  then "Ten qualities": one ruled row per quality (tag in a fixed column, result bold, target muted, change vs
+  last test in mono at the right: good up, caution down). Quality detail and the test day are full overlays; a
+  test result uses the stepper with a 72 px number and a conditions checklist.
 - `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

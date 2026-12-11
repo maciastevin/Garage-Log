@@ -88,6 +88,16 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - A retest scores only the weak checks in areas at Correct; every other score carries over from the last screen.
 - Saved as a `screen` log (scores and pain map only; the check videos are never saved).
 
+## Quality tests (app rule, Dec 2026)
+(`src/engine/tests.ts`, tested in `src/engine/tests.test.ts`. From the Training Philosophy doc; targets without a source are Garage Log's own.)
+- One headline test per quality, over a 3-day test week: Day 1 screen retest, broad jump (power, target ≈ height), 40 m sprint (speed), 5-10-5 shuttle (agility), 60 s all-out with heart rate at the finish and 1 min later (anaerobic, target a 30+ bpm drop). Day 2 strict pull-ups (strength, 15) and dips (20), L-sit (gymnastics, 30 s), push-ups nonstop (endurance, 25). Day 3 the 12-minute run (cardio; VO2 max = (metres − 504.9) / 44.73, target 50).
+- Mobility = the 8 mobility checks of the latest screen (out of 24). Muscle size = normalised FFMI from the 7-day weight and body fat and the height in Settings (lean kg / m² + 6.1 × (1.8 − m), target 20).
+- Every result saves the conditions ticked (rested 48 h, 72 h for legs; same warm-up; clean reps; filmed), so retests compare like with like.
+- A test that loads an area still at Evaluate or Correct waits (jump, sprint and shuttle need hips and ankles; the 60 s all-out and the 12-minute run need ankles).
+- Strength shows the newest of the test-day pull-up result and the Bodyweight Method's tested max; a test-day result doesn't change the method's working sets.
+- Pain-free days (Progress) = days in the last 30 whose readiness check said no pain, out of days checked.
+- Saved as `benchmark` logs with ids `t-…` and `LogEntry.test`.
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

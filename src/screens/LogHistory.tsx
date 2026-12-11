@@ -17,6 +17,7 @@ import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
 import { screenSummary } from "../engine/foundation";
+import { testSummary } from "../engine/tests";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -200,7 +201,8 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
       ].filter(Boolean).join(" · ");
     case "benchmark": {
       const b = benchmark(l.benchmarkId ?? "");
-      if (!b || l.value == null) return "Done";
+      if (!b) return testSummary(l) ?? "Done";
+      if (l.value == null) return "Done";
       return b.unit === "kg" ? `${kgToLiftUnit(l.value, s.weightUnit)} ${s.weightUnit} per hand` : clockText(l.value);
     }
     case "posture": {

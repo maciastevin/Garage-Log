@@ -99,3 +99,29 @@ export function dataCheck(items: PlanItem[], logs: LogEntry[], workouts: Workout
   }
   return out;
 }
+
+/** H6: the at-a-glance rows under What's new (Settings → About). */
+export interface HealthRow { label: string; value: string; ok: boolean }
+
+export function healthRows(o: {
+  items: PlanItem[];
+  logs: LogEntry[];
+  workouts: Workout[];
+  today: string;
+  screened: boolean;
+  missingChecks: number;
+  garminAt?: string | null;
+  backupAt?: string | null;
+}): HealthRow[] {
+  const issues = dataCheck(o.items, o.logs, o.workouts, o.today).length;
+  const noConds = o.logs.filter((l) => l.kind === "benchmark" && l.benchmarkId?.startsWith("t-") && !l.test?.conditions?.length);
+  const day = (iso: string) => iso.slice(0, 10);
+  const backupOld = !o.backupAt || day(o.backupAt) < addDays(o.today, -8);
+  return [
+    { label: "Data check", value: issues ? `${issues} to look at` : "OK", ok: !issues },
+    { label: "Screen results for every area", value: !o.screened ? "No screen yet" : o.missingChecks ? `${o.missingChecks} checks missing` : "OK", ok: o.screened && !o.missingChecks },
+    { label: "Test conditions saved", value: noConds.length ? `${noConds.length} missing · ${noConds.map((l) => l.date).sort().pop()}` : "OK", ok: !noConds.length },
+    { label: "Garmin", value: o.garminAt ? `Synced ${day(o.garminAt)}` : "Not synced yet", ok: !!o.garminAt },
+    { label: "Backup", value: o.backupAt ? `Last ${day(o.backupAt)}` : "No backup yet", ok: !backupOld },
+  ];
+}

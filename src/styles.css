@@ -551,6 +551,7 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .lift-summary li { align-items: baseline; }
 .lift-summary .lift-n { flex: none; width: 24px; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--muted); }
 .lift-summary li { flex-wrap: wrap; row-gap: 2px; }
+.lift-why-line { flex-basis: 100%; padding-left: 36px; color: var(--text-2); font-size: var(--fs-sm); }
 .lift-summary .lift-title { flex: 1 0 auto; max-width: calc(100% - 36px); font-weight: 600; }
 /* The plan line (e.g. "215 lb × 5 · 160 × 10 · lighter today") drops below the name when it can't fit beside it. */
 .lift-summary li > span:last-child { flex: 0 1 auto; min-width: 0; margin-left: auto; text-align: right; }

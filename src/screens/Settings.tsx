@@ -27,7 +27,7 @@ import { easyModeLine, easyModeOn } from "../engine/readiness";
 
 import { ScreenFlow, useLadder } from "../components/Foundation";
 import { TestDay } from "../components/TestDay";
-import { PAIN_OK, PAIN_STOP, RETEST_DAYS } from "../engine/foundation";
+import { AREA_LABEL, PAIN_OK, PAIN_STOP, RETEST_DAYS, SCREEN_ITEMS } from "../engine/foundation";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
@@ -778,6 +778,7 @@ function DataSection() {
 
 /** E3: how the foundation screen and testing run (rules from the engine, not editable yet). */
 function FoundationSettings() {
+  const { state, actions } = useData();
   const today = localToday();
   const l = useLadder(today);
   const [open, setOpen] = useState<null | "screen" | "tests">(null);
@@ -790,6 +791,37 @@ function FoundationSettings() {
         <li>Test week: one test per quality over 3 days. Headline tests every block, the full battery twice a year.</li>
       </ul>
       <p className="muted">{l.screened ? `Last screen ${formatDay(l.lastOn!, false)} · ${l.totals.score}/${l.totals.max}` : "No screen yet."} Pass marks are Garage Log's starting bars; Claude tunes them in the Training Philosophy doc as your data comes in.</p>
+      <details className="pass-marks">
+        <summary>Pass marks for each check</summary>
+        <p className="muted">What a 3 (clean) looks like. Change one and the screen and retests use it from then on; Claude updates the Training Philosophy doc to match.</p>
+        {SCREEN_ITEMS.map((i) => {
+          const mine = state.settings.passMarks?.[i.id]?.pass;
+          return (
+            <label key={i.id} className="set pass-mark">
+              <span>{i.name} <span className="muted">· {AREA_LABEL[i.area]}</span></span>
+              <input
+                aria-label={`${i.name} pass mark`}
+                defaultValue={mine ?? i.pass}
+                key={mine ?? "default"}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  const next = { ...(state.settings.passMarks ?? {}) };
+                  if (!v || v === i.pass) delete next[i.id];
+                  else next[i.id] = { ...next[i.id], pass: v };
+                  if ((next[i.id]?.pass ?? "") === (mine ?? "")) return;
+                  void actions.saveSettings({ passMarks: next });
+                  void actions.addRequest(`Pass mark changed in the app: ${i.name} → "${v || i.pass}" (default "${i.pass}"). Update the Training Philosophy doc's foundation screen table to match.`);
+                }}
+              />
+              {mine && <button type="button" className="link-btn" onClick={() => {
+                const next = { ...(state.settings.passMarks ?? {}) };
+                delete next[i.id];
+                void actions.saveSettings({ passMarks: next });
+              }}>Use the default</button>}
+            </label>
+          );
+        })}
+      </details>
       <div className="actions">
         <button onClick={() => setOpen("screen")}>{l.screened ? "Redo the screen" : "Start the screen"}</button>
         <button onClick={() => setOpen("tests")}>Test day</button>

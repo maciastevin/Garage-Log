@@ -141,3 +141,34 @@ export function measuredTdee(logs: LogEntry[], today: string, days = 21): { tdee
   const lbPerDay = slopePerDay(avg);
   return { tdee: Math.round(intake - lbPerDay * KCAL_PER_LB), intakeDays: byDay.size, spanDays };
 }
+
+/**
+ * B4 "Why these numbers": the targets explained in plain lines, from the calculator's own rules and the latest
+ * 7-day weight and body fat. Hand-set targets that differ from the calculator say so.
+ */
+export function fuelWhy(
+  targets: { kcal?: number; proteinG?: number; carbsG?: number; fatG?: number; calc?: { goalBodyFatPct: number; pace: Pace; job: DayJob; trainingDays: number; setOn: string } },
+  logs: LogEntry[],
+  today: string,
+): string[] {
+  if (!targets.kcal) return [];
+  const lastOf = <T,>(a: T[]) => a[a.length - 1];
+  const w = lastOf(rollingAverage(dailyReadings(logs, "weightLb"), 7))?.value;
+  const f = lastOf(rollingAverage(dailyReadings(logs, "bodyFatPct"), 7))?.value;
+  const c = targets.calc;
+  const out: string[] = [];
+  if (c && w && f) {
+    const m = measuredTdee(logs, today);
+    const p = planTargets({ weightLb: w, bodyFatPct: f, goalBodyFatPct: c.goalBodyFatPct, pace: c.pace, trainingDays: c.trainingDays, job: c.job, today, measuredTdee: m?.tdee ?? null });
+    out.push(
+      `${targets.kcal.toLocaleString("en-US")} kcal: you burn about ${p.tdee.toLocaleString("en-US")} a day (${p.source === "logs" ? "measured from your meals and weigh-ins" : "estimated from your lean mass and activity"}), so about ${Math.max(0, p.tdee - targets.kcal).toLocaleString("en-US")} under that loses roughly ${p.lbPerWeek} lb a week toward ${c.goalBodyFatPct}% body fat.`,
+    );
+    if (Math.abs(p.kcal - targets.kcal) >= 100) out.push(`With today's numbers the calculator would say ${p.kcal.toLocaleString("en-US")} kcal; Claude or the weekly check-in can move it.`);
+    if (targets.proteinG) out.push(`Protein ${targets.proteinG} g: about 1 g per lb of your goal weight (${Math.round(p.goalWeightLb)} lb), so muscle stays while fat comes off.`);
+  } else {
+    out.push(`${targets.kcal.toLocaleString("en-US")} kcal${targets.proteinG ? ` and ${targets.proteinG} g protein` : ""} were set by hand or by Claude. Work them out from your body fat goal to see the reasoning.`);
+  }
+  if (targets.fatG || targets.carbsG) out.push(`${targets.fatG ? `Fat ${targets.fatG} g keeps hormones and joints healthy` : ""}${targets.fatG && targets.carbsG ? "; " : ""}${targets.carbsG ? `carbs ${targets.carbsG} g fill the rest and fuel training` : ""}.`);
+  out.push("Food follows the goals in order: on a lighter or very sore day, eat to target rather than cutting further. Pain free and healthy come before lean.");
+  return out;
+}

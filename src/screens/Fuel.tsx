@@ -17,6 +17,7 @@ import { showWeight, formatNum, signed } from "../lib/units";
 import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
 import "./Fuel.css";
+import { fuelWhy } from "../engine/targets";
 
 const nowTime = () => {
   const d = new Date();
@@ -204,6 +205,15 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
               Your protein, carb and fat goals add up to {formatNum(c.kcal)} kcal, more than the {formatNum(targets.kcal!)} kcal goal.{" "}
               <button className="link-btn" onClick={() => setCalcOpen(true)}>Rework targets</button>
             </p>
+          ) : null;
+        })()}
+        {targets.kcal != null && (() => {
+          const why = fuelWhy(targets, state.logs, today);
+          return why.length ? (
+            <details className="fuel-why">
+              <summary>Why these numbers</summary>
+              {why.map((x) => <p key={x} className="muted">{x}</p>)}
+            </details>
           ) : null;
         })()}
         {!targets.kcal && (

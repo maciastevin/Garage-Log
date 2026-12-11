@@ -37,7 +37,7 @@ export interface QualityTest {
 export const QUALITY_TESTS: QualityTest[] = [
   { id: "t-broad-jump", quality: "power", name: "Broad jump", how: "Both feet, swing the arms, land and hold. Best of 3, measured to the back heel.", unit: "m", better: "higher", day: 1, needs: ["hips", "ankles"], restHours: 72, targetText: "≈ your height" },
   { id: "t-sprint-40", quality: "speed", name: "40 m sprint", how: "Standing start, flat ground. Best of 2, full rest between.", unit: "seconds", better: "lower", day: 1, needs: ["hips", "ankles"], restHours: 72 },
-  { id: "t-shuttle-5105", quality: "agility", name: "5-10-5 shuttle", how: "Start at the middle cone: 5 yd one way, 10 back, 5 to the middle. Touch each line. Best of 2.", unit: "seconds", better: "lower", day: 1, needs: ["hips", "ankles"], restHours: 72 },
+  { id: "t-shuttle-5105", quality: "agility", name: "5-10-5 shuttle", how: "Start at the middle cone: 5 yd one way, 10 back, 5 to the middle. Touch each line. Best of 2 each way: once turning left first, once right first.", unit: "seconds", better: "lower", day: 1, needs: ["hips", "ankles"], restHours: 72 },
   { id: "t-allout-60", quality: "anaerobic", name: "60 s all-out", how: "60 seconds as far as you can (run or bike), then stand still: heart rate at the finish and 1 minute later.", unit: "m", better: "higher", day: 1, needs: ["ankles"], restHours: 48, targetText: "HR drops 30+ in 1 min" },
   { id: "t-pullups-max", quality: "strength", name: "Strict pull-ups", how: "Dead hang, chin over the bar, no kip. One set to failure.", unit: "reps", better: "higher", day: 2, needs: [], restHours: 48, target: 15 },
   { id: "t-dips-max", quality: "strength", name: "Dips", how: "Shoulders below the elbows, lock out at the top. One set to failure.", unit: "reps", better: "higher", day: 2, needs: [], restHours: 48, target: 20 },
@@ -70,6 +70,19 @@ export interface TestData {
   /** 60 s all-out: heart rate at the finish and 1 minute later. */
   hrEnd?: number;
   hr1?: number;
+  /** 5-10-5 shuttle: best time turning left first and right first (seconds). The result is the faster. */
+  left?: number;
+  right?: number;
+}
+
+/** A side gap this big (seconds) is worth a note: one way of changing direction is weaker. */
+export const SIDE_GAP = 0.2;
+
+/** The shuttle's two directions, the gap and the slower side; null without both. */
+export function sideGap(d: TestData | undefined): { left: number; right: number; gap: number; slower: "left" | "right" } | null {
+  if (!d?.left || !d?.right) return null;
+  const gap = Math.round(Math.abs(d.left - d.right) * 100) / 100;
+  return { left: d.left, right: d.right, gap, slower: d.left > d.right ? "left" : "right" };
 }
 
 /** VO2 max from a 12-minute run (Cooper): (metres − 504.9) / 44.73. */
@@ -147,7 +160,8 @@ export function testResult(t: QualityTest, m: MeasureInput): TestResult {
   } else {
     history = testLogs(m.logs, t.id, m.today).map((l) => {
       const d = l.test;
-      const note = t.id === "t-allout-60" && d?.hrEnd && d?.hr1 ? `HR −${d.hrEnd - d.hr1} at 1 min` : undefined;
+      const g = t.id === "t-shuttle-5105" ? sideGap(d) : null;
+      const note = t.id === "t-allout-60" && d?.hrEnd && d?.hr1 ? `HR −${d.hrEnd - d.hr1} at 1 min` : g ? `L ${g.left} s · R ${g.right} s` : undefined;
       return { date: l.date, value: l.value!, note };
     });
   }

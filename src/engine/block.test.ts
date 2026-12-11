@@ -25,3 +25,17 @@ describe("block weeks", () => {
     expect(blockWeeks([], "2027-01-12", false)).toBeNull();
   });
 });
+
+describe("season", () => {
+  it("reads each block's step and warns when intensity is ahead of the foundation", async () => {
+    const { phaseStep, seasonNote } = await import("./block");
+    expect(phaseStep({ title: "Block 4 · Add intensity: weighted, intervals", detail: "" })).toBe(4);
+    expect(phaseStep({ title: "Block 6 · Peak and taper", detail: "" })).toBe(5);
+    expect(phaseStep({ title: "Block 2", detail: "Evaluate, correct, build" })).toBe(2);
+    expect(phaseStep({ title: "Block 1 · Starter block", detail: "" })).toBe(3);
+    expect(phaseStep({ title: "Block 9", detail: "" })).toBeNull();
+    const ps = [item("b4", "phase", "Block 4 · Add intensity", "2027-02-22", "2027-03-21", "Plan")];
+    expect(seasonNote(ps, ["hips and legs"], "2027-01-12")).toMatch(/^Block 4 · Add intensity plans heavier work\. Still at Correct: hips and legs\. That area stays at Build/);
+    expect(seasonNote(ps, [], "2027-01-12")).toMatch(/^Intensity blocks start only when/);
+  });
+});

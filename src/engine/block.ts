@@ -50,3 +50,27 @@ export function blockWeeks(items: PlanItem[], today: string, correcting: boolean
   }
   return { phase, weeks };
 }
+
+// ---------- H2 Season: each block on the ladder ----------
+
+/** The ladder step a block aims at, read from its title and description (null when it doesn't say). */
+export function phaseStep(p: Pick<PlanItem, "title" | "detail">): 2 | 3 | 4 | 5 | null {
+  const t = `${p.title} ${p.detail ?? ""}`;
+  if (/\b(peak|taper|race prep|specialis|specializ)/i.test(t)) return 5;
+  if (/\b(intensity|weighted|intervals?|power)\b/i.test(t)) return 4;
+  if (/\b(correct|evaluate|screen)\b/i.test(t)) return 2;
+  if (/\b(build|base|starter)\b/i.test(t)) return 3;
+  return null;
+}
+
+/**
+ * The Season footnote: a coming block that plans intensity or race work while an area is still at Correct stays
+ * at Build for that area until it passes (the screen decides, not the calendar).
+ */
+export function seasonNote(phases: PlanItem[], correctAreas: string[], today: string): string {
+  const ahead = phases.filter((p) => p.end >= today && (phaseStep(p) ?? 0) >= 4);
+  if (correctAreas.length && ahead.length) {
+    return `${ahead[0].title} plans heavier work. Still at Correct: ${correctAreas.join(" and ")}. ${correctAreas.length === 1 ? "That area stays at Build in it until it passes" : "Those areas stay at Build in it until they pass"}, and race prep adjusts.`;
+  }
+  return "Intensity blocks start only when the screen says the foundation is ready; an area still at Correct stays at Build and race prep adjusts.";
+}

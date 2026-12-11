@@ -6,8 +6,8 @@ import { ChevronLeft, ChevronRight } from "../components/Icons";
 import { useData } from "../data/store";
 import { addDays, daysBetween, formatDay, inRange, localDayOf, localToday, toDays, weekStart, phaseProgress } from "../engine/dates";
 import { doneOn } from "./Today";
-import type { PlanItem } from "../data/model";
-import { moveSession, nextRace, openingWeek, skippedOn, swapSessions, weekBalance, balanceShares } from "../engine/plan";
+import { KM_PER_MI, type PlanItem } from "../data/model";
+import { moveSession, nextRace, openingWeek, skippedOn, swapSessions, weekBalance, balanceShares, raceReadiness } from "../engine/plan";
 import { QUALITIES, type Quality } from "../engine/qualities";
 import { CloseIcon } from "../components/Icons";
 import { ClaudeLabel, Tags } from "../components/Brand";
@@ -19,6 +19,9 @@ import { CopyWeek, ProgramSheet } from "../components/ProgramSheet";
 import { useLadder, headline } from "../components/Foundation";
 import "./Plan.css";
 import { blockWeeks, JOB_LABEL } from "../engine/block";
+import { phaseStep, seasonNote } from "../engine/block";
+import { STAGE_LABEL } from "../engine/foundation";
+import { Meter } from "../components/Charts";
 
 export default function Plan() {
   const { state } = useData();
@@ -304,44 +307,63 @@ function ClaudePanel() {
 
 /** PL-1 Season: the next race, phases in order, races and milestones, the season timeline. */
 function Season({ phases, milestones, race, today }: { phases: PlanItem[]; milestones: PlanItem[]; race: PlanItem | null; today: string }) {
+  const { state } = useData();
+  const l = useLadder(today);
   const n = race ? daysBetween(today, race.start) : 0;
+  const ready = useMemo(() => raceReadiness(state.logs, state.items, today), [state.logs, state.items, today]);
+  const km = state.settings.distanceUnit === "km";
+  const correct = l.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase());
   return (
     <>
       {race && (
-        <article className="card">
-          <p className="eyebrow">Next race</p>
+        <article className="card season-hero">
+          <p className="eyebrow">Road to {formatDay(race.start, false)}</p>
+          <div className="season-count">
+            <span className="season-days">{Math.max(0, n)}</span>
+            <span className="muted">{n === 0 ? "race day" : n === 1 ? "day" : "days"}</span>
+          </div>
           <h2>{race.title}</h2>
-          <p className="muted">{formatDay(race.start)} · {n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}</p>
         </article>
       )}
       <article className="card">
-        <h2>Phases</h2>
+        <h2>Blocks</h2>
         {phases.length === 0 && <p className="muted">No phases yet. A plan from Get started, or one Claude builds with you, adds them here.</p>}
-        <ol className="phases">
+        <ol className="season-blocks">
           {phases.map((p) => {
             const now = inRange(today, p.start, p.end);
+            const step = phaseStep(p);
             return (
-              <li key={p.id} className={p.end < today ? "past" : now ? "now" : ""}>
-                <span className="mono muted">{formatDay(p.start, false)} → {formatDay(p.end, false)}</span>
+              <li key={p.id} className={`${p.end < today ? "past" : now ? "now" : ""} step-${step ?? "none"}`} aria-current={now ? "true" : undefined}>
                 <span className="phase-title">{p.title}{now ? " · now" : ""}</span>
+                <span className="mono muted">{formatDay(p.start, false)} – {formatDay(p.end, false)}{step ? ` · ${STAGE_LABEL[step]}` : ""}</span>
                 {p.detail && <span className="muted">{p.detail}</span>}
               </li>
             );
           })}
         </ol>
+        {phases.length > 0 && <p className="callout">{seasonNote(phases, correct, today)}</p>}
       </article>
+      {ready.length > 0 && (
+        <article className="card">
+          <h2>Race readiness</h2>
+          <p className="muted">Longest run in the last 4 weeks against each race.</p>
+          {ready.map((r) => (
+            <Meter key={r.id} label={`${r.title} · ${r.days} days`} value={km ? Math.round(r.longest * KM_PER_MI * 10) / 10 : r.longest} target={km ? Math.round(r.miles * KM_PER_MI * 10) / 10 : r.miles} suffix={` ${state.settings.distanceUnit}`} />
+          ))}
+        </article>
+      )}
       <article className="card">
         <h2>Races and milestones</h2>
         {milestones.length === 0 && <p className="muted">No races yet. Tell Claude your race and date with the note icon at the top, and it lands here with a countdown.</p>}
         <ul className="milestones">
           {milestones.map((m) => {
-            const n = daysBetween(today, m.start);
+            const d = daysBetween(today, m.start);
             return (
-              <li key={m.id} className={m.status === "done" || n < 0 ? "past" : ""}>
+              <li key={m.id} className={m.status === "done" || d < 0 ? "past" : ""}>
                 <Tags qualities={itemQualities(m)} area={m.area} />
                 <span className="m-title">{m.title}</span>
                 <span className="m-when">
-                  {m.status === "done" ? "Done" : n < 0 ? formatDay(m.start, false) : n === 0 ? "Today" : `${n} days`}
+                  {m.status === "done" ? "Done" : d < 0 ? formatDay(m.start, false) : d === 0 ? "Today" : `${d} days`}
                 </span>
               </li>
             );

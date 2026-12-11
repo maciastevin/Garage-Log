@@ -401,4 +401,9 @@ Garage Log.
   are" lesson cards. Change program opens with the method ladder (rungs with a 3 px left bar: amber now, good
   passed, line ahead) and each lift's area rung in mono. The finish screen adds an "Any pain now?" chip row and a
   "Your ladder" list. Body adds a Muscle index scale tile. Settings adds Height and "Foundation and testing".
+- **Follow-ups (Dec 11):** Today's lift rows add a `--text-2` why line under the name; Fuel's macros card ends in a
+  "Why these numbers" disclosure; the shuttle test takes two time fields; posture results add a "What this changes"
+  callout with each area's rung; Season opens with a 64 px day count, then blocks with a 3 px left bar in the
+  block's ladder colour; About leads with What's new, then a data check list with good / caution pills; pass marks
+  are a disclosure of labelled fields in Foundation and testing.
 - `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

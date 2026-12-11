@@ -6,7 +6,7 @@ import { QualityTag } from "./Brand";
 import { formatDay } from "../engine/dates";
 import { parseClock } from "../engine/benchmarks";
 import {
-  CONDITIONS, QUALITY_TESTS, TEST_DAYS, cooperVo2, qualityResults, strengthFromExercises, testLocked, testResult,
+  CONDITIONS, QUALITY_TESTS, SIDE_GAP, TEST_DAYS, cooperVo2, sideGap, qualityResults, strengthFromExercises, testLocked, testResult,
   type QualityTest, type TestResult,
 } from "../engine/tests";
 import { useLadder } from "./Foundation";
@@ -86,6 +86,20 @@ function QualityDetail({ id, today, onClose, onTest }: { id: string; today: stri
         </div>
         <p>{r.test.how}</p>
         {dips && <p className="muted">Dips: {dips.text || "not tested yet"} · goal 20</p>}
+        {(() => {
+          if (r.test.id !== "t-shuttle-5105") return null;
+          const lastLog = state.logs.filter((x) => x.kind === "benchmark" && x.benchmarkId === r.test.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+          const g = sideGap(lastLog?.test);
+          if (!g) return <p className="muted">Time it both ways (left turn first, right turn first): a gap between sides shows a weaker direction.</p>;
+          if (g.gap < SIDE_GAP) return <p className="muted">Both directions within {g.gap} s: even.</p>;
+          const hips = l.areas.find((a) => a.area === "hips")!;
+          return (
+            <p className="callout caution">
+              A {g.gap} s side gap: starting with a {g.slower} turn is slower.
+              {hips.stage === 2 ? " It fits your hips and legs being at Correct: the hip drills work on it, and the gap is retested with the shuttle." : " Single-leg balance and lateral shuffles on the slower side close it."}
+            </p>
+          );
+        })()}
         {r.history.length > 0 && (
           <>
             <p className="eyebrow">History</p>
@@ -167,8 +181,12 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
   const [conds, setConds] = useState<string[]>([]);
   const [hrEnd, setHrEnd] = useState("");
   const [hr1, setHr1] = useState("");
+  const sides = test.id === "t-shuttle-5105";
+  const [left, setLeft] = useState("");
+  const [right, setRight] = useState("");
   const [busy, setBusy] = useState(false);
-  const value = test.unit === "seconds" && test.id === "t-lsit" ? parseClock(text) : Number(text) > 0 ? Number(text) : null;
+  const sideVals = [Number(left), Number(right)].filter((v) => v > 0);
+  const value = sides ? (sideVals.length ? Math.min(...sideVals) : null) : test.unit === "seconds" && test.id === "t-lsit" ? parseClock(text) : Number(text) > 0 ? Number(text) : null;
   const step = test.id === "t-cooper" || test.id === "t-allout-60" ? 10 : STEP[test.unit] ?? 1;
   const bump = (d: number) => {
     const v = Math.max(0, (value ?? 0) + d);
@@ -184,7 +202,12 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
     try {
       await actions.addLog({
         date: today, kind: "benchmark", benchmarkId: test.id, value, title: test.name,
-        test: { conditions: conds, ...(hrEnd && hr1 ? { hrEnd: Number(hrEnd), hr1: Number(hr1) } : {}) },
+        test: {
+          conditions: conds,
+          ...(hrEnd && hr1 ? { hrEnd: Number(hrEnd), hr1: Number(hr1) } : {}),
+          ...(sides && Number(left) > 0 ? { left: Number(left) } : {}),
+          ...(sides && Number(right) > 0 ? { right: Number(right) } : {}),
+        },
       });
       onBack();
     } finally {
@@ -219,11 +242,19 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
           ))}
         </div>
         <p className="eyebrow">{test.unit === "reps" ? "Clean reps" : test.id === "t-cooper" ? "Distance in 12 min (m)" : test.id === "t-allout-60" ? "Distance in 60 s (m)" : test.unit === "m" ? "Distance (m)" : "Time (s)"}</p>
+        {sides ? (
+          <div className="td-hr">
+            <label>Left turn first, best of 2 (s)<input inputMode="decimal" value={left} onChange={(e) => setLeft(e.target.value)} /></label>
+            <label>Right turn first, best of 2 (s)<input inputMode="decimal" value={right} onChange={(e) => setRight(e.target.value)} /></label>
+            {sideVals.length === 2 && <p className="muted">Result {value} s · side gap {Math.round(Math.abs(Number(left) - Number(right)) * 100) / 100} s</p>}
+          </div>
+        ) : (
         <div className="td-stepper">
           <button aria-label="Less" onClick={() => bump(-step)}>−</button>
           <input aria-label={test.name} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder="0" />
           <button aria-label="More" onClick={() => bump(step)}>+</button>
         </div>
+        )}
         {test.id === "t-cooper" && value != null && <p className="muted">VO2 max ≈ {cooperVo2(value)} · goal 50+</p>}
         {vs && <p className={vs.startsWith("At") ? "saved" : "muted"}>{vs}</p>}
         {test.id === "t-allout-60" && (

@@ -5,7 +5,7 @@ import { CloseIcon } from "./Icons";
 import { Confirm } from "./Confirm";
 import { formatDay } from "../engine/dates";
 import {
-  AREAS, AREA_LABEL, currentScreen, trainingPain, PAIN_OK, PAIN_SITES, SCORE_TEXT, SCREEN_ITEMS, STAGE_LABEL, feetFlagged, ladder, retestItems,
+  AREAS, AREA_LABEL, currentScreen, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems,
   screenTotals, type AreaResult, type Ladder, type ScreenData, type ScreenItem, type ScreenScore,
 } from "../engine/foundation";
 import "./Foundation.css";
@@ -82,7 +82,8 @@ const PAIN_STEPS = [0, 1, 2, 3, 4, 5, 6];
 export function ScreenFlow({ today, retest, onClose }: { today: string; retest?: boolean; onClose: () => void }) {
   const { actions } = useData();
   const current = useLadder(today);
-  const items: ScreenItem[] = useMemo(() => (retest ? retestItems(current) : SCREEN_ITEMS), [retest, current]);
+  const marks = useData().state.settings.passMarks;
+  const items: ScreenItem[] = useMemo(() => (retest ? retestItems(current, marks) : screenItems(marks)), [retest, current, marks]);
   const [step, setStep] = useState(0); // 0 = pain map, 1..n = items, n+1 = results
   const [pain, setPain] = useState<Record<string, number>>({});
   const [scores, setScores] = useState<Record<string, ScreenScore>>({});

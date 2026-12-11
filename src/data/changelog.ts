@@ -12,6 +12,18 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11-why-and-season",
+    date: "2026-12-11",
+    title: "Why, sides, Season and pass marks",
+    items: [
+      "Each lift on Today says why its numbers are what they are. Fuel has \"Why these numbers\".",
+      "The 5-10-5 shuttle is timed both ways; a side gap shows on Agility.",
+      "Posture results say what the findings change on your ladder.",
+      "Season shows the road to race day, each block on the ladder, and race readiness. About shows what's new and a data check.",
+      "Settings → Foundation and testing: edit the pass mark for any check.",
+    ],
+  },
+  {
     id: "2026-12-11-philosophy-everywhere",
     date: "2026-12-11",
     title: "The philosophy, everywhere else",

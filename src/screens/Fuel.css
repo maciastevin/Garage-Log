@@ -55,3 +55,5 @@
 .meal-actions { display: flex; gap: 4px; align-items: center; }
 .meal-amount { grid-column: 1 / -1; }
 .macro-warn { margin: 8px 0 0; }
+.fuel-why summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
+.fuel-why p { margin: 6px 0; }

@@ -67,6 +67,15 @@ export function dataCheck(items: PlanItem[], logs: LogEntry[], workouts: Workout
       const what = `Weigh-in on ${l.date} looks off (${l.weightLb ?? "–"} lb, ${l.bodyFatPct ?? "–"}% body fat).`;
       out.push({ key: `weigh-${l.id}`, what, fixes: [ask(what)] });
     }
+    // Quality tests compare like with like only when their conditions were saved (engine/tests).
+    if (l.kind === "benchmark" && l.benchmarkId?.startsWith("t-") && !l.test?.conditions?.length) {
+      const what = `${name} on ${l.date} has no test conditions saved, so a retest can't be compared like with like.`;
+      out.push({ key: `cond-${l.id}`, what, fixes: [ask(what)] });
+    }
+    if (l.kind === "screen" && l.screen && !l.screen.retest && Object.keys(l.screen.scores).length < 13) {
+      const what = `The foundation screen on ${l.date} is missing ${13 - Object.keys(l.screen.scores).length} checks; those areas stay at Evaluate.`;
+      out.push({ key: `screen-${l.id}`, what, fixes: [ask(what)] });
+    }
     if (l.itemId && !itemIds.has(l.itemId)) {
       out.push({ key: `orphan-${l.id}`, what: `${name} on ${l.date} points to a plan session that no longer exists.`, fixes: [{ type: "log-patch", id: l.id, patch: { itemId: null as unknown as undefined }, label: "Unlink it" }] });
     }

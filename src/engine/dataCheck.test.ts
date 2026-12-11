@@ -33,4 +33,12 @@ describe("data check", () => {
     expect(dataCheck([], [], [w], "2026-12-02")[0].fixes[0].type).toBe("workout-finish");
     expect(dataCheck([], [], [{ ...w, date: "2026-12-01" }], "2026-12-02")).toEqual([]);
   });
+
+  it("flags quality tests without conditions and incomplete screens (Dec 2026)", () => {
+    const t = log("t1", { kind: "benchmark", benchmarkId: "t-pushups", value: 20, date: "2026-12-01" });
+    const ok = log("t2", { kind: "benchmark", benchmarkId: "t-pushups", value: 21, date: "2026-12-01", test: { conditions: ["warmup"] } });
+    const sc = log("s1", { kind: "screen", date: "2026-12-01", screen: { scores: { lunge: 3 } } });
+    const keys = dataCheck([], [t, ok, sc], [], "2026-12-02").map((i) => i.key);
+    expect(keys).toEqual(["cond-t1", "screen-s1"]);
+  });
 });

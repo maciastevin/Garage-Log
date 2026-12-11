@@ -16,6 +16,9 @@ import { platesPerSide, platesText } from "../engine/plates";
 import { logError } from "../lib/errors";
 import { blockCount, upNext, weekLine, weeksOnPlan, weekTally, whenLabel } from "../engine/habit";
 import { weekStart } from "../engine/dates";
+import { useLadder } from "./Foundation";
+import { upperGates } from "../engine/foundation";
+import { formatDay } from "../engine/dates";
 import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finisher" } as const;
@@ -266,6 +269,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
               <p>{s.outcome}</p>
             </article>
           ))}
+          <FinishLadder w={w} />
           <article className="card">
             <EffortPicker value={effort} onPick={(v) => { setEffort(v); actions.rateWorkout(w.id, v).catch((e) => logError("effort rating", e)); }} label="How hard was the whole session?" />
           </article>
@@ -733,4 +737,43 @@ function finishWarning(w: { blocks: WorkoutBlock[] }, open: number): string {
   const steps = Math.max(0, open - sets);
   const parts = [sets ? `${sets} ${sets === 1 ? "set" : "sets"} not ticked (they count as missed)` : "", steps ? `${steps} warm-up or finish ${steps === 1 ? "step" : "steps"} not ticked` : ""].filter(Boolean);
   return `${parts.join(" and ")}.`.replace(/^./, (c) => c.toUpperCase());
+}
+
+/** G1: any pain now, and what the ladder says after this session. */
+function FinishLadder({ w }: { w: Workout }) {
+  const { state, actions } = useData();
+  const l = useLadder(w.date);
+  const [after, setAfter] = useState<Workout["afterPain"]>(w.afterPain);
+  const g = upperGates(state.exercises);
+  const lines: string[] = [];
+  if (l.screened) {
+    for (const a of l.areas) {
+      if (a.stage === 2) lines.push(`${a.label}: at Correct${a.retestOn ? `, retest ${formatDay(a.retestOn, false)}` : ""}.`);
+    }
+    const upper = l.areas.find((a) => a.area === "upper")!;
+    if (upper.stage === 3 && g.pullups != null) lines.push(`Upper body: ${g.pullups} of 15 pull-ups toward the weighted method.`);
+  }
+  const pick = (v: NonNullable<Workout["afterPain"]>) => {
+    setAfter(v);
+    actions.painAfterWorkout(w.id, v).catch((e) => logError("pain after workout", e));
+  };
+  return (
+    <article className="card">
+      <div className="coach-q" role="group" aria-label="Any pain now?">
+        <span className="eyebrow">Any pain now?</span>
+        <div className="coach-chips">
+          {([["none", "No pain"], ["niggle", "Niggle"], ["pain", "Pain"]] as const).map(([v, t]) => (
+            <button key={v} className={after === v ? "chip on" : "chip"} aria-pressed={after === v} onClick={() => pick(v)}>{t}</button>
+          ))}
+        </div>
+      </div>
+      {after === "pain" && <p className="callout caution">Note where it hurts in tomorrow's readiness check. Sharp pain, or pain that lasts past 2 weeks, is one for a physical therapist.</p>}
+      {lines.length > 0 && (
+        <>
+          <p className="eyebrow">Your ladder</p>
+          {lines.map((x) => <p key={x} className="muted">{x}</p>)}
+        </>
+      )}
+    </article>
+  );
 }

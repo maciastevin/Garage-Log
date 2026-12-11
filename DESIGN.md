@@ -397,4 +397,8 @@ Garage Log.
   row; the noted pain shows as a `.callout` (caution up to 3, danger above). Plan's block card: one row per week
   with a 3 px left bar in the week's colour (evaluate mobility, correct caution, build good, test amber, break
   and not planned line), the current week on the Asphalt well.
+- **Stage 4, the rest:** Learn's first section is the philosophy series as `lesson-row`s, then "For where you
+  are" lesson cards. Change program opens with the method ladder (rungs with a 3 px left bar: amber now, good
+  passed, line ahead) and each lift's area rung in mono. The finish screen adds an "Any pain now?" chip row and a
+  "Your ladder" list. Body adds a Muscle index scale tile. Settings adds Height and "Foundation and testing".
 - `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

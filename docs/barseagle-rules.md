@@ -109,6 +109,14 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Plan's block card labels each week of the current phase: Evaluate (a screen or baseline session), Test week (a test or benchmark session), Break (every session is a break or easy-movement session), Not planned yet (no sessions), else Correct and build (any area at Correct) or Build.
 - The weekly check-in shows pain-free days and what the ladder says: a retest due within 7 days, or which areas are still at Correct.
 
+## Philosophy screens elsewhere (app rule, Dec 2026)
+- Learn opens with the philosophy series (4 cards, `src/data/philosophyLessons.ts`, always in the app; a db card with the same id wins), then a card for each area at Correct.
+- The workout finish asks "Any pain now?" (saved on the workout as `afterPain`) and lists areas at Correct with their retest dates, and pull-ups toward 15 while upper body is at Build.
+- Change program shows the method ladder: Bodyweight Method → 2-Set Method (gate 15 pull-ups + 20 dips) → strength methods and skills (gate +20 kg × 10 pull-ups, +40 kg × 10 dips), and each lift with its area's rung.
+- Settings: height (for FFMI, the jump target and the tape estimate); "Foundation and testing" (the rules, redo the screen, test day); Goals shows the four goals in fixed order above number goals.
+- Body shows the muscle index (FFMI) next to the scale tiles.
+- Data check flags quality tests saved without conditions and screens with checks missing.
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

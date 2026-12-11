@@ -9,7 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # persist-credentials: false, or checkout's own GitHub token is sent instead of POSTURE_CHECK_TOKEN
+      # and the private package reads as "not found".
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20

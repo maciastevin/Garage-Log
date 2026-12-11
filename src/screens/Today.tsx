@@ -25,6 +25,7 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
+import { LadderCard } from "../components/Foundation";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
 import { runCheck, runLogTitle, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
@@ -170,6 +171,8 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {date === today && <BackOnTrackCard today={today} />}
       {date === today && <CheckInCard today={today} />}
       {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
+      {/* The ladder (philosophy: evaluate first, correct before load): where each area stands, and the way in. */}
+      {date === today && <LadderCard today={today} />}
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 

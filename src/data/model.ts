@@ -90,7 +90,7 @@ export interface ActivityEntry {
 }
 
 /** readiness: the morning check (R4) · benchmark: a test result (R2) · checkin: the weekly check-in decision (R5). */
-export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set" | "readiness" | "benchmark" | "checkin" | "posture";
+export type LogKind = "strength" | "run" | "mobility" | "weigh-in" | "meal" | "photo-set" | "readiness" | "benchmark" | "checkin" | "posture" | "screen";
 
 export interface LogEntry {
   id: string;
@@ -168,6 +168,8 @@ export interface LogEntry {
   portion?: number;
   /** Meal: the numbers for one full serving, kept when a portion is set so changing it never compounds rounding. */
   serving?: { kcal: number; proteinG: number; carbsG?: number; fatG?: number };
+  /** Foundation screen or retest (engine/foundation): 0/1/3 per item and the pain map. */
+  screen?: import("../engine/foundation").ScreenData;
   /** Posture check: measurements only. The photo itself is never saved or uploaded. */
   posture?: {
     view: "front" | "back" | "side" | "feet";

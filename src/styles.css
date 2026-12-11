@@ -172,6 +172,16 @@ a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; 
 }
 .pill.open { color: var(--text); }
 .pill.done { color: var(--good); background: var(--good-bg); }
+/* DESIGN.md §5.4 shared panels (Dec 2026): inset well, row button, callout */
+.well { background: var(--bg); border-radius: var(--radius-md); padding: 12px; margin: 10px 0; }
+.row-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; min-height: 56px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; color: inherit; font: inherit;
+}
+.row-btn[aria-pressed="true"] { border-color: var(--text); }
+.callout { background: var(--surface); border-left: 3px solid var(--line); border-radius: 0 var(--radius-md) var(--radius-md) 0; padding: 10px 12px; margin: 10px 0; }
+.callout.caution { border-left-color: var(--caution); }
+.callout.danger { border-left-color: var(--danger); }
 .instruction { font-weight: 500; }
 .results {
   white-space: pre-wrap; font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--text-2);

@@ -16,6 +16,7 @@ import { KG_PER_LB, KM_PER_MI, type LogEntry, type LogKind } from "../data/model
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
+import { screenSummary } from "../engine/foundation";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -27,8 +28,8 @@ const FILTERS: { id: LogKind | "all"; label: string }[] = [
   { id: "meal", label: "Meals" },
   { id: "benchmark", label: "Tests" },
 ];
-/** The Tests chip shows benchmarks and posture checks together. */
-const inFilter = (kind: LogKind, f: LogKind | "all") => f === "all" || kind === f || (f === "benchmark" && kind === "posture");
+/** The Tests chip shows benchmarks, posture checks and foundation screens together. */
+const inFilter = (kind: LogKind, f: LogKind | "all") => f === "all" || kind === f || (f === "benchmark" && (kind === "posture" || kind === "screen"));
 
 export default function LogHistory() {
   const { state, actions } = useData();
@@ -211,6 +212,8 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
     }
     case "checkin":
       return l.checkin?.summary ?? "Weekly check-in";
+    case "screen":
+      return l.screen ? screenSummary(l.screen) : "Foundation screen";
     default:
       return "Done";
   }

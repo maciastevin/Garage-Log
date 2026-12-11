@@ -32,3 +32,7 @@
 .goal-hero { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 4px; }
 .goal-big { font-family: var(--font-display); font-weight: 800; font-size: 4rem; line-height: 0.9; font-variant-numeric: tabular-nums; }
 .goal-of { color: var(--text-2); font-size: var(--fs-body-sm); }
+.stat-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.stat-grid.three .stat-num { font-size: var(--fs-xl); }
+.stat-grid.three .stat-cell { border-left: 0; padding-left: 0; }
+.stat-grid.three .stat-cell + .stat-cell { border-left: 1px solid var(--line); padding-left: 12px; }

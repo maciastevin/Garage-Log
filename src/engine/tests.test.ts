@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import type { LogEntry } from "../data/model";
+import { ladder, SCREEN_ITEMS, type ScreenScore } from "./foundation";
+import {
+  QUALITY_TESTS, cooperVo2, ffmi, painFreeDays, qualityResults, testById, testLocked, testResult, testSummary,
+} from "./tests";
+
+let n = 0;
+const log = (date: string, p: Partial<LogEntry>): LogEntry => ({ id: `l${n++}`, date, createdAt: `${date}T08:00:0${n % 10}Z`, source: "app", kind: "benchmark", ...p });
+const result = (id: string, date: string, value: number, test?: LogEntry["test"]) => log(date, { benchmarkId: id, value, test });
+const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
+
+describe("quality tests", () => {
+  it("covers all ten qualities, with the 3-day split", () => {
+    expect(new Set(QUALITY_TESTS.map((t) => t.quality)).size).toBe(10);
+    expect(QUALITY_TESTS.filter((t) => t.day === 3).map((t) => t.id)).toEqual(["t-cooper"]);
+  });
+
+  it("Cooper distance gives VO2 max", () => {
+    expect(cooperVo2(2560)).toBe(45.9);
+    expect(cooperVo2(2742)).toBe(50);
+  });
+
+  it("normalised FFMI from weight, body fat and height", () => {
+    expect(ffmi(185, 15, 71)).toBe(21.9);
+    expect(ffmi(185, null, 71)).toBeNull();
+    expect(ffmi(185, 15, undefined)).toBeNull();
+  });
+
+  it("latest vs previous, signed so positive is better, and the target", () => {
+    const logs = [result("t-pullups-max", "2027-01-05", 10), result("t-pullups-max", "2027-02-16", 12)];
+    const r = testResult(testById("t-pullups-max")!, { logs, today: "2027-02-20" });
+    expect(r).toMatchObject({ value: 12, previous: 10, change: 2, text: "12 pull-ups", targetLine: "goal 15+", metTarget: false });
+    const s = testResult(testById("t-sprint-40")!, { logs: [result("t-sprint-40", "2027-01-04", 6.4), result("t-sprint-40", "2027-02-15", 6.1)], today: "2027-02-20" });
+    expect(s.change).toBe(0.3);
+  });
+
+  it("broad jump target is your height; 60 s all-out reads heart-rate recovery", () => {
+    const j = testResult(testById("t-broad-jump")!, { logs: [result("t-broad-jump", "2027-01-04", 2.21)], today: "2027-01-05", heightIn: 71 });
+    expect(j.targetLine).toBe("≈ height 1.8 m");
+    expect(j.metTarget).toBe(true);
+    const a = testResult(testById("t-allout-60")!, { logs: [result("t-allout-60", "2027-01-04", 410, { conditions: [], hrEnd: 178, hr1: 146 })], today: "2027-01-05" });
+    expect(a.text).toBe("410 m · HR −32 at 1 min");
+    expect(a.metTarget).toBe(true);
+  });
+
+  it("mobility comes from the screen; FFMI from weigh-ins", () => {
+    const logs: LogEntry[] = [
+      log("2027-01-05", { kind: "screen", screen: { scores: { ...all(3), hamstrings: 1, ankle: 0 } } }),
+      ...[1, 2, 3].map((d) => log(`2027-01-0${d}`, { kind: "weigh-in", weightLb: 185, bodyFatPct: 15 })),
+    ];
+    const l = ladder(logs, "2027-01-06");
+    const rs = qualityResults({ logs, today: "2027-01-06", heightIn: 71, ladder: l });
+    expect(rs).toHaveLength(10);
+    expect(rs.find((r) => r.test.quality === "mobility")!.text).toBe("19 / 24");
+    expect(rs.find((r) => r.test.quality === "hypertrophy")!.text).toBe("FFMI 21.9");
+  });
+
+  it("tests that load an area at Correct wait", () => {
+    const logs = [log("2027-01-05", { kind: "screen", screen: { scores: { ...all(3), deepsquat: 1 } } })];
+    const l = ladder(logs, "2027-01-06");
+    expect(testLocked(testById("t-broad-jump")!, l)).toBe("Waits until hips and legs passes the retest");
+    expect(testLocked(testById("t-cooper")!, l)).toBeNull();
+    expect(testLocked(testById("t-pullups-max")!, l)).toBeNull();
+  });
+
+  it("counts pain-free days from readiness checks", () => {
+    const r = (date: string, pain: "none" | "niggle") => log(date, { kind: "readiness", readiness: { feel: "good", pain } as LogEntry["readiness"] });
+    expect(painFreeDays([r("2027-01-01", "none"), r("2027-01-02", "niggle"), r("2027-01-03", "none"), r("2026-11-01", "none")], "2027-01-05")).toEqual({ free: 2, checked: 3 });
+  });
+
+  it("summarises a test for Log", () => {
+    expect(testSummary(result("t-cooper", "2027-01-08", 2560))).toBe("12-minute run (Cooper): VO2 max ≈ 45.9 · 2560 m");
+  });
+});

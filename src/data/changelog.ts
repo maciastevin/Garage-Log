@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11-quality-tests",
+    date: "2026-12-11",
+    title: "Measure: ten quality tests",
+    items: [
+      "Progress now leads with pain-free days, your foundation score and body fat, then all ten qualities as test results against their targets.",
+      "Test day: a 3-day test week, one test per quality. Each result saves with how it was done (rested, same warm-up, clean reps), so retests compare like with like.",
+      "Tap a quality for its test, history and target. Tests that load an area still at Correct wait until it passes.",
+    ],
+  },
+  {
     id: "2026-12-11-foundation-screen",
     date: "2026-12-11",
     title: "Evaluate first: the foundation screen",

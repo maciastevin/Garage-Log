@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-10-3d-front",
+    date: "2026-12-10",
+    title: "3D view opens on the front",
+    items: ["The 3D body now always opens facing you, even from a feet check. Tap Feet to zoom in on the feet."],
+  },
+  {
     id: "2026-12-09-generated-people",
     date: "2026-12-09",
     title: "Posture check: tested on 90 generated people",

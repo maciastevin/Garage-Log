@@ -5,7 +5,7 @@ import { CloseIcon } from "./Icons";
 import { Confirm } from "./Confirm";
 import { formatDay } from "../engine/dates";
 import {
-  AREAS, AREA_LABEL, PAIN_OK, PAIN_SITES, SCORE_TEXT, SCREEN_ITEMS, STAGE_LABEL, feetFlagged, ladder, retestItems,
+  AREAS, AREA_LABEL, currentScreen, trainingPain, PAIN_OK, PAIN_SITES, SCORE_TEXT, SCREEN_ITEMS, STAGE_LABEL, feetFlagged, ladder, retestItems,
   screenTotals, type AreaResult, type Ladder, type ScreenData, type ScreenItem, type ScreenScore,
 } from "../engine/foundation";
 import "./Foundation.css";
@@ -13,10 +13,14 @@ import "./Foundation.css";
 /** The ladder for today from the store (screen logs, exercises, latest feet check). */
 export function useLadder(today: string): Ladder {
   const { state } = useData();
-  return useMemo(
-    () => ladder(state.logs, today, { exercises: state.exercises, feetFlag: feetFlagged(state.logs, today) }),
-    [state.logs, state.exercises, today],
-  );
+  return useMemo(() => {
+    const since = currentScreen(state.logs, today).lastOn;
+    return ladder(state.logs, today, {
+      exercises: state.exercises,
+      feetFlag: feetFlagged(state.logs, today),
+      trainingPain: since ? trainingPain(state.workouts, state.exercises, since, today) : undefined,
+    });
+  }, [state.logs, state.exercises, state.workouts, today]);
 }
 
 const GOALS = [

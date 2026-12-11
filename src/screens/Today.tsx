@@ -25,7 +25,9 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
-import { LadderCard } from "../components/Foundation";
+import { LadderCard, useLadder } from "../components/Foundation";
+import { withLadder } from "../engine/foundation";
+import { painFreeDays } from "../engine/tests";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
 import { runCheck, runLogTitle, runTarget } from "../engine/runs";
 import { checkinDue } from "../engine/checkin";
@@ -351,9 +353,17 @@ function TodayRings({ date, onOpenFuel }: { date: string; onOpenFuel: () => void
   const trained = training.filter((i) => doneOn(i, date, state.logs)).length;
   const recover = g?.sleepScore ?? null;
   const steps = g?.steps ?? null;
+  const pf = painFreeDays(state.logs, date, 7);
   const fmt = (n: number) => formatNum(n);
   return (
+    <>
     <div className="rings" role="group" aria-label="Today at a glance">
+      {/* Goal 1 first: pain free (readiness checks, last 7 days). */}
+      <div className="ring-cell" aria-label={pf.checked ? `Pain free: ${pf.free} of ${pf.checked} days checked this week` : "Pain free: no readiness checks this week"}>
+        <Ring frac={pf.checked ? pf.free / pf.checked : null} color="var(--good)"><b>{pf.checked ? `${pf.free}/${pf.checked}` : "–"}</b></Ring>
+        <span className="ring-label">Pain free</span>
+        <span className="ring-sub">last 7 days</span>
+      </div>
       <div className="ring-cell" aria-label={recover != null ? `Recover: sleep score ${recover}${g?.sleepH ? `, ${formatNum(g.sleepH, 1)} h` : ""}` : "Recover: no sleep data yet"}>
         <Ring frac={recover != null ? recover / 100 : null} color="var(--q-mobility)"><b>{recover ?? "–"}</b></Ring>
         <span className="ring-label">Recover</span>
@@ -369,12 +379,13 @@ function TodayRings({ date, onOpenFuel }: { date: string; onOpenFuel: () => void
         <span className="ring-label">Fuel</span>
         <span className="ring-sub">{kcalLeft == null ? "kcal" : kcalLeft >= 0 ? "kcal left" : "kcal over"}</span>
       </button>
-      <div className="ring-cell" aria-label={steps != null ? `Steps: ${fmt(steps)}${g?.stepGoal ? ` of ${fmt(g.stepGoal)}` : ""}` : "Steps: no Garmin data yet"}>
-        <Ring frac={steps != null && g?.stepGoal ? steps / g.stepGoal : null} color="var(--q-speed)"><b className={steps != null && steps >= 1000 ? "long" : undefined}>{steps != null ? (steps >= 10000 ? `${formatNum(steps / 1000, 1)}k` : fmt(steps)) : "–"}</b></Ring>
-        <span className="ring-label">Steps</span>
-        <span className="ring-sub">{g?.stepGoal ? `of ${fmt(g.stepGoal)}` : "Garmin"}</span>
-      </div>
     </div>
+    {steps != null && (
+      <p className="rings-steps muted" aria-label={`Steps: ${fmt(steps)}${g?.stepGoal ? ` of ${fmt(g.stepGoal)}` : ""}`}>
+        {fmt(steps)} steps{g?.stepGoal ? ` of ${fmt(g.stepGoal)}` : ""}
+      </p>
+    )}
+    </>
   );
 }
 
@@ -530,12 +541,13 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
 
 function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: boolean }) {
   const { state } = useData();
+  const ladderNow = useLadder(date);
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
   // The same workout Start workout opens (readiness and unit applied), so the card and the workout agree.
   const plan = useMemo(() => {
     const unit = state.settings.weightUnit;
-    const w = roundPlanToUnit(applyAdvice(buildWorkout(item, exs, date, "", test), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
+    const w = roundPlanToUnit(applyAdvice(withLadder(buildWorkout(item, exs, date, "", test), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
     return new Map(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, liftLine(b, unit)]));
   }, [item, exs, date, test, state.logs, state.settings]);
   if (exs.length === 0) {
@@ -582,6 +594,7 @@ function lastLogged(logs: LogEntry[], ex: Exercise, date: string, unit: "lb" | "
 
 function FreeDay({ date }: { date: string }) {
   const { state, actions } = useData();
+  const ladderNow = useLadder(date);
   const setOpen = useContext(OpenWorkout);
   const [mode, setMode] = useState<"none" | "run" | "strength">("none");
   const [picked, setPicked] = useState<string[]>([]);
@@ -596,7 +609,7 @@ function FreeDay({ date }: { date: string }) {
     const item: PlanItem = { id: "free", kind: "session", area: "Strength", title: "Extra strength", start: date, end: date, status: "todo", owner: "me", detail: "", results: "", exercises: picked };
     const existing = state.workouts.find((w) => w.id === workoutId(item.id, date) && w.status === "active");
     if (existing) return setOpen(existing);
-    const w = roundPlanToUnit(applyAdvice(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString()), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString()), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }
@@ -813,6 +826,7 @@ function sessionExercises(item: PlanItem, all: Exercise[]): Exercise[] {
 /** Item 3: Start workout / Resume on every session; a finished workout shows its summary line and Garmin link. */
 function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string; next: boolean; done: boolean }) {
   const { state, actions } = useData();
+  const ladderNow = useLadder(date);
   const setOpen = useContext(OpenWorkout);
   const [confirmPast, setConfirmPast] = useState(false);
   const pickDay = useContext(PickDay);
@@ -826,7 +840,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
     if (existing && existing.status === "active") return setOpen(existing);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
-    const w = roundPlanToUnit(applyAdvice(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }

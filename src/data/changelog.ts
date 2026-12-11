@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11-ladder-training",
+    date: "2026-12-11",
+    title: "Train by the ladder",
+    items: [
+      "Once you've done the foundation screen, areas at Correct put their drills first in every warm-up, and their lifts go lighter: legs at Correct are bodyweight, 3 s down. Your working numbers don't move.",
+      "In a workout, \"Pain during this set?\" asks how much. Above 3/10 the lift stops and that area goes back to Correct until it passes a retest.",
+      "Readiness asks about soreness. Today's first ring is pain-free days; steps sit just under the rings.",
+      "Plan shows the block week by week (evaluate, correct and build, test week) and why. The weekly check-in shows pain-free days and your next retest.",
+    ],
+  },
+  {
     id: "2026-12-11-quality-tests",
     date: "2026-12-11",
     title: "Measure: ten quality tests",

@@ -352,3 +352,11 @@ describe("readiness for Bodyweight lifts and runs (Dec 2026)", () => {
     expect(runAdvice(adviceFor({ feel: "good", pain: "none", sleepH: 5 }))).toMatch(/no intervals/);
   });
 });
+
+describe("soreness (Dec 2026)", () => {
+  it("very sore makes a full day lighter; a bit sore changes nothing", () => {
+    expect(adviceFor({ feel: "good", pain: "none", sore: "very" }).intensity).toBe(85);
+    expect(adviceFor({ feel: "good", pain: "none", sore: "some" }).intensity).toBe(100);
+    expect(adviceFor({ feel: "fatigued", pain: "none", sore: "very" }).intensity).toBe(60);
+  });
+});

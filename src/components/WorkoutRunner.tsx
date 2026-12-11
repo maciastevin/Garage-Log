@@ -10,6 +10,7 @@ import { CheckIcon, CloseIcon } from "./Icons";
 import { GarminAttach } from "./GarminAttach";
 import { EffortPicker } from "./Coach";
 import { deloadRest, painDuringLift, setOneWentBadly } from "../engine/readiness";
+import { liftPain, PAIN_STOP } from "../engine/foundation";
 import { stallFor } from "../engine/stalls";
 import { platesPerSide, platesText } from "../engine/plates";
 import { logError } from "../lib/errors";
@@ -56,6 +57,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [needReps, setNeedReps] = useState<string | null>(null);
+  /** Block index whose "Pain during this set" chips are open. */
+  const [painAt, setPainAt] = useState<number | null>(null);
   const [effort, setEffort] = useState<number | undefined>(initial.effort);
   // D4: a failed save shows on screen and retries, instead of failing silently.
   const [unsaved, setUnsaved] = useState(false);
@@ -469,10 +472,27 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                   )}
                   <div className="lift-foot">
                     {b.kind !== "test" && <button className="link-btn" onClick={() => addSet(i)}>+ Add set</button>}
-                    {b.method === "two-set" && b.kind === "work" && !b.light && b.sets.some((x) => x.done) && b.sets.some((x) => !x.done && (x.tag === "work" || x.tag === "extra")) && (
-                      <button className="link-btn pain-btn" onClick={() => setBlock(i, painDuringLift(b))}>Pain? Go lighter</button>
+                    {b.kind !== "test" && b.pain == null && b.sets.some((x) => x.done) && painAt !== i && (
+                      <button className="link-btn pain-btn" onClick={() => setPainAt(i)}>Pain during this set?</button>
                     )}
                   </div>
+                  {painAt === i && (
+                    <div className="coach-q pain-q" role="group" aria-label="How much pain, 0 to 10">
+                      <span className="eyebrow">How much pain, 0–10?</span>
+                      <div className="chips-row">
+                        {[1, 2, 3, 4, 5, 6, 8].map((v) => (
+                          <button key={v} className="chip" onClick={() => {
+                            // Up to 3/10: carry on lighter (2-Set: 10 kg off). Above 3: stop the lift; its area drops back to Correct.
+                            const lighter = v <= PAIN_STOP && b.method === "two-set" && !b.light ? painDuringLift(b) : b;
+                            setBlock(i, liftPain(lighter, v));
+                            setPainAt(null);
+                          }}>{v === 8 ? "7+" : v}</button>
+                        ))}
+                      </div>
+                      <button className="link-btn" onClick={() => setPainAt(null)}>Cancel</button>
+                    </div>
+                  )}
+                  {b.pain != null && <p className={b.pain > PAIN_STOP ? "callout danger" : "callout caution"}>Pain {b.pain}/10 noted{b.pain > PAIN_STOP ? ": stop this lift and move on." : ". Stop if it goes above 3/10."}</p>}
                 </article>
               );
             })}

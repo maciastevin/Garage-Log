@@ -21,6 +21,8 @@ export interface Readiness {
   pain: Pain;
   /** Where it hurts, free text ("left elbow"). */
   painWhere?: string;
+  /** Muscle soreness from earlier training (48 h rule): very sore → a lighter day. Missing = not asked (checks before Dec 11, 2026). */
+  sore?: "no" | "some" | "very";
   /** "garmin" when the sleep hours were filled in after the check, once the watch synced. */
   sleepFrom?: "garmin";
 }
@@ -56,7 +58,8 @@ export function adviceFor(r: Readiness): Advice {
     reasons.push(`Bad pain${where}: 15–20 kg lighter. Stop any lift where pain goes above 3/10.`);
     reasons.push("Skip training it and get it checked if there's numbness or tingling, swelling, pain at rest or at night, or a pop when it started.");
   }
-  if (shortSleep && intensity === 100) intensity = 85;
+  if (r.sore === "very") reasons.push("Very sore: lighter today, and skip anything that loads the sore muscles hard. Sore muscles need about 48 h.");
+  if ((shortSleep || r.sore === "very") && intensity === 100) intensity = 85;
   const headline =
     intensity === 100 && !kgOff ? "Good to go: full session." : intensity === 60 ? "Easy day: train lighter, don't skip." : "Train, a bit lighter.";
   return { intensity, kgOff, noMaxTest: shortSleep || intensity === 60, reasons, headline };

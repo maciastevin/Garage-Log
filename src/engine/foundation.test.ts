@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
+import type { Workout, WorkoutLift } from "./workout";
 import {
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, type ScreenScore,
+  upperGates, correctDrills, withLadder, liftPain, trainingPain, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -108,5 +109,51 @@ describe("foundation screen", () => {
   it("summarises a screen in one line", () => {
     expect(screenSummary({ scores: { ...all(3), lunge: 1 } })).toBe("Foundation screen 37/39 · 12 clean · 1 minor · 0 stops · no pain");
     expect(screenSummary({ scores: { lunge: 3 }, retest: true, pain: { knees: 1 } })).toBe("Retest 3/3 · 1 clean · 0 minor · 0 stops · pain up to 1/10");
+  });
+});
+
+describe("the ladder in training", () => {
+  const ex = (id: string, movement: "legs" | "pull", method: "two-set" | "bodyweight"): Exercise =>
+    method === "two-set"
+      ? { id, name: id, movement, state: { method, weightKg: 100, incrementKg: 2.5 } }
+      : { id, name: id, movement, state: { method, variation: id, testedMax: 10, repsPerSet: 5, needsRetest: false } };
+  const exercises = [ex("hack", "legs", "two-set"), ex("pullups", "pull", "bodyweight")];
+  const lift = (exerciseId: string, method: "two-set" | "bodyweight"): WorkoutLift => ({
+    type: "lift", exerciseId, name: exerciseId, kind: "work", method, restMinutes: [3, 4], instruction: "",
+    sets: [{ tag: "warmup", weightKg: 50, done: false }, { tag: "work", weightKg: method === "two-set" ? 100 : undefined, targetReps: 5, done: false }],
+  });
+  const w: Workout = { id: "w", itemId: "i", date: "2027-01-12", title: "T", area: "Strength", status: "active", startedAt: "", blocks: [lift("hack", "two-set"), lift("pullups", "bodyweight")] };
+
+  it("does nothing before the first screen", () => {
+    expect(withLadder(w, ladder([], "2027-01-12"), exercises)).toBe(w);
+  });
+
+  it("adds Correct drills and gates lifts that load an area at Correct", () => {
+    const l = ladder([screen("2027-01-05", { ...all(3), deepsquat: 1, hamstrings: 0 })], "2027-01-12");
+    expect(correctDrills(l).map((d) => d.id)).toEqual(["fd-hamstrings", "fd-deepsquat"]);
+    const out = withLadder(w, l, exercises);
+    expect(out.blocks.slice(0, 2).map((b) => b.type === "step" && b.name)).toEqual(["Correct: Jefferson curls", "Correct: Resting squat"]);
+    const [hack, pull] = out.blocks.filter((b): b is WorkoutLift => b.type === "lift");
+    expect(hack.light?.why).toMatch(/Hips and legs are at Correct/);
+    expect(hack.sets.map((s) => s.weightKg)).toEqual([0]);
+    expect(pull.light).toBeUndefined();
+    // Upper body at Correct: one rep fewer on Bodyweight Method lifts.
+    const up = withLadder(w, ladder([screen("2027-01-05", { ...all(3), overhead: 1 })], "2027-01-12"), exercises);
+    const p = up.blocks.find((b): b is WorkoutLift => b.type === "lift" && b.exerciseId === "pullups")!;
+    expect(p.sets[1].targetReps).toBe(4);
+  });
+
+  it("pain above 3/10 stops the lift and drops its area back after the workout", () => {
+    const mild = liftPain(lift("hack", "two-set"), 2);
+    expect(mild.pain).toBe(2);
+    expect(mild.light).toBeUndefined();
+    const hurt = liftPain(lift("hack", "two-set"), 5);
+    expect(hurt.light?.why).toMatch(/stop this lift/);
+    const done: Workout = { ...w, status: "finished", blocks: [hurt] };
+    const tp = trainingPain([done], exercises, "2027-01-05", "2027-01-20");
+    expect(tp).toEqual({ hips: 5 });
+    const l = ladder([screen("2027-01-05", all(3))], "2027-01-20", { trainingPain: tp });
+    expect(l.areas[1]).toMatchObject({ stage: 2, droppedBack: true });
+    expect(trainingPain([done], exercises, "2027-01-15", "2027-01-20")).toEqual({});
   });
 });

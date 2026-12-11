@@ -391,4 +391,10 @@ Garage Log.
   then "Ten qualities": one ruled row per quality (tag in a fixed column, result bold, target muted, change vs
   last test in mono at the right: good up, caution down). Quality detail and the test day are full overlays; a
   test result uses the stepper with a 72 px number and a conditions checklist.
+- **Stage 3, train:** Today's rings lead with Pain free (good green) then Recover, Train, Fuel; steps are a muted
+  centred line under them. Correct drills are warm-up steps named "Correct: …". A gated lift shows its reason in
+  the existing caution `lift-why` line. "Pain during this set?" is a link under the lift that opens a 0–10 chip
+  row; the noted pain shows as a `.callout` (caution up to 3, danger above). Plan's block card: one row per week
+  with a 3 px left bar in the week's colour (evaluate mobility, correct caution, build good, test amber, break
+  and not planned line), the current week on the Asphalt well.
 - `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

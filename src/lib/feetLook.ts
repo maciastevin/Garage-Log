@@ -1,5 +1,5 @@
 import type { SampleLike } from "../data/backend";
-import type { ArchShape, FeetLook, HeelLean } from "../engine/posture";
+import type { ArchShape, FeetLook, HeelLean } from "@sunbranch/posture-check";
 
 const ARCH: ArchShape[] = ["flat", "low", "neutral", "high"];
 const HEEL: HeelLean[] = ["in", "straight", "out"];

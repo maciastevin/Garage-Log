@@ -4,61 +4,25 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "../data/store";
 import type { LogEntry } from "../data/model";
 import { localToday, formatDay } from "../engine/dates";
-import { combineShots, STEADY_SHOTS, variedText } from "../engine/postureSteady";
-import { alignedBody, ghostBody, lerpBody } from "../engine/postureAlign";
-import { analyzePosture, disagreesWithToday, DRILLS, feetFindings, limitText, priorities, type ArchShape, type Body, type FeetLook, type HeelLean, type PostureResult, type Pt, type Severity, type View } from "../engine/posture";
+import {
+  alignedBody, analyzePosture, combineShots, disagreesWithToday, DRILLS, feetFindings, ghostBody, lerpBody, limitText, priorities, SETTLE, SEV_TEXT, STEADY_SHOTS, variedText, VIEW_GUIDE,
+  type ArchShape, type Body, type FeetLook, type HeelLean, type PostureResult, type View,
+} from "@sunbranch/posture-check";
 import { suggestFeet } from "../lib/feetLook";
 import { checkDays, compareMoments, compareSummary, compareText, unmeasured, momentAt, momentFindings, momentWorlds, type CompareRow } from "../engine/compare";
-import { decodePhoto, findBody, warmPose, type PoseSource } from "../lib/pose";
+import { decodePhoto, findBody, warmPose, type PoseSource } from "@sunbranch/posture-check/detect";
 import { levelImage, packWorld, planeSource, type FindingInput } from "../engine/anatomy";
 import { Body3D, type ViewWorlds } from "./Body3D";
 import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
 import { PoseOutline } from "./PoseOutline";
+import { PhotoOverlay, useTween } from "@sunbranch/posture-check/react";
 import "./PostureCheck.css";
 import { useLadder } from "./Foundation";
 import { postureLinks, STAGE_LABEL } from "../engine/foundation";
 
-/** How to stand for each view: the steps that make the lines mean something. */
-const VIEWS: { view: View; label: string; hint: string; steps: string[] }[] = [
-  {
-    view: "front", label: "Front", hint: "Feet hip-width, arms hanging, eyes level. Stand as you normally do.",
-    steps: [
-      "Face the camera square on: toes and chest pointing at the phone.",
-      "Feet hip-width apart (about two fists between your heels), toes pointing forward.",
-      "Arms hang loose at your sides, a hand's width from your thighs so the camera can see your hips.",
-      "Look at a point straight ahead at eye level. Don't tuck or lift the chin.",
-    ],
-  },
-  {
-    view: "side", label: "Side", hint: "Fully side-on, arms by your sides, ear visible, eyes level.",
-    steps: [
-      "Turn so your shoulder points at the camera. Your far shoulder should be hidden behind the near one.",
-      "Feet hip-width, side by side (not one in front of the other), toes pointing straight ahead.",
-      "Arms hang at your sides, slightly in front of the hips is fine. Don't cross them or put hands in pockets.",
-      "Hair off the ear and neck, and look straight ahead at eye level.",
-    ],
-  },
-  {
-    view: "back", label: "Back", hint: "Same stance as the front, back to the camera, head level.",
-    steps: [
-      "Stand with your back to the camera, square on: heels pointing at the phone.",
-      "Same stance as the front photo: feet hip-width, toes forward, arms hanging a hand's width from your sides.",
-      "Hair tied up off the neck and shoulders.",
-      "Look straight ahead at eye level, not down at the floor.",
-    ],
-  },
-];
-
-/** Before every photo, for any view. */
-const SETTLE = [
-  "Barefoot or flat shoes, on a hard, flat floor.",
-  "Fitted clothes, or shorts and no shirt if you're comfortable. Baggy clothes hide your hips and knees.",
-  "March on the spot for 5 steps, stop, take one normal breath out and let your body settle. Hold still there.",
-  "Don't fix your posture for the photo: the point is to see how you really stand.",
-];
-
-const SEV_TEXT: Record<Severity, string> = { ok: "Looks good", mild: "Slightly off", notable: "Work on this" };
+/** How to stand for each view, what to do before every photo and the grade words: shared with the business app. */
+const VIEWS = VIEW_GUIDE;
 
 /** One photo of a view, measured. A check combines up to STEADY_SHOTS of these (steady reading). */
 interface Shot { url: string; w: number; h: number; body: Body; result: PostureResult; source: PoseSource; world: number[] | null; image: number[] | null; roll: number | null }
@@ -575,7 +539,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
 }
 
 /** Steady reading: asks for more photos of the view, and says plainly when they disagree. */
-function SteadyCard({ used, varied, onMore }: { used: number; varied: import("../engine/postureSteady").SteadyLine[]; onMore: () => void }) {
+function SteadyCard({ used, varied, onMore }: { used: number; varied: import("@sunbranch/posture-check").SteadyLine[]; onMore: () => void }) {
   const more = used < STEADY_SHOTS;
   if (!more && !varied.length) {
     return <p className="muted posture-note posture-steady-ok">Steady reading: the middle of {used} photos. Each line keeps the reading in the middle, so one off photo can't move it.</p>;
@@ -606,7 +570,7 @@ function PhotoLines({ shot, result, view, focus, prevImage, prevDate }: { shot: 
     <>
       <figure className="posture-figure">
         <img src={shot.url} alt={`Your ${view} photo with alignment lines`} />
-        <Overlay w={shot.w} h={shot.h} body={shot.body} result={shot.result} sev={sev} focus={focus} ghost={showPrev ? ghost : null} aligned={moving} />
+        <PhotoOverlay w={shot.w} h={shot.h} body={shot.body} result={shot.result} sev={sev} focus={focus} ghost={showPrev ? ghost : null} aligned={moving} />
       </figure>
       {result.findings.length > 0 && (
         <div className="posture-layers" role="group" aria-label="Extra lines on the photo">
@@ -620,25 +584,6 @@ function PhotoLines({ shot, result, view, focus, prevImage, prevDate }: { shot: 
   );
 }
 
-/** 0 → 1 over about a second when switched on, then holds (no motion when the phone asks for reduced motion). */
-function useTween(on: boolean): number {
-  const [t, setT] = useState(0);
-  useEffect(() => {
-    if (!on) { setT(0); return; }
-    const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) { setT(1); return; }
-    let raf = 0;
-    const start = performance.now();
-    const step = (now: number) => {
-      const x = Math.min(1, (now - start) / 1100);
-      setT(x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-      if (x < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [on]);
-  return t;
-}
 
 const FEET_STEPS = [
   "Bare feet on a hard, flat floor, with shorts on or trousers rolled to the knee.",
@@ -780,49 +725,6 @@ function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "
         <p className="muted posture-note">A rating, not a measurement or a diagnosis. Foot pain that lasts, numbness, or a foot that has changed shape: see a podiatrist or physio.</p>
       </>)}
     </>
-  );
-}
-
-const SEV_CLASS: Record<Severity, string> = { ok: "ok", mild: "mild", notable: "notable" };
-
-const BONES: [keyof Body, keyof Body][] = [
-  ["lShoulder", "rShoulder"], ["lHip", "rHip"], ["lShoulder", "lHip"], ["rShoulder", "rHip"],
-  ["lHip", "lKnee"], ["lKnee", "lAnkle"], ["rHip", "rKnee"], ["rKnee", "rAnkle"], ["lEar", "rEar"],
-];
-
-/**
- * The drawing: faint skeleton, dashed plumb and level guides, and each finding's line in its severity colour
- * (sev: the combined grade when several photos were taken). ghost = last check, aligned = the moving target figure.
- */
-function Overlay({ w, h, body, result, sev, focus, ghost, aligned }: { w: number; h: number; body: Body; result: PostureResult; sev: Map<string, Severity>; focus: string | null; ghost: Body | null; aligned: Body | null }) {
-  const sw = Math.max(w, h) / 300; // stroke scales with the photo
-  const vis = (p?: Pt) => !!p && (p.v ?? 1) >= 0.5;
-  const joints = Object.values(body).filter(vis);
-  const skeleton = (b: Body, cls: string, width: number, dash?: string) =>
-    BONES.filter(([a, c]) => (cls === "pl-bone" ? !(a === "lEar") : true) && vis(b[a]) && vis(b[c])).map(([a, c], i) => (
-      <line key={`${cls}${i}`} x1={b[a]!.x} y1={b[a]!.y} x2={b[c]!.x} y2={b[c]!.y} className={cls} strokeWidth={width} strokeDasharray={dash} />
-    ));
-  return (
-    <svg className="posture-overlay" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      {ghost && skeleton(ghost, "pl-ghost", sw * 1.4, `${sw * 2} ${sw * 2}`)}
-      {skeleton(body, "pl-bone", sw)}
-      {result.guides.map((g, i) => (
-        <line key={`g${i}`} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} className={`pl-guide pl-${g.kind}`} strokeWidth={sw * 0.9} strokeDasharray={`${sw * 4} ${sw * 3}`} />
-      ))}
-      {result.findings.map((f) =>
-        f.lines.map((l, i) => (
-          <line
-            key={f.key + f.label + i}
-            x1={l.a.x} y1={l.a.y} x2={l.b.x} y2={l.b.y}
-            className={`pl-find sev-${SEV_CLASS[sev.get(f.label) ?? "ok"]}${focus && focus !== f.label ? " dim" : ""}`}
-            strokeWidth={sw * (focus === f.label ? 2.4 : 1.6)}
-          />
-        )),
-      )}
-      {joints.map((p, i) => <circle key={`j${i}`} cx={p.x} cy={p.y} r={sw * 2} className="pl-joint" strokeWidth={sw * 0.8} />)}
-      {aligned && skeleton(aligned, "pl-aligned", sw * 1.8)}
-      {aligned && Object.values(aligned).filter(vis).map((p, i) => <circle key={`a${i}`} cx={p.x} cy={p.y} r={sw * 1.6} className="pl-aligned-joint" />)}
-    </svg>
   );
 }
 

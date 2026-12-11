@@ -14,6 +14,10 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      # The posture check is the private package maciastevin/posture-check: POSTURE_CHECK_TOKEN reads it.
+      - run: sh scripts/git-auth.sh
+        env:
+          POSTURE_CHECK_TOKEN: ${{ secrets.POSTURE_CHECK_TOKEN }}
       - run: npm ci
       - run: npm test
       - run: npm run build

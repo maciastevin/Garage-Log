@@ -78,3 +78,11 @@ describe("before and after", () => {
     expect(compareSummary(rows)).toBe("1 switched side");
   });
 });
+
+describe("neck angle compare (moved from neck.test.ts, Dec 11 2026)", () => {
+  it("before and after: a bigger neck angle is better", () => {
+    const check = (date: string, value: string) => ({ id: date, date, createdAt: `${date}T10:00:00Z`, kind: "posture", title: "", posture: { view: "side", source: "device", findings: [{ key: "cva", label: "Head position (neck angle)", severity: "mild", value, detail: "" }] } }) as never;
+    const rows = compareMoments({ date: "2026-12-01", views: { side: { date: "2026-12-01", posture: (check("2026-12-01", "46°") as { posture: never }).posture } } }, { date: "2026-12-20", views: { side: { date: "2026-12-20", posture: (check("2026-12-20", "48.5°") as { posture: never }).posture } } });
+    expect(rows[0].change).toBe("better");
+  });
+});

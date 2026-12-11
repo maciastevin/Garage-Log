@@ -7,7 +7,7 @@ import { exerciseRecords, latestBodyKg, loadsBodyweight, staleWorkouts, type Wor
 import { loggedDays, slopePerDay } from "./targets";
 import { sessions } from "./load";
 import { garminFreshness } from "./recovery";
-import { disagreesWithToday } from "./posture";
+import { disagreesWithToday } from "@sunbranch/posture-check";
 import { activeDays } from "./stats";
 
 // Fixes from the Dec 2026 audit that don't belong to one rule file.

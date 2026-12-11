@@ -6,7 +6,9 @@
  * Tight/weak patterns follow the common "upper and lower crossed" postural model (Janda) and standard
  * physiotherapy teaching for each finding. They're likely patterns, not a diagnosis of any one muscle.
  */
-import { MAX_CAMERA_TILT, type FindingKey } from "./posture";
+import { MAX_CAMERA_TILT, type FindingKey } from "@sunbranch/posture-check";
+// Saved-landmark helpers live in the shared package (Dec 11 2026); re-exported so callers keep importing them here.
+export { fromImage, LEVELLED_MARK, levelImage, packImage, packWorld, planeSource } from "@sunbranch/posture-check";
 
 export type Vec3 = [number, number, number];
 export type Side = "left" | "right";
@@ -234,64 +236,10 @@ export function toScene(world: { x: number; y: number; z: number }[] | number[])
   return (world as { x: number; y: number; z: number }[]).map((p) => [p.x, -p.y, -p.z] as Vec3);
 }
 
-/**
- * Saved photo landmarks: 66 numbers (x, y per landmark) in units of the image height, origin top-left, so
- * left–right and up–down are on the same scale. These are what the 2D measurements use.
- */
-export function packImage(lm: { x: number; y: number }[], width: number, height: number): number[] {
-  const k = width / (height || 1);
-  return lm.slice(0, 33).flatMap((p) => [Math.round(p.x * k * 10000) / 10000, Math.round(p.y * 10000) / 10000]);
-}
-
-/**
- * The points the 3D figure is posed from for one photo. Left–right and height come from the photo itself (the same
- * points the measurements use) when saved; MediaPipe's estimated 3D joints are the fallback for older checks. The
- * 3D estimate guesses foot positions badly enough to tip the figure against what the photo shows.
- * Returns the saved 3D layout (99 numbers, y down), with z = 0 for photo points: only x and y are used.
- */
-export function planeSource(p: { world?: number[]; image?: number[]; levelled?: boolean }): number[] | undefined {
-  if (p.image && p.image.length >= 66) {
-    const pts = Array.from({ length: 33 }, (_, i) => [p.image![i * 2], p.image![i * 2 + 1], 0]).flat();
-    // Checks from Dec 9 2026 are saved levelled by the phone roll read from the background: mark them so the figure
-    // isn't levelled a second time on the feet (a 34th point, LEVELLED_MARK).
-    return p.levelled ? [...pts, ...LEVELLED_MARK] : pts;
-  }
-  return p.world;
-}
-
-/**
- * Saved photo landmarks turned level by the phone roll (+ = the photo is rotated clockwise), about the ankles'
- * midpoint, the same turn the 2D check makes before measuring.
- */
-export function levelImage(image: number[], roll: number): number[] {
-  if (!roll || image.length < 66) return image;
-  const cx = (image[27 * 2] + image[28 * 2]) / 2, cy = (image[27 * 2 + 1] + image[28 * 2 + 1]) / 2;
-  const r = (-roll * Math.PI) / 180, c = Math.cos(r), sn = Math.sin(r);
-  const out = image.slice();
-  for (let i = 0; i + 1 < image.length; i += 2) {
-    const dx = image[i] - cx, dy = image[i + 1] - cy;
-    out[i] = Math.round((cx + dx * c - dy * sn) * 10000) / 10000;
-    out[i + 1] = Math.round((cy + dx * sn + dy * c) * 10000) / 10000;
-  }
-  return out;
-}
-
-/** Marker point appended to a plane source that is already level (see planeSource). */
-export const LEVELLED_MARK = [-7, -7, 0];
+/** A plane source already levelled (planeSource adds LEVELLED_MARK, a 34th point at -7, -7; y flips in scene space). */
 const isLevelled = (pts: Vec3[]) => pts.length > 33 && pts[33][0] === -7 && pts[33][1] === 7;
 
-/**
- * True when a plane source came from the photo's own landmarks (planeSource fills z with 0). Older checks only
- * have MediaPipe's world estimate, whose left–right and height are too rough to report as bone offsets.
- */
-export function fromImage(src: number[] | undefined): boolean {
-  return !!src && src.length >= 99 && src.every((v, i) => i % 3 !== 2 || v === 0);
-}
 
-/** Saved form: 99 numbers (x, y, z per landmark), metres to the millimetre. */
-export function packWorld(world: { x: number; y: number; z: number }[]): number[] {
-  return world.slice(0, 33).flatMap((p) => [Math.round(p.x * 1000) / 1000, Math.round(p.y * 1000) / 1000, Math.round(p.z * 1000) / 1000]);
-}
 
 /** The body's own axes: right = toward the person's left side, up = hips→shoulders, fwd = the way they face. */
 export interface Frame { right: Vec3; up: Vec3; fwd: Vec3; hip: Vec3; shoulder: Vec3 }

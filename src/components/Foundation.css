@@ -55,3 +55,13 @@
 .fd-ladder h3 { margin: 6px 0; }
 .fd-ladder > button { margin-top: 8px; }
 .fd-leave { position: sticky; bottom: 0; padding: 12px; background: var(--bg); border-top: 1px solid var(--line); }
+.fd-settings { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 4px; }
+.ml-rungs { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+.ml-rungs li { display: grid; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--line); background: var(--surface); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.ml-rungs li.now { border-left-color: var(--accent); }
+.ml-rungs li.past { border-left-color: var(--good); }
+.ml-rungs li.past .fd-title { color: var(--muted); }
+.ml-lifts { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 4px; }
+.ml-lifts li { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.fd-goals { margin: 4px 0 10px; padding-left: 22px; display: grid; gap: 4px; }
+.fd-goals li span { display: block; }

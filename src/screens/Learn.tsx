@@ -9,6 +9,8 @@ import { lessonsForDay, searchLessons } from "../engine/learn";
 import { QUALITIES, QUALITY_LABEL } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
 import "./Learn.css";
+import { AREA_LESSONS, PHILOSOPHY_SERIES } from "../data/philosophyLessons";
+import { useLadder } from "../components/Foundation";
 
 /** Opens Learn from anywhere (menu, How links, Today's lesson). */
 export const LearnNav = createContext<(lessonId?: string) => void>(() => {});
@@ -42,6 +44,7 @@ export function LessonBody({ lesson }: { lesson: Lesson }) {
 }
 
 /** LN-1..LN-4: the library, with "For today" on top, quality filter and search. */
+
 export default function Learn({ focus, onClose }: { focus?: string; onClose: () => void }) {
   const { state, actions } = useData();
   const today = localToday();
@@ -49,6 +52,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
   const [text, setText] = useState("");
   const [open, setOpen] = useState<string | null>(focus ?? null);
   const read = state.settings.learn?.read ?? {};
+  const ladderNow = useLadder(today);
 
   const forToday = useMemo(
     () => lessonsForDay(state.lessons, state.items, today, (i) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : [])),
@@ -115,6 +119,24 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
             {card(focused)}
           </>
         )}
+        {!focused && !quality && !text && (() => {
+          // The philosophy series first, then cards for areas at Correct.
+          const series = PHILOSOPHY_SERIES.map((id) => state.lessons.find((l) => l.id === id)).filter((l): l is Lesson => !!l);
+          const done = series.filter((l) => read[l.id]).length;
+          const mine = ladderNow.areas.filter((a) => a.stage === 2).map((a) => state.lessons.find((l) => l.id === AREA_LESSONS[a.area])).filter((l): l is Lesson => !!l);
+          return (
+            <>
+              <h3 className="sub" style={{ marginTop: 0 }}>The philosophy · {done} of {series.length} read</h3>
+              <ul className="lesson-list">{series.map(row)}</ul>
+              {mine.length > 0 && (
+                <>
+                  <h3 className="sub">For where you are: {ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")} at Correct</h3>
+                  {mine.map(card)}
+                </>
+              )}
+            </>
+          );
+        })()}
         {!focused && forToday.length > 0 && !quality && !text && (
           <>
             <h3 className="sub" style={{ marginTop: 0 }}>For today</h3>

@@ -25,6 +25,10 @@ import { AboutSection } from "../components/Version";
 import { EasyModeSheet } from "../components/Coach";
 import { easyModeLine, easyModeOn } from "../engine/readiness";
 
+import { ScreenFlow, useLadder } from "../components/Foundation";
+import { TestDay } from "../components/TestDay";
+import { PAIN_OK, PAIN_STOP, RETEST_DAYS } from "../engine/foundation";
+
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
   const s = state.settings;
@@ -68,7 +72,25 @@ export default function Settings({ onClose }: { onClose: () => void }) {
             <Segmented label="Distance" value={s.distanceUnit} options={["mi", "km"]} onChange={(v) => actions.saveSettings({ distanceUnit: v as SettingsT["distanceUnit"] })} />
           </div>
           <p className="muted">Sets the unit for your body weight and the weights you lift.</p>
+          <label className="set">
+            <span>Height ({s.weightUnit === "kg" ? "cm" : "inches"})</span>
+            <input
+              inputMode="decimal"
+              defaultValue={s.heightIn ? String(s.weightUnit === "kg" ? Math.round(s.heightIn * 2.54) : s.heightIn) : ""}
+              placeholder={s.weightUnit === "kg" ? "180" : "71"}
+              onBlur={(e) => {
+                const v = parseFloat(e.target.value);
+                const inches = Number.isFinite(v) && v > 0 ? Math.round((s.weightUnit === "kg" ? v / 2.54 : v) * 10) / 10 : undefined;
+                if (inches !== s.heightIn) actions.saveSettings({ heightIn: inches });
+              }}
+            />
+          </label>
+          <p className="muted">For the muscle index (FFMI), the broad-jump target and the tape body-fat estimate.</p>
         </article>
+        </Group>
+
+        <Group title="Foundation and testing" hint="Screen each block, test week, retests">
+        <FoundationSettings />
         </Group>
 
         <Group title="Appearance" hint="Try the three new looks">
@@ -211,7 +233,15 @@ function GoalsSection() {
   return (
     <article className="card">
       <h2>Goals</h2>
-      <p className="muted">One number per goal. Active goals show on Progress.</p>
+      {/* H3: the four goals keep a fixed order; number goals sit under them. */}
+      <p className="eyebrow">The four goals · fixed order</p>
+      <ol className="fd-goals">
+        <li><b>Pain free</b><span className="muted">Every area at 2/10 or less</span></li>
+        <li><b>Healthy</b><span className="muted">Sleep, heart and joints you can keep</span></li>
+        <li><b>Aesthetic</b><span className="muted">{state.settings.targets?.bodyFatPct ? `${state.settings.targets.bodyFatPct}% body fat, ` : ""}FFMI 20+</span></li>
+        <li><b>Strong and fast</b><span className="muted">Every quality's test rising</span></li>
+      </ol>
+      <p className="muted">Your number goals sit under these: one number per goal, shown on Progress. None is worth a pain flare.</p>
       <ul className="plain">
         {goals.map((g) => (
           <li key={g.id} className={g.status !== "active" ? "past" : ""}>
@@ -742,6 +772,30 @@ function DataSection() {
           : "An automatic backup goes to Google Drive (\"Garage Log Backups\") once a week."}
         {state.settings.backup?.error ? ` Last try failed: ${state.settings.backup.error}` : ""}
       </p>
+    </article>
+  );
+}
+
+/** E3: how the foundation screen and testing run (rules from the engine, not editable yet). */
+function FoundationSettings() {
+  const today = localToday();
+  const l = useLadder(today);
+  const [open, setOpen] = useState<null | "screen" | "tests">(null);
+  return (
+    <article className="card">
+      <ul className="fd-settings">
+        <li>Foundation screen at the start of each block and after any injury: 13 checks scored 0, 1 or 3.</li>
+        <li>A check below 3 puts its area at Correct; retest it after {RETEST_DAYS} days.</li>
+        <li>Pain above {PAIN_OK}/10 on the map puts that area at Correct; above {PAIN_STOP}/10 in a lift stops the lift.</li>
+        <li>Test week: one test per quality over 3 days. Headline tests every block, the full battery twice a year.</li>
+      </ul>
+      <p className="muted">{l.screened ? `Last screen ${formatDay(l.lastOn!, false)} · ${l.totals.score}/${l.totals.max}` : "No screen yet."} Pass marks are Garage Log's starting bars; Claude tunes them in the Training Philosophy doc as your data comes in.</p>
+      <div className="actions">
+        <button onClick={() => setOpen("screen")}>{l.screened ? "Redo the screen" : "Start the screen"}</button>
+        <button onClick={() => setOpen("tests")}>Test day</button>
+      </div>
+      {open === "screen" && <ScreenFlow today={today} onClose={() => setOpen(null)} />}
+      {open === "tests" && <TestDay today={today} onClose={() => setOpen(null)} />}
     </article>
   );
 }

@@ -5,6 +5,7 @@ import { stateAfterRemovingFind } from "../engine/progression";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
+import { withPhilosophy } from "./philosophyLessons";
 import { logError } from "../lib/errors";
 import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, stepSetsLine, type Workout } from "../engine/workout";
 import {
@@ -61,6 +62,7 @@ interface Actions {
   discardWorkout(id: string): Promise<void>;
   /** R3: how hard a finished workout felt (0–10). */
   rateWorkout(id: string, effort: number): Promise<void>;
+  painAfterWorkout(id: string, pain: "none" | "niggle" | "pain"): Promise<void>;
   /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
   saveGarminActivities(list: GarminActivity[]): Promise<number>;
   /** Garmin sleep/HRV/resting HR/steps/calories: write days that are new or changed. `check` = the tool's per-endpoint notes. */
@@ -105,7 +107,7 @@ const EMPTY: AppState = {
   logs: [],
   settings: DEFAULT_SETTINGS,
   foods: [],
-  lessons: LESSON_PACK,
+  lessons: withPhilosophy(LESSON_PACK),
   goals: [],
   workouts: [],
   garmin: [],
@@ -176,7 +178,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       logs: (rows.logs ?? []) as unknown as LogEntry[],
       settings: { ...DEFAULT_SETTINGS, ...(settingsRow as Partial<Settings> | undefined), id: "app" },
       foods: (rows.foods ?? []) as unknown as Food[],
-      lessons: rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK,
+      lessons: withPhilosophy(rows.lessons?.length ? (rows.lessons as unknown as Lesson[]) : LESSON_PACK),
       goals: (rows.goals ?? []) as unknown as Goal[],
       workouts: (rows.workouts ?? []) as unknown as Workout[],
       garmin: (rows.garmin ?? []) as unknown as GarminActivity[],
@@ -333,6 +335,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
       discardWorkout: (id) => guard(need().remove("workouts", id)),
       rateWorkout: (id, effort) => guard(need().merge("workouts", id, { effort })),
+      painAfterWorkout: (id, pain) => guard(need().merge("workouts", id, { afterPain: pain })),
 
       finishWorkout: async (w) => {
         const out: { lift: string; outcome: string; bests: string[] }[] = [];

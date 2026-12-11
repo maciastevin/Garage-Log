@@ -5,6 +5,9 @@ import { useData } from "../data/store";
 import { addDays, formatDay, localToday, weekStart } from "../engine/dates";
 import { applyLayout, copyWeek, currentLayout, KEY_LABEL, LAYOUT_KEYS, layoutWarnings, phaseOf, PROGRAMS, WEEKDAYS, type Layout, type LayoutKey } from "../engine/planEdit";
 import "./SessionEditor.css";
+import { useLadder } from "./Foundation";
+import { liftArea, STAGE_LABEL, upperGates } from "../engine/foundation";
+import { Meter } from "./Charts";
 
 /** Switch the weekly layout for the rest of the block. */
 export function ProgramSheet({ week, onClose }: { week: string; onClose: () => void }) {
@@ -53,6 +56,7 @@ export function ProgramSheet({ week, onClose }: { week: string; onClose: () => v
         <button className="icon-btn" onClick={onClose} aria-label="Close"><CloseIcon /></button>
       </header>
       <div className="overlay-body scroll editor">
+        <MethodLadder />
         {!state.items.some((i) => i.kind === "session") ? (
           <section className="ed-block">
             <p>There's no plan to change yet.</p>
@@ -140,5 +144,56 @@ export function CopyWeek({ week, onDone }: { week: string; onDone: () => void })
         <button onClick={onDone}>Cancel</button>
       </div>
     </div>
+  );
+}
+
+/** G4: the method ladder with its gates, and each lift by its area's rung. */
+function MethodLadder() {
+  const { state } = useData();
+  const today = localToday();
+  const l = useLadder(today);
+  const g = upperGates(state.exercises);
+  const now = g.specialize ? 2 : g.intensity ? 1 : 0;
+  const rungs = [
+    { name: "Bodyweight Method", gate: "4 sets at about half your max; +1 rep when the last set leaves 2" },
+    { name: "2-Set Method", gate: "Gate: 15 pull-ups and 20 dips, clean, on a test" },
+    { name: "Strength methods and skills", gate: "Gate: 10 pull-ups with 20 kg and 10 dips with 40 kg" },
+  ];
+  const lifts = state.exercises.filter((e) => ["pullups", "dips", "pushups", "squats", "hackSquat", "lunges", "gSplitSquat", "gReverseLunge"].includes(e.id) || e.isPullup);
+  return (
+    <section className="ed-block method-ladder" aria-label="Your method ladder">
+      <p className="eyebrow">Your method ladder</p>
+      {now === 0 && (
+        <>
+          <Meter label="Pull-ups max" value={g.pullups ?? 0} target={15} />
+          <Meter label="Dips max" value={g.dips ?? 0} target={20} />
+        </>
+      )}
+      <ol className="ml-rungs">
+        {rungs.map((r, i) => (
+          <li key={r.name} className={i === now ? "now" : i < now ? "past" : ""}>
+            <span className="fd-title">{r.name}{i === now ? " · now" : ""}</span>
+            <span className="muted">{r.gate}</span>
+          </li>
+        ))}
+      </ol>
+      {l.screened && lifts.length > 0 && (
+        <>
+          <p className="eyebrow">Each lift, by its area's rung</p>
+          <ul className="ml-lifts">
+            {lifts.map((e) => {
+              const a = l.areas.find((x) => x.area === liftArea(e))!;
+              return (
+                <li key={e.id}>
+                  <span>{e.name}</span>
+                  <span className={`fd-rung st${a.stage}`}>{a.label} · {STAGE_LABEL[a.stage]}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <p className="muted">A method unlocks when its gate is met on a test, not on a good day. You can move down a method any time.</p>
+    </section>
   );
 }

@@ -131,6 +131,8 @@ export interface Workout {
   garmin?: GarminLink;
   /** R3: how hard the whole session felt, 0–10 (asked when it finishes). */
   effort?: number;
+  /** Asked at the finish (Dec 2026): any pain now. */
+  afterPain?: "none" | "niggle" | "pain";
 }
 
 export interface GarminLink {

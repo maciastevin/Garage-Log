@@ -13,6 +13,7 @@ import { BodyFatCheckCard } from "../components/Coach";
 import { useState } from "react";
 import { PostureCheck } from "../components/PostureCheck";
 import "../components/PostureCheck.css";
+import { ffmi } from "../engine/tests";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
   { field: "bodyFatPct", title: "Body fat", kind: "pct" },
@@ -139,6 +140,7 @@ const GOOD_WAY: Record<ScaleField, -1 | 1 | 0> = { weightLb: -1, bodyFatPct: -1,
  * Design C (DESIGN.md §10.1): the scale at a glance, like a smart-scale app. Weight leads; the other readings
  * are tiles with a pill for their 2-week change, coloured by whether it moves toward the goal.
  */
+
 function ScaleSummary() {
   const { state } = useData();
   const s = state.settings;
@@ -176,6 +178,18 @@ function ScaleSummary() {
               {t.pill && <span className={`scale-pill${t.tone}`}>{t.pill}</span>}
             </div>
           ))}
+          {(() => {
+            // D3: muscle index from the 7-day weight, body fat and height (engine/tests ffmi).
+            const fat = rows.find((r) => r.field === "bodyFatPct")?.latest?.value;
+            const v = ffmi(weight.latest.value, fat, s.heightIn);
+            return (
+              <div className="scale-tile" aria-label="Muscle index (FFMI)">
+                <span className="scale-tile-label">Muscle index</span>
+                <span className="scale-tile-num">{v ?? "–"}<span className="unit"> FFMI</span></span>
+                <span className="scale-pill">{v == null ? (s.heightIn ? "needs body fat" : "add height in Settings") : v >= 20 ? "goal 20+ · reached" : "goal 20+"}</span>
+              </div>
+            );
+          })()}
         </div>
       )}
     </section>

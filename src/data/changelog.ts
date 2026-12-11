@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11-philosophy-everywhere",
+    date: "2026-12-11",
+    title: "The philosophy, everywhere else",
+    items: [
+      "Learn opens with the philosophy: four short cards, then a card for each area at Correct.",
+      "A finished workout asks about pain and shows your ladder. Change program shows the method ladder and its gates.",
+      "Settings has your height and a Foundation and testing section; Goals lists the four goals in their fixed order. Body shows your muscle index.",
+      "Data check flags tests saved without their conditions.",
+    ],
+  },
+  {
     id: "2026-12-11-ladder-training",
     date: "2026-12-11",
     title: "Train by the ladder",

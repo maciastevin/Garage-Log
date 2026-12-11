@@ -64,3 +64,18 @@ describe("measured maintenance", () => {
     expect(measuredTdee(logs.filter((l) => l.kind !== "meal" || l.date > "2026-12-08"), today)).toBeNull();
   });
 });
+
+describe("why these numbers (Dec 2026)", () => {
+  it("explains the calculator's targets, and hand-set ones", async () => {
+    const { fuelWhy } = await import("./targets");
+    const weigh = (d: string) => ({ id: d, date: d, kind: "weigh-in" as const, createdAt: `${d}T08:00:00Z`, source: "app" as const, weightLb: 185, bodyFatPct: 15 });
+    const logs = ["2026-12-01", "2026-12-02", "2026-12-03"].map(weigh);
+    const calc = { goalBodyFatPct: 10, pace: "steady" as const, job: "desk" as const, trainingDays: 5, setOn: "2026-12-01" };
+    const lines = fuelWhy({ kcal: 2200, proteinG: 175, fatG: 55, carbsG: 200, calc }, logs, "2026-12-04");
+    expect(lines[0]).toMatch(/^2,200 kcal: you burn about [\d,]+ a day \(estimated from your lean mass and activity\)/);
+    expect(lines.join(" ")).toMatch(/Protein 175 g: about 1 g per lb of your goal weight \(175 lb\)/);
+    expect(lines[lines.length - 1]).toMatch(/Pain free and healthy come before lean/);
+    expect(fuelWhy({ kcal: 2200 }, [], "2026-12-04")[0]).toMatch(/set by hand or by Claude/);
+    expect(fuelWhy({}, logs, "2026-12-04")).toEqual([]);
+  });
+});

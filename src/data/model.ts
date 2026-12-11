@@ -243,6 +243,8 @@ export interface Settings {
   heightIn?: number;
   /** R10: "Not feeling 100%" mode, dates inclusive. */
   easyMode?: { from: string; until: string; reason: "sick" | "run-down" | "injury" | "busy" | "medical" };
+  /** Your own pass marks for the foundation screen checks (engine/foundation screenItems). */
+  passMarks?: import("../engine/foundation").PassMarks;
   /** Posture warm-up: the drills for your latest posture checks start every workout's warm-up (engine/postureWarmup). */
   postureWarmup?: boolean;
   sheet?: { spreadsheetId: string; url: string; lastSyncAt: string; rowCounts?: Partial<Record<"Plan" | "Log" | "Body" | "Fuel", number>> };

@@ -41,4 +41,17 @@ describe("data check", () => {
     const keys = dataCheck([], [t, ok, sc], [], "2026-12-02").map((i) => i.key);
     expect(keys).toEqual(["cond-t1", "screen-s1"]);
   });
+
+  it("summarises health for About (Dec 2026)", async () => {
+    const { healthRows } = await import("./dataCheck");
+    const t = log("t1", { kind: "benchmark", benchmarkId: "t-pushups", value: 20, date: "2026-12-01" });
+    const rows = healthRows({ items: [], logs: [t], workouts: [], today: "2026-12-10", screened: true, missingChecks: 0, garminAt: "2026-12-10T12:00:00Z", backupAt: "2026-11-20T00:00:00Z" });
+    expect(rows.map((r) => [r.label, r.value, r.ok])).toEqual([
+      ["Data check", "1 to look at", false],
+      ["Screen results for every area", "OK", true],
+      ["Test conditions saved", "1 missing · 2026-12-01", false],
+      ["Garmin", "Synced 2026-12-10", true],
+      ["Backup", "Last 2026-11-20", false],
+    ]);
+  });
 });

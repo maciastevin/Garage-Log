@@ -27,7 +27,7 @@ test("Season names the next race", async ({ page }) => {
   await page.locator(".tabbar").getByRole("button", { name: "Plan", exact: true }).click();
   await page.getByRole("button", { name: "Season" }).click();
   await expect(page.getByRole("heading", { name: "Austin Spartan Super" }).first()).toBeVisible();
-  await expect(page.getByText(/in 159 days/)).toBeVisible();
+  await expect(page.locator(".season-days")).toHaveText("159");
 });
 
 test("Terms are explained where they first appear", async ({ page }) => {

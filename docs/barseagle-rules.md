@@ -117,6 +117,15 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Body shows the muscle index (FFMI) next to the scale tiles.
 - Data check flags quality tests saved without conditions and screens with checks missing.
 
+## Why lines, Fuel why, shuttle sides, Season, About, pass marks (app rule, Dec 11 2026)
+- **Why lines** (`src/engine/liftWhy.ts`): one line under each lift on Today. The ladder first (an area at Correct says so); then test days, first max test, find your weight; then the lift's last log: lighter day → numbers held; Bodyweight Method +1 rep (with the reps left) or same (with the reps left, 2 needed); 2-Set up (by how much, both targets hit) or same (which set fell short).
+- **Fuel "Why these numbers"** (`fuelWhy` in `src/engine/targets.ts`): maintenance (measured from logs, else estimated from lean mass and activity), the deficit and weekly pace toward the body fat goal, protein about 1 g per lb of goal weight, fat and carbs; says when the calculator would now give a number 100+ kcal away; food follows the goals in order.
+- **Shuttle sides** (`sideGap` in `src/engine/tests.ts`): the 5-10-5 is timed both ways (best of 2 each); the result is the faster; a gap of 0.2 s or more is noted, tied to hips and legs when they're at Correct.
+- **Posture → ladder** (`postureLinks` in `src/engine/foundation.ts`): flagged findings are grouped by area (shoulders, head and neck → upper body; hips, weight shift, knees → hips and legs; feet → ankles and feet). They never move an area by themselves (flagged arches aside); the result screen says what they change.
+- **Season** (`phaseStep`, `seasonNote` in `src/engine/block.ts`): each block's step from its name (correct/evaluate/screen → Correct; build/base/starter → Build; intensity/weighted/intervals/power → Intensity; peak/taper/race prep → Specialize). A coming Intensity block while an area is at Correct gets a note that the area stays at Build.
+- **About** (`healthRows` in `src/engine/dataCheck.ts`): data check count, screen complete, test conditions saved, Garmin sync, backup within 8 days.
+- **Pass marks** (`screenItems` in `src/engine/foundation.ts`, `settings.passMarks`): your own pass text per check, used by the screen and retests; scoring stays 0/1/3. Each change leaves a note for Claude to update the Training Philosophy doc.
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

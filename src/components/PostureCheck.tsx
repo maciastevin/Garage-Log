@@ -16,6 +16,8 @@ import { CameraSheet } from "./Camera";
 import { CloseIcon } from "./Icons";
 import { PoseOutline } from "./PoseOutline";
 import "./PostureCheck.css";
+import { useLadder } from "./Foundation";
+import { postureLinks, STAGE_LABEL } from "../engine/foundation";
 
 /** How to stand for each view: the steps that make the lines mean something. */
 const VIEWS: { view: View; label: string; hint: string; steps: string[] }[] = [
@@ -557,6 +559,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
         </section>
       )}
 
+      <PostureLadder findings={work} />
       <div className="actions posture-actions">
         <button className="primary" disabled={saved} onClick={save}>{saved ? "Saved" : "Save this check"}</button>
         {work.length > 0 && !warmOn && <button onClick={() => actions.saveSettings({ postureWarmup: true })}>Add to my warm-ups</button>}
@@ -820,5 +823,25 @@ function Overlay({ w, h, body, result, sev, focus, ghost, aligned }: { w: number
       {aligned && skeleton(aligned, "pl-aligned", sw * 1.8)}
       {aligned && Object.values(aligned).filter(vis).map((p, i) => <circle key={`a${i}`} cx={p.x} cy={p.y} r={sw * 1.6} className="pl-aligned-joint" />)}
     </svg>
+  );
+}
+
+/** F2 "What this changes": the flagged findings by body area and what they mean on the ladder. */
+function PostureLadder({ findings }: { findings: { key: string; label: string; severity: "ok" | "mild" | "notable" }[] }) {
+  const today = localToday();
+  const l = useLadder(today);
+  const links = postureLinks(findings, l);
+  if (!links.length) return null;
+  return (
+    <section className="callout posture-ladder" aria-label="What this changes">
+      <p className="eyebrow">What this changes</p>
+      {links.map((x) => (
+        <div key={x.area}>
+          <p><strong>{x.label}</strong> <span className={`fd-rung st${x.stage}`}>{x.stage} · {STAGE_LABEL[x.stage]}</span></p>
+          <p className="muted">{x.findings.join(", ")}. {x.line}{x.retestOn ? ` Retest ${formatDay(x.retestOn, false)}.` : ""}</p>
+        </div>
+      ))}
+      <p className="muted">Screening and tracking, not a diagnosis. Pain with any of these: see a physical therapist.</p>
+    </section>
   );
 }

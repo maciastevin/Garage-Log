@@ -27,6 +27,7 @@ import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard
 import { GetStarted } from "../components/GetStarted";
 import { LadderCard, useLadder } from "../components/Foundation";
 import { withLadder } from "../engine/foundation";
+import { liftWhy } from "../engine/liftWhy";
 import { painFreeDays } from "../engine/tests";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
 import { runCheck, runLogTitle, runTarget } from "../engine/runs";
@@ -564,6 +565,10 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
               <span className="lift-n" aria-hidden="true">{String(n + 1).padStart(2, "0")}</span>
               <span className="lift-title">{ex.name}</span>
               <span className="mono muted">{logged ? `✓ ${logged}` : plan.get(ex.id) ?? liftPlanLine(ex, test, state.settings.weightUnit)}</span>
+              {!logged && (() => {
+                const why = liftWhy(ex, state.logs, date, test, ladderNow, state.settings.weightUnit);
+                return why ? <span className="lift-why-line">{why}</span> : null;
+              })()}
             </li>
           );
         })}

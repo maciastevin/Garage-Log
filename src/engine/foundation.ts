@@ -59,6 +59,17 @@ export const SCREEN_ITEMS: ScreenItem[] = [
   { id: "ankle", area: "ankles", kind: "mobility", name: "Knee to wall", checks: "Ankle", how: "Knee to the wall, heel down, each side.", film: "Phone on the floor, side on", pass: "Knee touches the wall with the toes 10 cm (4 in) away", flaw: "Knee reaches the wall only with the toes closer", drills: "Ankle rocks, calf stretch, squat holds" },
 ];
 
+/** Your own pass marks (Settings → Foundation and testing), by check id; blank text keeps the default. */
+export type PassMarks = Partial<Record<string, { pass?: string; flaw?: string }>>;
+
+/** The screen's checks with your pass marks applied. Scores and the ladder read the same 0/1/3 either way. */
+export function screenItems(marks: PassMarks = {}): ScreenItem[] {
+  return SCREEN_ITEMS.map((i) => {
+    const m = marks[i.id];
+    return m ? { ...i, pass: m.pass?.trim() || i.pass, flaw: m.flaw?.trim() || i.flaw } : i;
+  });
+}
+
 export const SCREEN_MAX = SCREEN_ITEMS.length * 3;
 export const MOBILITY_MAX = SCREEN_ITEMS.filter((i) => i.kind === "mobility").length * 3;
 
@@ -314,8 +325,9 @@ export function ladder(logs: LogEntry[], today: string, opts: LadderOptions = {}
 }
 
 /** Items to rescore at a retest: those below 3 in areas at Correct. */
-export function retestItems(l: Ladder): ScreenItem[] {
-  return l.areas.filter((a) => a.stage === 2).flatMap((a) => a.items.filter((x) => x.score != null && x.score < 3).map((x) => x.item));
+export function retestItems(l: Ladder, marks: PassMarks = {}): ScreenItem[] {
+  const ids = new Set(l.areas.filter((a) => a.stage === 2).flatMap((a) => a.items.filter((x) => x.score != null && x.score < 3).map((x) => x.item.id)));
+  return screenItems(marks).filter((i) => ids.has(i.id));
 }
 
 /** Feet flag from the latest feet posture check: any arch low/flat or heel not straight. */
@@ -409,6 +421,47 @@ export function trainingPain(workouts: Workout[], exercises: Exercise[], since: 
       const a = liftArea(exercises.find((e) => e.id === b.exerciseId));
       out[a] = Math.max(out[a] ?? 0, b.pain);
     }
+  }
+  return out;
+}
+
+// ---------- Posture findings → the ladder (F2) ----------
+
+/** Which area each posture finding belongs to. */
+export const FINDING_AREA: Record<string, BodyArea> = {
+  shoulderTilt: "upper", headTilt: "upper", forwardHead: "upper", cva: "upper", roundedShoulders: "upper",
+  hipTilt: "hips", lateralShift: "hips", kneeIn: "hips", kneeOut: "hips", hipsForward: "hips", kneeHyperextension: "hips",
+  footOut: "ankles", footIn: "ankles", archLow: "ankles", archHigh: "ankles",
+};
+
+export interface PostureLink {
+  area: BodyArea;
+  label: string;
+  stage: Stage;
+  findings: string[];
+  /** One line on what the findings change. */
+  line: string;
+  /** The area's retest date when it's at Correct (YYYY-MM-DD). */
+  retestOn: string | null;
+}
+
+/**
+ * F2 "What this changes": flagged posture findings grouped by area, with what that means on the ladder. Posture
+ * is screening, so findings never move an area by themselves (flagged arches aside, which cap ankles at Correct);
+ * they add drills and say which retest will show whether they're fixed.
+ */
+export function postureLinks(findings: { key: string; label: string; severity: "ok" | "mild" | "notable" }[], l: Ladder): PostureLink[] {
+  const out: PostureLink[] = [];
+  for (const area of AREAS) {
+    const fs = findings.filter((f) => f.severity !== "ok" && FINDING_AREA[f.key] === area);
+    if (!fs.length) continue;
+    const a = l.areas.find((x) => x.area === area)!;
+    const n = fs.length === 1 ? "This finding points" : `These ${fs.length} findings point`;
+    let line: string;
+    if (!l.screened) line = `${n} to ${a.label.toLowerCase()}. The foundation screen checks that area properly; until then the drills join your warm-up if posture warm-up is on.`;
+    else if (a.stage === 2) line = `${n} to ${a.label.toLowerCase()}, already at Correct. Their drills join the Correct work until the retest; check posture again then.`;
+    else line = `${n} to ${a.label.toLowerCase()}, which passed the screen (${STAGE_LABEL[a.stage]}). Training stays as it is; the drills join your warm-up if posture warm-up is on, and the next screen rechecks it.`;
+    out.push({ area, label: a.label, stage: a.stage, findings: fs.map((f) => f.label), line, retestOn: a.retestOn });
   }
   return out;
 }

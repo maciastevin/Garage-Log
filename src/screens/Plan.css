@@ -15,3 +15,15 @@
 .block-weeks li.job-test { border-left-color: var(--accent); }
 .block-weeks li.current { background: var(--bg); }
 .block-weeks li.current .mono { color: var(--text); }
+/* Season (mockup H2) */
+.season-hero h2 { margin: 4px 0 0; }
+.season-count { display: flex; align-items: baseline; gap: 8px; }
+.season-days { font-family: var(--font-display); font-weight: 800; font-size: 4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.season-blocks { list-style: none; padding: 0; margin: 10px 0; display: grid; }
+.season-blocks li { display: grid; gap: 2px; padding: 10px 0 10px 12px; border-left: 3px solid var(--line); border-top: 1px solid var(--line); }
+.season-blocks li.step-2 { border-left-color: var(--caution); }
+.season-blocks li.step-3 { border-left-color: var(--good); }
+.season-blocks li.step-4 { border-left-color: var(--accent); }
+.season-blocks li.step-5 { border-left-color: var(--q-power); }
+.season-blocks li.now { background: var(--bg); }
+.season-blocks li.past .phase-title { color: var(--muted); }

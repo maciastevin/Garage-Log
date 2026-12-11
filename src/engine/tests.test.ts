@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
 import { ladder, SCREEN_ITEMS, type ScreenScore } from "./foundation";
 import {
-  QUALITY_TESTS, cooperVo2, ffmi, painFreeDays, qualityResults, testById, testLocked, testResult, testSummary,
+  QUALITY_TESTS, cooperVo2, ffmi, sideGap, painFreeDays, qualityResults, testById, testLocked, testResult, testSummary,
 } from "./tests";
 
 let n = 0;
@@ -71,5 +71,12 @@ describe("quality tests", () => {
 
   it("summarises a test for Log", () => {
     expect(testSummary(result("t-cooper", "2027-01-08", 2560))).toBe("12-minute run (Cooper): VO2 max ≈ 45.9 · 2560 m");
+  });
+
+  it("shuttle keeps both directions and flags a side gap", () => {
+    const r = testResult(testById("t-shuttle-5105")!, { logs: [result("t-shuttle-5105", "2027-01-08", 5.3, { conditions: [], left: 5.3, right: 5.6 })], today: "2027-01-09" });
+    expect(r.text).toBe("5.3 s · L 5.3 s · R 5.6 s");
+    expect(sideGap({ conditions: [], left: 5.3, right: 5.6 })).toEqual({ left: 5.3, right: 5.6, gap: 0.3, slower: "right" });
+    expect(sideGap({ conditions: [], left: 5.3 })).toBeNull();
   });
 });

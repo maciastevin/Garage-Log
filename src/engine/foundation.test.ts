@@ -4,7 +4,7 @@ import type { Exercise } from "./types";
 import type { Workout, WorkoutLift } from "./workout";
 import {
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, correctDrills, withLadder, liftPain, trainingPain, type ScreenScore,
+  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -155,5 +155,34 @@ describe("the ladder in training", () => {
     const l = ladder([screen("2027-01-05", all(3))], "2027-01-20", { trainingPain: tp });
     expect(l.areas[1]).toMatchObject({ stage: 2, droppedBack: true });
     expect(trainingPain([done], exercises, "2027-01-15", "2027-01-20")).toEqual({});
+  });
+});
+
+describe("posture findings and the ladder", () => {
+  it("groups flagged findings by area and says what they change", () => {
+    const f = [
+      { key: "hipTilt", label: "Hip height", severity: "mild" as const },
+      { key: "lateralShift", label: "Weight shift", severity: "mild" as const },
+      { key: "forwardHead", label: "Head position", severity: "ok" as const },
+    ];
+    expect(postureLinks(f, ladder([], "2027-01-06"))[0].line).toMatch(/^These 2 findings point to hips and legs\. The foundation screen/);
+    const l = ladder([screen("2027-01-05", { ...all(3), lunge: 1 })], "2027-01-06");
+    const links = postureLinks(f, l);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({ area: "hips", stage: 2, findings: ["Hip height", "Weight shift"] });
+    expect(links[0].line).toMatch(/already at Correct/);
+    expect(links[0].retestOn).toBe("2027-01-19");
+    expect(postureLinks(f, ladder([screen("2027-01-05", all(3))], "2027-01-06"))[0].line).toMatch(/passed the screen \(Build\)/);
+  });
+});
+
+describe("pass marks", () => {
+  it("applies your own pass text to the checks and the retest list", async () => {
+    const { screenItems } = await import("./foundation");
+    const items = screenItems({ ankle: { pass: "Knee touches the wall with toes 12 cm away" }, lunge: { pass: "  " } });
+    expect(items.find((i) => i.id === "ankle")!.pass).toBe("Knee touches the wall with toes 12 cm away");
+    expect(items.find((i) => i.id === "lunge")!.pass).toBe(SCREEN_ITEMS.find((i) => i.id === "lunge")!.pass);
+    const l = ladder([screen("2027-01-05", { ...all(3), ankle: 1 })], "2027-01-06");
+    expect(retestItems(l, { ankle: { pass: "12 cm" } })[0].pass).toBe("12 cm");
   });
 });

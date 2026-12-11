@@ -23,7 +23,7 @@ test("Hips at Correct: drills start the warm-up, leg lifts go bodyweight, pain a
   await page.getByRole("button", { name: "Start workout" }).click();
   const warm = page.locator(".workout-body section").first();
   await expect(warm).toContainText("Correct: Resting squat");
-  await expect(page.getByText(/Hips and legs are at Correct: bodyweight/)).toBeVisible();
+  await expect(page.locator(".overlay.workout").getByText(/Hips and legs are at Correct: bodyweight/)).toBeVisible();
   await page.screenshot({ path: "/tmp/st3-workout.png" });
 
   // Log a set, then pain 6/10.

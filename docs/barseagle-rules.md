@@ -77,6 +77,17 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
 - Finisher sets (app rule): a finisher step whose target reads sets × amount ("3 × 15+ · 2 min rest", "4 × 40 m") gets set rows in the workout with the same big controls as a lift: optional weight, then reps or metres, Done set, and the rest from the target (60 s if none). The next set starts at the weight just used. Sets are kept in the workout and added to the session's results ("Calf raises 3 × 15 @ 45 lb"); they never feed progression. Other finisher steps (a timed jog) stay check boxes. Workouts already open when this shipped get the set rows on open (`withStepSets`).
 
+## Foundation screen and ladder (app rule, Dec 2026)
+(`src/engine/foundation.ts`, tested in `src/engine/foundation.test.ts`. From the Training Philosophy doc; not from the program except the upper-body gates.)
+- Evaluate first: before any heavy work, a foundation screen of 13 checks (8 mobility, 5 movements), each scored 0 (pain or can't do it), 1 (minor flaw) or 3 (clean). Max 39; the mobility checks alone (max 24) are the Mobility headline. Pass bars are Garage Log's own starting bars.
+- A pain map (9 spots, 0–10) comes first. Pain above 2/10 puts that spot's area at Correct; above 3/10 the app suggests a physical therapist if it's sharp or lasts past 2 weeks.
+- Three areas: upper body, hips and legs, ankles and feet. Each sits on a 5-step ladder: Evaluate → Correct → Build → Intensity → Specialize.
+  - Any check not scored → Evaluate (easy sessions only).
+  - Any check at 0 or 1, area pain above 2/10, flagged arches from the latest feet check (ankles), or training pain above 3/10 → Correct, retest 14 days after the area was last scored.
+  - Otherwise Build. Upper body moves to Intensity once pull-ups and dips pass the Bodyweight Method gate (15 and 20, or already on the 2-Set Method), and to Specialize at +20 kg pull-ups and +40 kg dips. Hips and ankles have no gate yet and stay at Build.
+- A retest scores only the weak checks in areas at Correct; every other score carries over from the last screen.
+- Saved as a `screen` log (scores and pain map only; the check videos are never saved).
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

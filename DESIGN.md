@@ -179,10 +179,10 @@ For many options (filters, RIR, effort 0–10), use a **chip row**, which follow
 | Hero card | `.card.session.next` | 2px border, radius-lg. ⚑ Border Chalk, not amber (the Start button inside is the amber) |
 | Done card | `.card.*.done` | Border `--good-bg`, title muted |
 | Tile | `.tile` | Card metrics, min 112 tall, eyebrow + display number + mono footnote |
-| Inset well | **new** `.well` | Asphalt fill, radius-md, padding 10–12 (replaces `.strength`, `.coach-stat`, `.quality-cell`, `.note-box`, `.lock-line`, `.results`, `.coach-sheet`) |
-| Row button | **new** `.row-btn` | Full-width left-aligned button, Concrete, Line, radius-md, ≥56 tall (replaces `.repeat`, `.menu-item`, `.program`, `.entry`, `.body3d-item`, `.posture-finding`) |
+| Inset well | `.well` | Asphalt fill, radius-md, padding 10–12 (replaces `.strength`, `.coach-stat`, `.quality-cell`, `.note-box`, `.lock-line`, `.results`, `.coach-sheet`) |
+| Row button | `.row-btn` | Full-width left-aligned button, Concrete, Line, radius-md, ≥56 tall (replaces `.repeat`, `.menu-item`, `.program`, `.entry`, `.body3d-item`, `.posture-finding`) |
 | Claude output | `.claude-box` / `.card.claude` | 1.5px dashed `--claude` border + `.claude-label` |
-| Callout | **new** `.callout` + `.callout.caution` / `.callout.danger` | 3px left bar (Line / caution / rust), Concrete. Replaces `.coach-banner`, `.deload-prompt`, `.if-then-line`, `.dup-card` |
+| Callout | `.callout` + `.callout.caution` / `.callout.danger` | 3px left bar (Line / caution / rust), Concrete. Replaces `.coach-banner`, `.deload-prompt`, `.if-then-line`, `.dup-card` |
 | Banner | `.banner` | Full-width app message under the top bar. `--danger-bg`/`--danger-ink`. `.subtle` = Concrete/muted |
 
 ### 5.5 Overlays: one `<Dialog>`, three variants
@@ -378,3 +378,13 @@ Tevin chose Design C's layouts ("most useful"); all three looks above still appl
 - **Log and Learn:** filter chips are one scrolling row (`.chips-row.scroll`).
 - **Menu:** each item has an icon square, name, hint and chevron.
 - In Calm Signal and Daylight, quality tags are capitalised ("Strength") since those looks drop all-caps.
+
+### 10.2 Philosophy rebuild (Dec 2026, shipping in stages)
+Screens follow the "built around the training philosophy" mockups (design canvas, boards A1–H6). The name stays
+Garage Log.
+- **Stage 1, evaluate first:** Start true (goals in fixed order, then how we start), the foundation screen as a
+  full overlay (pain map, then one check per step: what to do, where the phone goes, "Look for", three score rows
+  3 / 1 / 0 as `.row-btn` with a coloured number square: good / caution / rust), results (big score out of 39, one
+  card per area with its ladder step as a pill), and the ladder card on Today (area, step number and name in
+  mono, step colour: muted Evaluate, caution Correct, good Build and up; retest date on its own muted line).
+- `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

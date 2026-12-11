@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-11-foundation-screen",
+    date: "2026-12-11",
+    title: "Evaluate first: the foundation screen",
+    items: [
+      "Start true: a 30-minute foundation screen (pain map, 8 mobility checks, 5 movements), each scored 0, 1 or 3.",
+      "Your ladder on Today shows where each area stands: upper body, hips and legs, ankles and feet. Areas at Correct keep their drills and get a retest date 2 weeks out.",
+      "Screens and retests show in Log under Tests.",
+    ],
+  },
+  {
     id: "2026-12-10-3d-front",
     date: "2026-12-10",
     title: "3D view opens on the front",

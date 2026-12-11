@@ -1,0 +1,57 @@
+/* Foundation screen and ladder (mockups A1–A3, B1 ladder card). */
+.fd { gap: 10px; }
+.fd > * { margin: 0; }
+.fd-lead { font-size: var(--fs-lg, 1.125rem); line-height: 1.4; }
+.fd-title { font-weight: 700; display: block; margin: 0; }
+.fd .muted { display: block; margin: 0; }
+.fd-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.fd-list li { display: flex; gap: 12px; align-items: flex-start; }
+.fd-num {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); font-family: var(--font-mono); font-size: var(--fs-sm);
+}
+.fd-progress { height: 3px; background: var(--line); }
+.fd-progress i { display: block; height: 100%; background: var(--accent, var(--amber, #E8A33D)); transition: width .2s; }
+.fd-pain { display: grid; gap: 4px; }
+.fd-pain-label { font-weight: 600; }
+.fd-pain .chips-row { margin: 0; }
+.fd-pain .chip { min-width: 44px; padding: 6px 0; }
+.fd-film { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; margin-top: 8px; cursor: pointer; }
+.fd-video { width: 100%; max-height: 50vh; margin-top: 8px; border-radius: var(--radius-md); background: #000; }
+.fd-scores { display: grid; gap: 8px; }
+.fd-score { justify-content: flex-start; }
+.fd-score > span:last-child { display: grid; gap: 2px; }
+.fd-score-n {
+  flex: none; width: 40px; height: 40px; border-radius: var(--radius-md); display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 1.4rem; background: var(--surface-2);
+}
+.fd-score.s3 .fd-score-n { color: var(--good); background: var(--good-bg); }
+.fd-score.s1 .fd-score-n { color: var(--caution); background: var(--caution-line); }
+.fd-score.s0 .fd-score-n { color: var(--danger); background: var(--danger-bg); }
+.fd-score.on { border-width: 2px; }
+.fd-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.fd-nav .primary.go { flex: 1; }
+.fd-total { display: flex; align-items: baseline; gap: 6px; }
+.fd-big { font-family: var(--font-display); font-weight: 800; font-size: 4.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.fd-of { font-family: var(--font-mono); color: var(--muted); }
+.fd-area h3 { margin: 0; }
+.fd-items { list-style: none; padding: 0; margin: 10px 0 6px; display: grid; gap: 4px; }
+.fd-items li { display: flex; justify-content: space-between; gap: 8px; }
+.fd-sc { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.fd-sc.s3 { color: var(--good); }
+.fd-sc.s1 { color: var(--caution); }
+.fd-sc.s0 { color: var(--danger); }
+.fd-sc.sn { color: var(--muted); }
+.fd-rule { margin: 6px 0 0; }
+.fd-drills summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
+.fd-drills ul { margin: 0; padding-left: 18px; }
+.fd-stage.st2, .fd-rung.st2 { color: var(--caution); }
+.fd-stage.st3, .fd-rung.st3, .fd-stage.st4, .fd-rung.st4, .fd-stage.st5, .fd-rung.st5 { color: var(--good); }
+.fd-stage.st1, .fd-rung.st1 { color: var(--muted); }
+.fd-rungs { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.fd-rungs li { display: flex; justify-content: space-between; gap: 2px 8px; flex-wrap: wrap; }
+.fd-retest { flex-basis: 100%; text-align: right; color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.fd-rung { font-family: var(--font-mono); font-size: var(--fs-sm); }
+.fd-ladder h3 { margin: 6px 0; }
+.fd-ladder > button { margin-top: 8px; }
+.fd-leave { position: sticky; bottom: 0; padding: 12px; background: var(--bg); border-top: 1px solid var(--line); }

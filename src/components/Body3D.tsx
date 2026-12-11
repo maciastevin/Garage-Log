@@ -61,7 +61,7 @@ export interface BeforeChecks { views: ViewWorlds; findings: FindingInput[]; lab
  * walk (carrying your posture and the gait changes your findings point to), show how far each bone sits from the
  * reference body, and mark where these patterns commonly cause pain. three.js loads only when this opens.
  */
-export function Body3D({ views, findings, heightIn, start = "front", before, onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; start?: ViewName; before?: BeforeChecks; onClose: () => void }) {
+export function Body3D({ views, findings, heightIn, before, onClose }: { views: ViewWorlds; findings: FindingInput[]; heightIn?: number; before?: BeforeChecks; onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const [layer, setLayer] = useState<Layer>("both");
@@ -454,7 +454,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
       renderer.domElement.addEventListener("pointerup", onUp);
 
       size();
-      view(start);
+      view("front"); // always opens on the front; the Feet button is one tap away (Tevin, Dec 10)
       paint();
       setStatus("ready");
       cleanup = () => {
@@ -473,7 +473,7 @@ export function Body3D({ views, findings, heightIn, start = "front", before, onC
       };
     })().catch(() => !disposed && setStatus("nogl"));
     return () => { disposed = true; cleanup(); api.current = null; };
-  }, [model, fused, fusedBefore, before, statesBefore, states, devs, spots, offsets, findings, start]);
+  }, [model, fused, fusedBefore, before, statesBefore, states, devs, spots, offsets, findings]);
   useEffect(() => { api.current?.setMorph(morph); }, [morph, status]);
 
   useEffect(() => { api.current?.setLayer(layer); }, [layer, status]);

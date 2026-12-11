@@ -262,7 +262,6 @@ function History({ logs }: { logs: LogEntry[] }) {
       {comparing && <Compare days={days} onClose={() => setComparing(false)} />}
       {open?.posture && (
         <Body3D
-          start={open.posture.view === "feet" ? "feet" : "front"}
           views={{ ...latestWorlds(state.logs, open.date), ...(planeSource(open.posture) && open.posture.view !== "feet" ? { [open.posture.view]: planeSource(open.posture) } : {}) }}
           heightIn={state.settings.heightIn}
           findings={[...open.posture.findings.filter((f) => f.severity !== "ok"), ...otherViews(state.logs, open.posture.view, open.date)]}
@@ -699,7 +698,7 @@ function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "
 
   return (
     <>
-      {show3d && <Body3D start="feet" views={latestWorlds(state.logs)} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, "feet")]} onClose={() => setShow3d(false)} />}
+      {show3d && <Body3D views={latestWorlds(state.logs)} heightIn={state.settings.heightIn} findings={[...work, ...otherViews(state.logs, "feet")]} onClose={() => setShow3d(false)} />}
       {stage.url && <figure className="posture-figure posture-feet-photo"><img src={stage.url} alt="Your feet from behind" /></figure>}
       {stage.reading && (
         <div className="card posture-working" role="status">

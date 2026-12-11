@@ -7,7 +7,7 @@
  */
 import type { LogEntry } from "../data/model";
 import { momentAt } from "./compare";
-import { DRILLS, type FindingKey } from "./posture";
+import { DRILLS, type FindingKey } from "@sunbranch/posture-check";
 import type { Workout, WorkoutStepEntry } from "./workout";
 import { addDays } from "./dates";
 

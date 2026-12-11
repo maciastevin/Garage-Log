@@ -15,7 +15,7 @@ function front(dx: number) {
 }
 
 async function shoot(page: Page, dx: number) {
-  await page.evaluate((j) => { (globalThis as unknown as { __glPoseStub: unknown[] }).__glPoseStub = [j]; }, front(dx));
+  await page.evaluate((j) => { (globalThis as unknown as { __poseStub: unknown[] }).__poseStub = [j]; }, front(dx));
   await page.locator('input[type="file"]:not([capture])').setInputFiles("e2e/fixtures/photo.jpg");
 }
 

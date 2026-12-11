@@ -7,6 +7,12 @@
   exercises, logs, settings (doc `app`). Shapes in `src/data/model.ts`.
 - Look and feel: follow `DESIGN.md` (colours, type, components, copy, accessibility). If code and DESIGN.md disagree, fix one of them in the same commit.
 - Keep training rules in `src/engine/` as pure functions with tests. UI must not re-implement rules.
+- The posture check (measurement rules, steady reading, pose detection, model, photo overlay, how-to-stand text) is
+  the shared private package `@sunbranch/posture-check` (repo maciastevin/posture-check, pinned by commit in
+  package.json; the business app maciastevin/posture-analysis-business-app uses it too). Change rules there, with
+  its `docs/rules.md` and tests, then bump the pin here (`npm i github:maciastevin/posture-check#<sha>`). Garage
+  Log keeps what's its own: the check screen, 3D body, compare, warm-up, feet look. CI needs the
+  `POSTURE_CHECK_TOKEN` secret (`scripts/git-auth.sh`). Don't copy package code into this public repo.
 - Any change to a rule: update `docs/barseagle-rules.md` and the tests in the same commit.
 - Before committing: `npm test` and `npm run build` must pass.
 - Units: strength stored in kg as lifted (a found weight is kept, not rounded; prescriptions round to the plate

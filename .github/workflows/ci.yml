@@ -9,11 +9,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # persist-credentials: false, or checkout's own GitHub token is sent instead of POSTURE_CHECK_TOKEN
+      # and the private package reads as "not found".
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+      # The posture check is the private package maciastevin/posture-check: POSTURE_CHECK_TOKEN reads it.
+      - run: sh scripts/git-auth.sh
+        env:
+          POSTURE_CHECK_TOKEN: ${{ secrets.POSTURE_CHECK_TOKEN }}
       - run: npm ci
       - run: npm test
       - run: npm run build

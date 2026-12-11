@@ -7,6 +7,7 @@
  */
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
+import type { Workout, WorkoutLift, WorkoutStepEntry } from "./workout";
 import { addDays } from "./dates";
 
 export type ScreenScore = 0 | 1 | 3;
@@ -332,4 +333,82 @@ export function screenSummary(s: ScreenData): string {
   const t = screenTotals(s.scores, s.pain);
   const head = s.retest ? `Retest ${t.score}/${t.scored * 3}` : `Foundation screen ${t.score}/${SCREEN_MAX}`;
   return `${head} · ${t.clean} clean · ${t.minor} minor · ${t.stops} stops${t.maxPain ? ` · pain up to ${t.maxPain}/10` : " · no pain"}`;
+}
+
+// ---------- The ladder applied to training (philosophy rebuild stage 3) ----------
+
+/** Which area a lift loads: leg lifts load hips and legs, everything else the upper body. */
+export function liftArea(ex: Pick<Exercise, "movement"> | undefined): BodyArea {
+  return ex?.movement === "legs" ? "hips" : "upper";
+}
+
+/** At most this many Correct drills start a workout's warm-up (about 5 minutes). */
+export const CORRECT_DRILLS = 3;
+
+/** The drills for areas at Correct, weakest check first, as warm-up steps. */
+export function correctDrills(l: Ladder): { id: string; name: string; target: string; area: BodyArea }[] {
+  const out: { id: string; name: string; target: string; area: BodyArea }[] = [];
+  for (const a of l.areas.filter((x) => x.stage === 2)) {
+    const weak = a.items.filter((x) => x.score != null && x.score < 3).sort((x, y) => (x.score ?? 0) - (y.score ?? 0));
+    for (const x of weak) out.push({ id: `fd-${x.item.id}`, name: `Correct: ${x.item.drills.split(",")[0].trim()}`, target: x.item.kind === "mobility" ? "2 × 45 s" : "2 × 8 slow", area: a.area });
+    if (a.feetFlag) out.push({ id: "fd-arches", name: "Correct: short-foot drill", target: "2 × 30 s each foot", area: a.area });
+  }
+  return out.slice(0, CORRECT_DRILLS);
+}
+
+const GATE_WHY: Record<BodyArea, string> = {
+  upper: "Upper body is at Correct: an easier step and 3 s down, no grinding. Your working numbers stay where they are.",
+  hips: "Hips and legs are at Correct: bodyweight, 3 s down, full range. Your working weight stays where it is.",
+  ankles: "Ankles and feet are at Correct: keep it easy.",
+};
+
+/**
+ * Applies the ladder to a workout (only once screened):
+ * - Correct drills start the warm-up.
+ * - Lifts loading an area at Correct become lighter days ("light", so progression never moves): bodyweight for
+ *   legs (2-Set weights go to 0), one rep fewer per set for Bodyweight Method lifts.
+ */
+export function withLadder(w: Workout, l: Ladder, exercises: Exercise[]): Workout {
+  if (!l.screened) return w;
+  const have = new Set(w.blocks.map((b) => (b.type === "step" ? b.id : "")));
+  const drills: WorkoutStepEntry[] = correctDrills(l)
+    .filter((d) => !have.has(d.id))
+    .map((d) => ({ type: "step", id: d.id, name: d.name, section: "warmup", target: d.target, done: false }));
+  const stage = (a: BodyArea) => l.areas.find((x) => x.area === a)!.stage;
+  const blocks = w.blocks.map((b) => {
+    if (b.type !== "lift" || b.kind === "test" || b.light) return b;
+    const area = liftArea(exercises.find((e) => e.id === b.exerciseId));
+    if (stage(area) !== 2) return b;
+    // Bodyweight legs need no loaded warm-up sets.
+    const kept = b.method === "two-set" && area === "hips" ? b.sets.filter((s) => s.done || (s.tag !== "warmup" && s.tag !== "ramp")) : b.sets;
+    const sets = kept.map((s) => {
+      if (s.done || (s.tag !== "work" && s.tag !== "extra")) return s;
+      if (b.method === "two-set") return area === "hips" ? { ...s, weightKg: 0 } : s;
+      return s.targetReps != null ? { ...s, targetReps: Math.max(1, s.targetReps - 1) } : s;
+    });
+    return { ...b, sets, light: { why: GATE_WHY[area] } } as WorkoutLift;
+  });
+  return { ...w, blocks: [...drills, ...blocks] };
+}
+
+/** Pain logged during a lift (0–10). Above PAIN_STOP the lift stops and its area drops back to Correct. */
+export function liftPain(b: WorkoutLift, score: number): WorkoutLift {
+  if (score > PAIN_STOP) {
+    return { ...b, pain: score, light: { why: `Pain ${score}/10: stop this lift. Its area moves back to Correct until a retest passes.` } };
+  }
+  return { ...b, pain: score };
+}
+
+/** Highest pain per area logged in finished workouts after the last screen (the ladder's drop-back input). */
+export function trainingPain(workouts: Workout[], exercises: Exercise[], since: string | null, today: string): Partial<Record<BodyArea, number>> {
+  const out: Partial<Record<BodyArea, number>> = {};
+  for (const w of workouts) {
+    if (w.status !== "finished" || w.date > today || (since && w.date < since)) continue;
+    for (const b of w.blocks) {
+      if (b.type !== "lift" || !b.pain) continue;
+      const a = liftArea(exercises.find((e) => e.id === b.exerciseId));
+      out[a] = Math.max(out[a] ?? 0, b.pain);
+    }
+  }
+  return out;
 }

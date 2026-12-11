@@ -98,6 +98,17 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Pain-free days (Progress) = days in the last 30 whose readiness check said no pain, out of days checked.
 - Saved as `benchmark` logs with ids `t-…` and `LogEntry.test`.
 
+## The ladder in training (app rule, Dec 2026)
+(`src/engine/foundation.ts` `withLadder`, `liftPain`, `trainingPain`; `src/engine/block.ts`; tested in `foundation.test.ts` and `block.test.ts`.)
+- Nothing changes until the first foundation screen is saved.
+- Areas at Correct: up to 3 Correct drills (weakest check first, flagged arches too) start every workout's warm-up.
+- Lifts that load an area at Correct (leg lifts → hips and legs; push and pull → upper body) are lighter days, logged as `light` so working numbers never move: 2-Set leg lifts go to bodyweight (0 added, loaded warm-up sets dropped), 3 s down; Bodyweight Method lifts lose 1 rep per set. Max tests are never changed.
+- "Pain during this set?" in the workout asks 0–10. Up to 3/10: carry on (2-Set lifts 10 kg lighter, as before). Above 3/10: stop the lift; after the workout its area drops back to Correct until a retest passes (counted from workouts after the latest screen).
+- Readiness asks about soreness: very sore makes a full day a lighter one (85%), like ≤ 6 h sleep.
+- Today's first ring is pain-free days (last 7 days of readiness checks); steps moved to a line under the rings.
+- Plan's block card labels each week of the current phase: Evaluate (a screen or baseline session), Test week (a test or benchmark session), Break (every session is a break or easy-movement session), Not planned yet (no sessions), else Correct and build (any area at Correct) or Build.
+- The weekly check-in shows pain-free days and what the ladder says: a retest due within 7 days, or which areas are still at Correct.
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

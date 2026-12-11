@@ -35,6 +35,8 @@ export interface WorkoutLift {
   sets: WorkoutSet[];
   /** A lighter day for this lift (readiness, pain or an in-session deload): why, and whether it's a deload. Logged as "light", so the working weight stays. */
   light?: { why: string; deload?: boolean };
+  /** Pain during this lift, 0–10 (engine/foundation liftPain). Above 3 the lift stops and its area drops back to Correct. */
+  pain?: number;
 }
 
 export interface WorkoutStepEntry {

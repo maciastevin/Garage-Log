@@ -631,6 +631,7 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 /* Garmin freshness under the rings: when Garmin last updated, what's still missing, Sync now. */
 .garmin-fresh { margin: 2px 0 10px; font-size: 13px; text-align: center; }
 .garmin-fresh.waiting { color: var(--caution); }
+.rings-steps { text-align: center; margin: 0 0 6px; font-size: var(--fs-sm); }
 .rings { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; padding: 14px 0 6px; border-top: 1px solid var(--line); }
 .ring-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; background: transparent; border: 0; border-radius: var(--radius-md); color: var(--text); font-weight: 400; text-align: center; }
 .ring { position: relative; width: 72px; height: 72px; display: block; }

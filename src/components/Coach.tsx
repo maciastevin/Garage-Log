@@ -9,6 +9,8 @@ import { checkinDue, weeklyCheckIn } from "../engine/checkin";
 import { addDays, formatDay } from "../engine/dates";
 import { latestIfThen, weekOnPlan, weekTally } from "../engine/habit";
 import { loadCheck } from "../engine/load";
+import { useLadder } from "./Foundation";
+import { painFreeDays } from "../engine/tests";
 import { adviceFor, easyModeLine, easyModeOn, painPattern, readinessOn, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { mileageRamp } from "../engine/runs";
 import { recoveryNote, sleepChip } from "../engine/recovery";
@@ -21,6 +23,7 @@ import "./Coach.css";
 
 const SLEEP: [number, string][] = [[5, "≤5 h"], [6, "6 h"], [7, "7 h"], [8, "8+ h"]];
 const FEEL: [Feel, string][] = [["good", "Good"], ["off", "Slightly off"], ["fatigued", "Wiped"]];
+const SORE: [NonNullable<Readiness["sore"]>, string][] = [["no", "Not sore"], ["some", "A bit sore"], ["very", "Very sore"]];
 const PAIN: [Pain, string][] = [["none", "None"], ["niggle", "Niggle"], ["warmup-off", "Felt off warming up"], ["bad", "Bad"]];
 
 function Chips<T extends string | number>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T | undefined; onPick: (v: T) => void }) {
@@ -118,6 +121,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
       {garmin && <GarminLine note={garmin} />}
       <Chips label={garmin?.day.sleepH != null && r.sleepH === sleepChip(garmin.day.sleepH) ? "Sleep · filled from Garmin" : "Sleep"} options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
       <Chips label="Energy" options={FEEL} value={r.feel} onPick={(v) => setR({ ...r, feel: v })} />
+      <Chips label="Soreness" options={SORE} value={r.sore} onPick={(v) => setR({ ...r, sore: v })} />
       <Chips label="Pain or a weird feeling" options={PAIN} value={r.pain} onPick={(v) => setR({ ...r, pain: v })} />
       {r.pain && r.pain !== "none" && (
         <input className="note" aria-label="Where does it hurt?" placeholder="Where? (e.g. left elbow)" value={r.painWhere ?? ""} onChange={(e) => setR({ ...r, painWhere: e.target.value })} />
@@ -246,6 +250,7 @@ export function CheckInCard({ today }: { today: string }) {
   const { state, actions } = useData();
   const [busy, setBusy] = useState(false);
   const [ifThen, setIfThen] = useState("");
+  const ladderNow = useLadder(today);
   const due = checkinDue(state.logs, today);
   if (!due) return null;
   const weekOf: string = due;
@@ -255,7 +260,9 @@ export function CheckInCard({ today }: { today: string }) {
   const w = (lb: number) => `${conv(lb)} ${unit}`;
   const sw = (lb: number) => `${sign(conv(lb))} ${unit}`;
   const tally = weekTally(state.items, state.logs, weekOf);
+  const pf = painFreeDays(state.logs, addDays(weekOf, 6), 7);
   const summary = [
+    pf.checked ? `${pf.free}/${pf.checked} pain-free days` : null,
     tally.planned ? `${tally.done}/${tally.planned} sessions` : null,
     c.weightChange != null ? `weight ${sw(c.weightChange)} (goal ${c.goalChange != null ? sw(c.goalChange) : "–"})` : "no weight trend",
     c.intakeAvg != null ? `${formatNum(c.intakeAvg)} kcal avg over ${c.intakeDays} days` : "no meals logged",
@@ -294,7 +301,18 @@ export function CheckInCard({ today }: { today: string }) {
         <Stat label="Weight trend" value={c.weightChange != null ? sw(c.weightChange) : "–"} note={c.goalChange != null ? `goal ${sw(c.goalChange)}` : c.weightNow != null ? w(c.weightNow) : undefined} />
         <Stat label="Avg intake" value={c.intakeAvg != null ? formatNum(c.intakeAvg) : "–"} note={`${c.intakeDays}/7 days logged`} />
         <Stat label="Target" value={c.currentKcal != null ? formatNum(c.currentKcal) : "–"} note={c.proposedKcal != null ? `→ ${formatNum(c.proposedKcal)}` : "no change"} />
+        <Stat label="Pain-free days" value={pf.checked ? `${pf.free}/${pf.checked}` : "–"} note={pf.checked ? "days checked" : "no readiness checks"} />
       </div>
+      {/* Foundation first: what the ladder says about next week. */}
+      {ladderNow.screened && (
+        <p className="coach-why">
+          {ladderNow.nextRetest && ladderNow.nextRetest <= addDays(today, 7)
+            ? `Retest ${ladderNow.areas.filter((a) => a.retestOn === ladderNow.nextRetest).map((a) => a.label.toLowerCase()).join(" and ")} ${formatDay(ladderNow.nextRetest, false)}. Pass and they move up to Build.`
+            : ladderNow.areas.some((a) => a.stage === 2)
+              ? `Still at Correct: ${ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")}. Keep the drills in every warm-up.`
+              : "Every area is past Correct."}
+        </p>
+      )}
       <p className="coach-why">{c.reason}</p>
       {/* An if-then plan for the week ahead: the busy day is decided now, not in the moment. */}
       <label className="field checkin-ifthen">

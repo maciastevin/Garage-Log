@@ -16,6 +16,10 @@ import { exercisesForSession } from "../engine/session";
 import { SessionEditor } from "../components/SessionEditor";
 import { CopyWeek, ProgramSheet } from "../components/ProgramSheet";
 
+import { useLadder, headline } from "../components/Foundation";
+import "./Plan.css";
+import { blockWeeks, JOB_LABEL } from "../engine/block";
+
 export default function Plan() {
   const { state } = useData();
   const today = localToday();
@@ -51,6 +55,7 @@ export default function Plan() {
 
       {view === "week" && (
         <>
+      <BlockCard today={today} />
       {current && (
         <article className="card">
           <p className="eyebrow">{inRange(today, current.start, current.end) ? "Current phase" : `Starts ${formatDay(current.start)}`}</p>
@@ -469,5 +474,36 @@ function SessionActions({ item, day, week, onClose, onEdit }: { item: PlanItem; 
         )}
       </div>
     </div>
+  );
+}
+
+/** C1: the block's weeks by job (break, evaluate, correct and build, test week) and why it looks this way. */
+function BlockCard({ today }: { today: string }) {
+  const { state } = useData();
+  const l = useLadder(today);
+  const correcting = l.areas.some((a) => a.stage === 2);
+  const b = useMemo(() => blockWeeks(state.items, today, correcting), [state.items, today, correcting]);
+  if (!b) return null;
+  return (
+    <article className="card block-card">
+      <p className="eyebrow">{b.phase.title} · {formatDay(b.phase.start, false)} – {formatDay(b.phase.end, false)}</p>
+      <ol className="block-weeks">
+        {b.weeks.map((w) => (
+          <li key={w.n} className={`job-${w.job}${w.current ? " current" : ""}`} aria-current={w.current ? "true" : undefined}>
+            <span className="mono">Wk {w.n}</span>
+            <span className="block-job">{JOB_LABEL[w.job]}</span>
+            <span className="muted">{formatDay(w.start, false)} – {formatDay(w.end, false)}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="eyebrow">Why this block looks like this</p>
+      <p className="muted">
+        {!l.screened
+          ? "No foundation screen yet: the evaluate week sets where each area starts."
+          : correcting
+            ? `At Correct: ${l.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")}, so every session carries those drills. ${headline(l)}`
+            : `Every area is past Correct. ${headline(l)}`}
+      </p>
+    </article>
   );
 }

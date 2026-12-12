@@ -20,7 +20,7 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/manrope": "^5.3.2",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
-    "@sunbranch/posture-check": "github:maciastevin/posture-check#896c1ebe99d30394db7226c078b861e3e094d23d",
+    "@sunbranch/posture-check": "github:maciastevin/posture-check#52d48079688121bb02f061389536a3b0fabffbe1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "0.170.0"

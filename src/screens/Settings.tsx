@@ -22,6 +22,8 @@ import { macroGoalCheck } from "../engine/fuel";
 import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 import { DataCheckSection, ProblemsSection } from "../components/Health";
 import { AboutSection } from "../components/Version";
+import { Tags } from "../components/Brand";
+import { daysToGo, goalLine, goalTag, raceItem, raceProblem, racesHint, upcomingRaces } from "../engine/goals";
 import { EasyModeSheet } from "../components/Coach";
 import { easyModeLine, easyModeOn } from "../engine/readiness";
 
@@ -89,6 +91,12 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </article>
         </Group>
 
+        {/* Page review fix 1 (Dec 16): the goals that rank everything, and the races Season counts down to, second. */}
+        <Group title="Goals and races" hint={racesHint(state.items, localToday())}>
+          <GoalsSection />
+          <RacesSection />
+        </Group>
+
         <Group title="Foundation and testing" hint="Screen each block, test week, retests">
         <FoundationSettings />
         </Group>
@@ -97,7 +105,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         <AppearanceSection />
         </Group>
 
-        <Group title="Training" hint="Rest beep, run heart rate, lighter sessions, goals, exercises">
+        <Group title="Training" hint="Rest beep, run heart rate, lighter sessions, exercises">
         <article className="card">
           <label className="toggle">
             <input type="checkbox" checked={s.restSound} onChange={(e) => actions.saveSettings({ restSound: e.target.checked })} />
@@ -125,7 +133,6 @@ export default function Settings({ onClose }: { onClose: () => void }) {
         </article>
 
         <EasyModeSection />
-        <GoalsSection />
         <ExercisesSection />
         </Group>
 
@@ -207,6 +214,78 @@ function EasyModeSection() {
   );
 }
 
+/** Races that feed Season's countdown (and the race chip on Today): one-day Race milestones in the plan. */
+function RacesSection() {
+  const { state, actions } = useData();
+  const today = localToday();
+  const races = upcomingRaces(state.items, today);
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function add() {
+    const problem = raceProblem(title, date, today);
+    if (problem) return setErr(problem);
+    setBusy(true);
+    try {
+      const r = raceItem(title, date, newId("race-"), new Date().toISOString());
+      await actions.changePlan({ creates: [r] }, `Added race: ${r.title} (${formatDay(date, false)})`, true);
+      setTitle("");
+      setDate("");
+      setErr(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="card">
+      <h2>Races</h2>
+      <p className="muted">The next race sets Season's countdown and the race chip on Today.</p>
+      {races.length === 0 && <p className="muted">No races yet.</p>}
+      <ul className="plain race-rows">
+        {races.map((r) => (
+          <li key={r.id} className="race-row">
+            {removing === r.id ? (
+              <Confirm
+                compact
+                question={`Remove ${r.title}?`}
+                action="Remove"
+                onConfirm={async () => { setRemoving(null); await actions.changePlan({ removes: [r.id] }, `Removed race: ${r.title}`, true); }}
+                onKeep={() => setRemoving(null)}
+              />
+            ) : (
+              <>
+                <span className="race-what">
+                  <strong>{r.title}</strong>
+                  <span className="mono muted">{formatDay(r.start)} · {daysToGo(r.start, today)}</span>
+                </span>
+                <button className="link-btn" aria-label={`Remove ${r.title}`} onClick={() => setRemoving(r.id)}>Remove</button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="grid-form">
+        <label className="set">
+          <span>Race</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Spartan Super" />
+        </label>
+        <label className="set">
+          <span>Race day</span>
+          <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} />
+        </label>
+        {err && <p className="error span">{err}</p>}
+        <div className="actions span">
+          <button disabled={busy} onClick={add}>Add race</button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function GoalsSection() {
   const { state, actions } = useData();
   const [adding, setAdding] = useState(false);
@@ -242,36 +321,47 @@ function GoalsSection() {
         <li><b>Strong and fast</b><span className="muted">Every quality's test rising</span></li>
       </ol>
       <p className="muted">Your number goals sit under these: one number per goal, shown on Progress. None is worth a pain flare.</p>
-      <ul className="plain">
-        {goals.map((g) => (
-          <li key={g.id} className={g.status !== "active" ? "past" : ""}>
-            <div className="row-between">
-              <span>
-                <strong>{g.title}</strong> <span className="mono muted">{GOAL_MEASURES.find((m) => m.id === g.measure)?.label} → {g.target}{g.date ? ` by ${g.date}` : ""}{g.status !== "active" ? ` · ${g.status}` : ""}</span>
-              </span>
+      <ul className="plain goal-rows">
+        {goals.map((g) => {
+          // H3: tag, bar and the current value; a manual goal shows its numbers, never the option label.
+          const { current, pct } = goalProgress(g, state.logs, state.exercises, today);
+          const tag = goalTag(g.measure);
+          return (
+            <li key={g.id} className={g.status !== "active" ? "goal-row past" : "goal-row"}>
+              <div className="goal-head">
+                <strong>{g.title}</strong>
+                {tag && <Tags qualities={tag.quality ? [tag.quality] : []} extra={tag.label ? [tag.label] : undefined} />}
+              </div>
+              {g.status === "active" && (
+                <div className="meter-track" role="progressbar" aria-label={`${g.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                  <div className="meter-fill" style={{ width: `${pct}%` }} />
+                </div>
+              )}
+              <p className="mono muted goal-line">{goalLine(g, current)}{g.status !== "active" ? ` · ${g.status}` : ""}</p>
               {g.status === "active" ? (
-                <span className="actions" style={{ margin: 0 }}>
+                <div className="goal-actions">
                   {g.measure === "manual" && (
-                    <input
-                      aria-label={`${g.title} current value`}
-                      inputMode="decimal"
-                      style={{ width: 90 }}
-                      defaultValue={g.current ?? ""}
-                      onBlur={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (Number.isFinite(v) && v !== g.current) actions.saveGoal({ ...g, current: v });
-                      }}
-                    />
+                    <label className="set goal-current">
+                      <span>Current value</span>
+                      <input
+                        inputMode="decimal"
+                        defaultValue={g.current ?? ""}
+                        onBlur={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (Number.isFinite(v) && v !== g.current) actions.saveGoal({ ...g, current: v });
+                        }}
+                      />
+                    </label>
                   )}
                   <button onClick={() => actions.saveGoal({ ...g, status: "done" })}>Done</button>
                   <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "retired" })}>Retire</button>
-                </span>
+                </div>
               ) : (
                 <button className="link-btn" onClick={() => actions.saveGoal({ ...g, status: "active" })}>Reactivate</button>
               )}
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       {adding ? (
         <div className="grid-form">

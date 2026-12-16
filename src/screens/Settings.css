@@ -18,3 +18,17 @@
 .settings-group:not(:has(+ .settings-group)) { margin-bottom: 12px; border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
 .settings-group:has(+ .settings-group) { border-bottom: 0; }
 .settings-group > summary { padding: 12px 16px; min-height: 60px; align-content: center; }
+
+/* Goals and races (page review fix 1, mockup H3): tag, bar and current value per goal; races feed Season. */
+.goal-rows { display: grid; gap: 4px; }
+.goal-row { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.goal-row.past { opacity: 0.7; }
+.goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.goal-line { margin: 0; font-size: var(--fs-sm); }
+.goal-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.goal-current { margin: 0; }
+.goal-current input { width: 110px; }
+.race-rows { display: grid; }
+.race-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--line); }
+.race-what { display: grid; gap: 2px; }
+.race-what .mono { font-size: var(--fs-sm); }

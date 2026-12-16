@@ -5,7 +5,7 @@ import { CloseIcon } from "./Icons";
 import { Confirm } from "./Confirm";
 import { formatDay } from "../engine/dates";
 import {
-  AREAS, AREA_LABEL, currentScreen, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems,
+  AREAS, AREA_LABEL, currentScreen, fullPainMap, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems,
   screenTotals, type AreaResult, type Ladder, type ScreenData, type ScreenItem, type ScreenScore,
 } from "../engine/foundation";
 import "./Foundation.css";
@@ -80,12 +80,13 @@ const PAIN_STEPS = [0, 1, 2, 3, 4, 5, 6];
  * `retest` = only the items below 3 in areas at Correct (scores carry over for the rest).
  */
 export function ScreenFlow({ today, retest, onClose }: { today: string; retest?: boolean; onClose: () => void }) {
-  const { actions } = useData();
+  const { state, actions } = useData();
   const current = useLadder(today);
-  const marks = useData().state.settings.passMarks;
+  const marks = state.settings.passMarks;
   const items: ScreenItem[] = useMemo(() => (retest ? retestItems(current, marks) : screenItems(marks)), [retest, current, marks]);
   const [step, setStep] = useState(0); // 0 = pain map, 1..n = items, n+1 = results
-  const [pain, setPain] = useState<Record<string, number>>({});
+  // Start from the last map, so a retest shows the pain it's about to clear; it's saved whole (fullPainMap).
+  const [pain, setPain] = useState<Record<string, number>>(() => fullPainMap(currentScreen(state.logs, today).pain));
   const [scores, setScores] = useState<Record<string, ScreenScore>>({});
   const [video, setVideo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -105,7 +106,7 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
   async function save() {
     setBusy(true);
     try {
-      const data: ScreenData = { scores, pain, ...(retest ? { retest: true } : {}) };
+      const data: ScreenData = { scores, pain: fullPainMap(pain), ...(retest ? { retest: true } : {}) };
       await actions.addLog({ date: today, kind: "screen", title: retest ? "Foundation retest" : "Foundation screen", screen: data });
       onClose();
     } finally {
@@ -118,7 +119,6 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
     const fake = { id: "preview", date: today, kind: "screen" as const, createdAt: "9999", source: "app" as const, screen: { scores, pain, retest } };
     return { fake };
   }, [scores, pain, retest, today]);
-  const { state } = useData();
   const after = useMemo(
     () => ladder([...state.logs, preview.fake], today, { exercises: state.exercises, feetFlag: feetFlagged(state.logs, today) }),
     [state.logs, state.exercises, preview, today],
@@ -144,7 +144,7 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
         {step === 0 && (
           <>
             <p className="fd-lead">Rate each spot 0–10, at rest or in the movement that bothers it. Anything above {PAIN_OK} puts that area at Correct.</p>
-            <button className="chip" onClick={() => setPain({})}>No pain anywhere</button>
+            <button className="chip" onClick={() => setPain(fullPainMap({}))}>No pain anywhere</button>
             {PAIN_SITES.map((p) => (
               <div key={p.id} className="fd-pain" role="group" aria-label={`${p.label} pain`}>
                 <span className="fd-pain-label">{p.label}</span>

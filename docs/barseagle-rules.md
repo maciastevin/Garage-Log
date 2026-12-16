@@ -80,7 +80,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 ## Foundation screen and ladder (app rule, Dec 2026)
 (`src/engine/foundation.ts`, tested in `src/engine/foundation.test.ts`. From the Training Philosophy doc; not from the program except the upper-body gates.)
 - Evaluate first: before any heavy work, a foundation screen of 13 checks (8 mobility, 5 movements), each scored 0 (pain or can't do it), 1 (minor flaw) or 3 (clean). Max 39; the mobility checks alone (max 24) are the Mobility headline. Pass bars are Garage Log's own starting bars.
-- A pain map (9 spots, 0–10) comes first. Pain above 2/10 puts that spot's area at Correct; above 3/10 the app suggests a physical therapist if it's sharp or lasts past 2 weeks.
+- A pain map (9 spots, 0–10) comes first. Pain above 2/10 puts that spot's area at Correct; above 3/10 the app suggests a physical therapist if it's sharp or lasts past 2 weeks. The map opens with your last ratings and is saved whole (a spot left unrated counts as 0), so a retest with no pain clears pain from an earlier screen.
 - Three areas: upper body, hips and legs, ankles and feet. Each sits on a 5-step ladder: Evaluate → Correct → Build → Intensity → Specialize.
   - Any check not scored → Evaluate (easy sessions only).
   - Any check at 0 or 1, area pain above 2/10, flagged arches from the latest feet check (ankles), or training pain above 3/10 → Correct, retest 14 days after the area was last scored.

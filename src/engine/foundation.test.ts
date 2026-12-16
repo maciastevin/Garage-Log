@@ -4,7 +4,7 @@ import type { Exercise } from "./types";
 import type { Workout, WorkoutLift } from "./workout";
 import {
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, type ScreenScore,
+  upperGates, correctDrills, fullPainMap, withLadder, liftPain, trainingPain, postureLinks, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -72,6 +72,24 @@ describe("foundation screen", () => {
     expect(l.areas[2].stage).toBe(2);
     // The retest isn't seen before its date.
     expect(ladder(logs, "2027-01-10").areas[1].stage).toBe(2);
+  });
+
+  it("a retest saved with no pain clears earlier pain (the map is saved whole)", () => {
+    const first = screen("2026-12-01", { ...all(3), deepsquat: 1 }, { pain: fullPainMap({ knees: 4 }) });
+    expect(ladder([first], "2026-12-16").areas.find((a) => a.area === "hips")!.stage).toBe(2);
+    // "No pain anywhere" on the retest, and the deep squat now clean.
+    const retest = screen("2026-12-16", { deepsquat: 3 }, { pain: fullPainMap({}), retest: true });
+    const l = ladder([first, retest], "2026-12-16");
+    expect(l.areas.find((a) => a.area === "hips")!.stage).toBe(3);
+    expect(l.totals.maxPain).toBe(0);
+    expect(l.seePt).toBe(false);
+  });
+
+  it("fills every pain spot, unrated as 0", () => {
+    const m = fullPainMap({ knees: 3 });
+    expect(Object.keys(m)).toHaveLength(9);
+    expect(m.knees).toBe(3);
+    expect(m.neck).toBe(0);
   });
 
   it("flagged feet cap ankles at Correct", () => {

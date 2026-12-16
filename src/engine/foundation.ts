@@ -92,6 +92,14 @@ export const PAIN_SITES: { id: string; label: string; area: BodyArea }[] = [
   { id: "feet", label: "Ankles and feet", area: "ankles" },
 ];
 
+/**
+ * The pain map as it's saved: every spot gets a value, and a spot left unrated counts as 0. Maps merge over earlier
+ * screens (`currentScreen`), so a full map replaces the last one and "No pain anywhere" really clears old pain.
+ */
+export function fullPainMap(pain: Partial<Record<string, number>>): Record<string, number> {
+  return Object.fromEntries(PAIN_SITES.map((p) => [p.id, pain[p.id] ?? 0]));
+}
+
 export interface ScreenData {
   scores: Partial<Record<string, ScreenScore>>;
   /** Pain map 0–10 per site; missing = not rated (treated as 0). */

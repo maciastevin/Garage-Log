@@ -47,3 +47,28 @@ test("Start true → foundation screen → results → ladder on Today", async (
   await page.getByRole("button", { name: "Tests" }).click();
   await expect(page.getByText(/Foundation screen 37\/39/)).toBeVisible();
 });
+
+// A retest's pain map opens with the last ratings, and "No pain anywhere" really clears them.
+test("retest with no pain clears earlier pain and lifts the area off Correct", async ({ page }) => {
+  const all3 = Object.fromEntries(["overhead", "behind", "wrists", "push", "pull", "hamstrings", "hipflexors", "hipswide", "deepsquat", "squat", "hinge", "lunge", "ankle"].map((k) => [k, 3]));
+  const logs = { s1: { id: "s1", date: "2026-11-20", createdAt: "2026-11-20T10:00:00Z", source: "app", kind: "screen", screen: { scores: { ...all3, deepsquat: 1 }, pain: { knees: 4 } } } };
+  await seed(page, { settings, logs });
+  await page.goto("/");
+  const ladder = page.locator(".fd-ladder");
+  await expect(ladder.locator(".fd-rung").nth(1)).toHaveText("2 · Correct");
+  await ladder.getByRole("button", { name: /Retest now/ }).click();
+
+  const knees = page.getByRole("group", { name: "Knees pain" });
+  await expect(knees.getByRole("button", { name: "4 out of 10" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "No pain anywhere" }).click();
+  await expect(knees.getByRole("button", { name: "0 out of 10" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+
+  await expect(page.getByRole("heading", { name: "Deep squat hold" })).toBeVisible();
+  await page.getByRole("button", { name: /Clean/ }).click();
+  await page.getByRole("button", { name: "See results" }).click();
+  await page.getByRole("button", { name: "Save retest" }).click();
+
+  await expect(ladder.locator(".fd-rung").nth(1)).toHaveText("3 · Build");
+  await expect(ladder.getByText(/see a physical therapist/)).toHaveCount(0);
+});

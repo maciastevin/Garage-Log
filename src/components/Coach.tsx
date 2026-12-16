@@ -26,7 +26,7 @@ const FEEL: [Feel, string][] = [["good", "Good"], ["off", "Slightly off"], ["fat
 const SORE: [NonNullable<Readiness["sore"]>, string][] = [["no", "Not sore"], ["some", "A bit sore"], ["very", "Very sore"]];
 const PAIN: [Pain, string][] = [["none", "None"], ["niggle", "Niggle"], ["warmup-off", "Felt off warming up"], ["bad", "Bad"]];
 
-function Chips<T extends string | number>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T | undefined; onPick: (v: T) => void }) {
+export function Chips<T extends string | number>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T | undefined; onPick: (v: T) => void }) {
   return (
     <div className="coach-q" role="group" aria-label={label}>
       <span className="eyebrow">{label}</span>

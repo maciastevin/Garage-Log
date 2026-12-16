@@ -1,0 +1,19 @@
+/* Add exercise (before or during a workout): your list first, big rows; anything else as sets × reps. */
+.add-ex .overlay-body { gap: 12px; }
+.add-ex-search { width: 100%; min-height: 48px; font-size: var(--fs-md); }
+.add-ex-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.add-ex-list li { border-bottom: 1px solid var(--line); }
+.add-ex-row { display: flex; width: 100%; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 56px; padding: 10px 4px; background: none; border: 0; border-radius: 0; color: var(--text); text-align: left; }
+.add-ex-name { font-weight: 600; font-size: var(--fs-md); }
+.add-ex-meta { font-size: var(--fs-sm); text-transform: none; }
+.add-ex-other { display: grid; gap: 12px; }
+.add-ex-other h3 { margin: 0; }
+.add-ex-sets { display: grid; gap: 8px; }
+.add-exercise-btn { min-height: 48px; width: 100%; }
+.lift-summary .add-exercise-btn { margin-top: 8px; }
+.lift-summary .added-steps { list-style: none; margin: 0 0 4px; padding: 0; border-top: 0; }
+.lift-summary .added-steps li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.lift-summary .added-steps .link-btn { margin-left: auto; }
+.added-block { display: grid; gap: 4px; margin-bottom: 12px; }
+.added-block > .card { margin-bottom: 0; }
+.added-block > .link-btn { justify-self: start; }

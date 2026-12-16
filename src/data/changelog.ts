@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16-add-exercise",
+    date: "2026-12-16",
+    title: "Add an exercise before or during a workout",
+    items: [
+      "Tap + Add exercise under today's lifts, or at the end of the Main section while you train. Pick one of your exercises, or type anything (\"Bicep curls\") and add it as sets × reps.",
+      "Sets × reps adds are logged set by set with an optional weight and kept in the session's results; they don't change your lift progression. Tick Track progress to make it a lift of its own.",
+      "Added by mistake? Remove it until you've done a set. During a workout, tick Also add it to … in my plan to keep it in the session.",
+    ],
+  },
+  {
     id: "2026-12-11-why-and-season",
     date: "2026-12-11",
     title: "Why, sides, Season and pass marks",

@@ -37,6 +37,8 @@ export interface WorkoutLift {
   light?: { why: string; deload?: boolean };
   /** Pain during this lift, 0–10 (engine/foundation liftPain). Above 3 the lift stops and its area drops back to Correct. */
   pain?: number;
+  /** Added during the workout (Dec 2026): can be removed while no set is done. */
+  added?: boolean;
 }
 
 export interface WorkoutStepEntry {
@@ -54,6 +56,8 @@ export interface WorkoutStepEntry {
   sets?: StepSet[];
   unit?: "reps" | "m";
   restSec?: number;
+  /** Added during the workout (Dec 2026): can be removed while no set is done. */
+  added?: boolean;
 }
 
 export interface StepSet {

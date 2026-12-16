@@ -19,6 +19,11 @@ import { weekStart } from "../engine/dates";
 import { useLadder } from "./Foundation";
 import { upperGates } from "../engine/foundation";
 import { formatDay } from "../engine/dates";
+import { AddExerciseSheet } from "./AddExercise";
+import { canRemove, insertAfterLifts, liftIds, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
+import { adviceForDay } from "../engine/readiness";
+import { exercisesForSession } from "../engine/session";
+import type { Exercise } from "../engine/types";
 import "./WorkoutRunner.css";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finisher" } as const;
@@ -63,6 +68,8 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
   /** Block index whose "Pain during this set" chips are open. */
   const [painAt, setPainAt] = useState<number | null>(null);
   const [effort, setEffort] = useState<number | undefined>(initial.effort);
+  const [adding, setAdding] = useState(false);
+  const addLadder = useLadder(initial.date);
   // D4: a failed save shows on screen and retries, instead of failing silently.
   const [unsaved, setUnsaved] = useState(false);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -198,6 +205,25 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     setBlock(i, { ...b, sets: [...b.sets, { tag: "extra", targetReps: last?.reps ?? last?.targetReps, weightKg: last?.doneWeightKg ?? last?.weightKg, done: false }] });
   }
 
+  // Add an exercise mid-workout: it goes in after the last lift. "Keep" also puts it in the session's plan.
+  const planItem = state.items.find((i) => i.id === w.itemId && i.id !== "free");
+  async function addLift(ex: Exercise, created: boolean, keep: boolean) {
+    if (created) await actions.saveExercise(ex);
+    update(insertAfterLifts(latest.current, preparedLift(latest.current, ex, addLadder, adviceForDay(state.logs, state.settings, w.date), unit)));
+    if (keep && planItem) {
+      const current = exercisesForSession(planItem.title, state.exercises, planItem.exercises).map((e) => e.id);
+      await actions.changePlan({ updates: [{ id: planItem.id, patch: planWithLift(current, ex.id) }] }, `Added ${ex.name} to ${planItem.title}`, true);
+    }
+  }
+  async function addQuick(name: string, sets: number, reps: number, keep: boolean) {
+    const id = `q${Math.random().toString(36).slice(2, 8)}`;
+    update(insertAfterLifts(latest.current, quickStepBlock(name, sets, reps, id)));
+    if (keep && planItem) {
+      await actions.changePlan({ updates: [{ id: planItem.id, patch: planWithQuickStep(planItem, name, sets, reps, id) }] }, `Added ${name.trim()} (${sets} × ${reps}) to ${planItem.title}`, true);
+    }
+  }
+  const removeBlock = (i: number) => update({ ...w, blocks: w.blocks.filter((_, j) => j !== i) });
+
   async function finish() {
     setFinishing(true);
     try {
@@ -280,6 +306,15 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
     );
   }
 
+  // Something added by mistake comes out again while none of its sets is done.
+  const withRemove = (b: WorkoutBlock, i: number, el: React.ReactNode) =>
+    el && canRemove(b) ? (
+      <div key={b.type === "lift" ? `${b.exerciseId}-${i}` : b.id} className="added-block">
+        {el}
+        <button className="link-btn danger-link" onClick={() => removeBlock(i)}>Remove {b.name}</button>
+      </div>
+    ) : el;
+
   const sections = (["warmup", "main", "finish"] as const).filter((sec) => w.blocks.some((b) => sectionOf(b) === sec));
 
   return (
@@ -309,7 +344,7 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                 </button>
               )}
             </div>
-            {w.blocks.map((b, i) => {
+            {w.blocks.map((b, i) => withRemove(b, i, (() => {
               if (sectionOf(b) !== sec) return null;
               if (b.type === "step" && b.sets?.length)
                 return (
@@ -499,9 +534,23 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                   {b.pain != null && <p className={b.pain > PAIN_STOP ? "callout danger" : "callout caution"}>Pain {b.pain}/10 noted{b.pain > PAIN_STOP ? ": stop this lift and move on." : ". Stop if it goes above 3/10."}</p>}
                 </article>
               );
-            })}
+            })()))}
+            {(sec === "main" || (sec === sections[sections.length - 1] && !sections.includes("main"))) && (
+              <button className="add-exercise-btn" onClick={() => setAdding(true)}>+ Add exercise</button>
+            )}
           </section>
         ))}
+        {sections.length === 0 && <button className="add-exercise-btn" onClick={() => setAdding(true)}>+ Add exercise</button>}
+        {adding && (
+          <AddExerciseSheet
+            context={`${w.title} · during the workout`}
+            exclude={liftIds(w)}
+            keepLabel={planItem ? `Also add it to ${planItem.title} in my plan` : undefined}
+            onLift={addLift}
+            onQuick={addQuick}
+            onClose={() => setAdding(false)}
+          />
+        )}
         <textarea className="note" rows={2} aria-label="Note for this workout (optional)" placeholder="Note for this workout (optional)" value={w.note ?? ""} onChange={(e) => update({ ...w, note: e.target.value })} />
         {/* One Finish at a time: the header button is always there; this big one appears once everything is ticked. */}
         {prog.total > 0 && prog.done === prog.total && (
@@ -613,7 +662,7 @@ function StepSetsCard({ step, unit, activeSet, innerRef, resting, onToggle, onEd
   const what = step.unit === "m" ? "m" : "reps";
   return (
     <article className="card lift-card step-sets">
-      <p className="method">Finisher · not part of your progression</p>
+      <p className="method">{step.section === "finish" ? "Finisher" : "Added"} · not part of your progression</p>
       <h3 className="lift-name">{step.name}</h3>
       <p className="mono muted">{step.target}</p>
       <div className="set-squares" aria-hidden="true">

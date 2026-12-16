@@ -25,6 +25,8 @@ import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
 import { GetStarted } from "../components/GetStarted";
+import { AddExerciseSheet } from "../components/AddExercise";
+import { insertAfterLifts, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
 import { LadderCard, useLadder } from "../components/Foundation";
 import { withLadder } from "../engine/foundation";
 import { liftWhy } from "../engine/liftWhy";
@@ -541,7 +543,8 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
 }
 
 function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: boolean }) {
-  const { state } = useData();
+  const { state, actions } = useData();
+  const [adding, setAdding] = useState(false);
   const ladderNow = useLadder(date);
   const exs = forLocation(exercisesForSession(item.title, state.exercises, item.exercises), state.exercises, item.location ?? "gym");
   const test = isTestSession(item.title);
@@ -551,8 +554,40 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
     const w = roundPlanToUnit(applyAdvice(withLadder(buildWorkout(item, exs, date, "", test), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
     return new Map(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, liftLine(b, unit)]));
   }, [item, exs, date, test, state.logs, state.settings]);
+  // Add an exercise before the workout: it goes into the session's plan (and into the open workout, if any).
+  const canAdd = item.status !== "done" && dayRole(date, localToday()) !== "past";
+  const open = state.workouts.find((x) => x.id === workoutId(item.id, date) && x.status === "active");
+  const addButton = canAdd && (
+    <>
+      <button className="add-exercise-btn" onClick={() => setAdding(true)}>+ Add exercise</button>
+      {adding && (
+        <AddExerciseSheet
+          context={`${sessionTitle(item)} · ${date === localToday() ? "today" : formatDay(date, false)}`}
+          exclude={exs.map((e) => e.id)}
+          onClose={() => setAdding(false)}
+          onLift={async (ex, created) => {
+            if (created) await actions.saveExercise(ex);
+            const current = exercisesForSession(item.title, state.exercises, item.exercises).map((e) => e.id);
+            await actions.changePlan({ updates: [{ id: item.id, patch: planWithLift(current, ex.id) }] }, `Added ${ex.name} to ${item.title}`, true);
+            if (open) await actions.saveWorkout(insertAfterLifts(open, preparedLift(open, ex, ladderNow, adviceForDay(state.logs, state.settings, date), state.settings.weightUnit)));
+          }}
+          onQuick={async (name, sets, reps) => {
+            const id = `q${Math.random().toString(36).slice(2, 8)}`;
+            await actions.changePlan({ updates: [{ id: item.id, patch: planWithQuickStep(item, name, sets, reps, id) }] }, `Added ${name.trim()} (${sets} × ${reps}) to ${item.title}`, true);
+            if (open) await actions.saveWorkout(insertAfterLifts(open, quickStepBlock(name, sets, reps, id)));
+          }}
+        />
+      )}
+    </>
+  );
   if (exs.length === 0) {
-    return <p className="muted">No exercises matched this session. Add or rename them in Settings.</p>;
+    return (
+      <div className="lift-summary">
+        <AddedSteps item={item} n={0} canEdit={canAdd} />
+        {(item.steps ?? []).every((s) => !s.added) && <p className="muted">No lifts in this session yet.</p>}
+        {addButton}
+      </div>
+    );
   }
   // The card names the lifts; Start workout is the one way to log them (sets, rest, readiness, test guards).
   return (
@@ -584,7 +619,36 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
           </>
         );
       })()}
+      <AddedSteps item={item} n={exs.length} canEdit={canAdd} />
+      {addButton}
     </div>
+  );
+}
+
+/** Exercises added from Today as sets × reps: listed under the lifts, removable until the session is done. */
+function AddedSteps({ item, n, canEdit }: { item: PlanItem; n: number; canEdit: boolean }) {
+  const { actions } = useData();
+  const added = (item.steps ?? []).filter((s) => s.added);
+  if (added.length === 0) return null;
+  return (
+    <ul className="added-steps">
+      {added.map((s, i) => (
+        <li key={s.id}>
+          <span className="lift-n" aria-hidden="true">{String(n + i + 1).padStart(2, "0")}</span>
+          <span className="lift-title">{s.name}</span>
+          <span className="mono muted">{s.target}</span>
+          {canEdit && (
+            <button
+              className="link-btn"
+              aria-label={`Remove ${s.name}`}
+              onClick={() => actions.changePlan({ updates: [{ id: item.id, patch: { steps: (item.steps ?? []).filter((x) => x.id !== s.id) } }] }, `Removed ${s.name} from ${item.title}`, true)}
+            >
+              Remove
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

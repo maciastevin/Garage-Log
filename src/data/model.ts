@@ -56,6 +56,8 @@ export interface Step {
   target?: string;
   /** For holds: a timer length. */
   seconds?: number;
+  /** Added from Today with "+ Add exercise" (sets × reps); listed under the lifts on Today. */
+  added?: boolean;
 }
 
 /** PR-4 / ST-2: a goal with its measure, target and date. */

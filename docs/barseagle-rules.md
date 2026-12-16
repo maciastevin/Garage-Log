@@ -126,6 +126,14 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - **About** (`healthRows` in `src/engine/dataCheck.ts`): data check count, screen complete, test conditions saved, Garmin sync, backup within 8 days.
 - **Pass marks** (`screenItems` in `src/engine/foundation.ts`, `settings.passMarks`): your own pass text per check, used by the screen and retests; scoring stays 0/1/3. Each change leaves a note for Claude to update the Training Philosophy doc.
 
+## Adding exercises before or during a workout (app rule, Dec 16 2026)
+App-only addition, not from the program (Tevin: "I need to be able to add exercise during a workout and before a workout easily"). Engine: `src/engine/addExercise.ts`.
+- **From your list:** the lift is added to the session (before: the plan's lift list; during: right after the last lift). It is set up like planned lifts — ladder, readiness or lighter sessions, weights rounded to the plate step — and feeds progression like any lift.
+- **Something else (sets × reps):** 2–5 sets (1–10 accepted), 1–100 reps, 60 s rest, optional weight per set. Logged in the workout and added to the session's results ("Bicep curls 3 × 10 @ 20 lb"); never progression. Before the workout it is saved as a finisher step with `added: true` and listed under the lifts on Today.
+- **Track progress:** makes a new exercise (movement + Weighted/Bodyweight); weighted starts by finding your weight, bodyweight with a max test.
+- **Remove:** an added exercise comes out again while none of its sets is done (Today: until the session is done).
+- **Keep in the plan:** during a workout, an opt-in box also adds it to that session's plan. Every plan change leaves a "Plan changed in the app" note for Claude.
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

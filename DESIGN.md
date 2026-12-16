@@ -213,6 +213,8 @@ Use it for anything destructive or unrecoverable: delete, discard, finish with s
 
 One flow: **WorkoutRunner**. The active set has a 1.5px border, steppers and a Done check (`.check`, 48², good fill when on). The rest timer is the fixed `.rest-bar`, and its fill bar counts down. Effort is a chip row. ⚑ GuidedWorkout + RestTimer (`.counter`, `.rest-ring`, `.set-strip`, `.rir-row`) and the StrengthCard quick form duplicate this. Keep the quick form only for editing past logs.
 
+**Add exercise** (Dec 16 2026): one `AddExerciseSheet` (overlay) used from Today's lift list and from the end of the workout's Main section, as a full-width secondary `.add-exercise-btn` (48 px) labelled "+ Add exercise". Your exercises first as 56 px rows (name + "Weighted · legs"), then "Something else" with sets chips and reps. Sets × reps adds show on the workout card as "Added · not part of your progression"; an added item has a red "Remove <name>" link until a set is done.
+
 ### 5.9 Meters, charts, tiles
 
 - Meter: 8px Steel track, Chalk fill, radius-sm. Over target = rust fill. Second series = Endurance.

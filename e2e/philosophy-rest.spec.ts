@@ -26,7 +26,7 @@ test("Learn leads with the philosophy and cards for areas at Correct; Settings a
   await page.getByRole("button", { name: "Settings" }).click();
   await page.locator(".settings-group-title", { hasText: "Foundation and testing" }).click();
   await expect(page.getByText(/Last screen Dec 5 · 37\/39/)).toBeVisible();
-  await page.locator(".settings-group-title", { hasText: "Training" }).click();
+  await page.locator(".settings-group-title", { hasText: "Goals and races" }).click();
   await expect(page.getByText("The four goals · fixed order")).toBeVisible();
   await page.getByRole("button", { name: "Close" }).first().click();
 

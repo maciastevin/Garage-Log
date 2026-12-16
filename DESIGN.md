@@ -408,4 +408,11 @@ Garage Log.
   callout with each area's rung; Season opens with a 64 px day count, then blocks with a 3 px left bar in the
   block's ladder colour; About leads with What's new, then a data check list with good / caution pills; pass marks
   are a disclosure of labelled fields in Foundation and testing.
+- **Settings group order (page review, Dec 16):** Profile and units, then **Goals and races** (hint = the next race
+  and its date, else "Your four goals, number goals and races"), Foundation and testing, Appearance, Training,
+  Food and body, Connections and backup, About. Goals and races holds the four goals in fixed order (H3), then each
+  number goal as a ruled row: title + quality tag (strength, endurance; body fat and weight read "aesthetic"), an
+  8 px `.meter-track` bar, and a mono line "12 now · goal 15 by May 15"; Done and Retire share one line. Races are
+  ruled rows (name, date and days to go in mono, Remove → `Confirm compact`) with a name + date form; the next race
+  sets Season's count and Today's race chip.
 - `.well`, `.row-btn` and `.callout` now exist in `styles.css` (§5.4); new screens use them.

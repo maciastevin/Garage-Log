@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-16-goals-and-races",
+    date: "2026-12-16",
+    title: "Goals and races in Settings",
+    items: [
+      "Settings has a new second group, Goals and races. Its line shows your next race.",
+      "Each number goal shows its quality, a progress bar and where you are now, like \"12 now · goal 15\".",
+      "Add or remove races there. The next one sets Season's countdown and the race chip on Today.",
+    ],
+  },
+  {
     id: "2026-12-16-add-exercise",
     date: "2026-12-16",
     title: "Add an exercise before or during a workout",

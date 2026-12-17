@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-retest-clears-pain",
+    date: "2026-12-17",
+    title: "Retests clear old pain",
+    items: [
+      "A retest's pain map now starts from your current ratings, and \"No pain anywhere\" really clears them, so an area held back only by pain moves up.",
+      "When only pain holds an area back, the retest is just the pain map (\"Retest now · pain map\"), and the next retest is dated from it.",
+    ],
+  },
+  {
     id: "2026-12-17-log-tests-counted",
     date: "2026-12-17",
     title: "Log follows the testing rules",

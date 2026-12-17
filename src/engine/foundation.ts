@@ -100,6 +100,14 @@ export interface ScreenData {
   retest?: boolean;
 }
 
+/**
+ * A pain map with every site rated (page review, Dec 17, Start fix 1): unrated sites are 0. Screens and retests
+ * save the whole map, so "No pain anywhere" at a retest clears pain an earlier screen recorded.
+ */
+export function fullPainMap(pain: Partial<Record<string, number>>): Record<string, number> {
+  return Object.fromEntries(PAIN_SITES.map((p) => [p.id, pain[p.id] ?? 0]));
+}
+
 /** Screen logs on or before `today`, oldest first. */
 function screens(logs: LogEntry[], today: string): LogEntry[] {
   return logs
@@ -112,6 +120,8 @@ export interface CurrentScreen {
   /** Date each item was last scored. */
   scoredOn: Partial<Record<string, string>>;
   pain: Partial<Record<string, number>>;
+  /** Date each pain site was last rated. */
+  painOn: Partial<Record<string, string>>;
   /** Date of the first full screen (null = never screened). */
   firstOn: string | null;
   /** Date of the latest screen or retest. */
@@ -120,7 +130,7 @@ export interface CurrentScreen {
 
 /** The newest score per item across the full screen and later retests, and the latest pain map. */
 export function currentScreen(logs: LogEntry[], today: string): CurrentScreen {
-  const out: CurrentScreen = { scores: {}, scoredOn: {}, pain: {}, firstOn: null, lastOn: null };
+  const out: CurrentScreen = { scores: {}, scoredOn: {}, pain: {}, painOn: {}, firstOn: null, lastOn: null };
   for (const l of screens(logs, today)) {
     const s = l.screen!;
     if (!s.retest && !out.firstOn) out.firstOn = l.date;
@@ -129,7 +139,10 @@ export function currentScreen(logs: LogEntry[], today: string): CurrentScreen {
       out.scores[id] = v;
       out.scoredOn[id] = l.date;
     }
-    if (s.pain) out.pain = { ...out.pain, ...s.pain };
+    if (s.pain) {
+      out.pain = { ...out.pain, ...s.pain };
+      for (const id of Object.keys(s.pain)) out.painOn[id] = l.date;
+    }
     out.lastOn = l.date;
   }
   return out;
@@ -285,7 +298,9 @@ export function areaResult(area: BodyArea, cur: CurrentScreen, opts: LadderOptio
       }
     }
   }
-  const last = items.reduce<string | null>((m, x) => (x.on && (!m || x.on > m) ? x.on : m), null);
+  // The next retest is dated from the area's latest look: a scored item or a pain rating for one of its sites.
+  const looks = [...items.map((x) => x.on), ...PAIN_SITES.filter((p) => p.area === area).map((p) => cur.painOn?.[p.id])];
+  const last = looks.reduce<string | null>((m, d) => (d && (!m || d > m) ? d : m), null);
   const retestOn = stage === 2 && last ? addDays(last, RETEST_DAYS) : null;
   return { area, label: AREA_LABEL[area], stage, items, painful, feetFlag, why, rule: RULES[area][stage], drills, retestOn, droppedBack };
 }
@@ -322,6 +337,12 @@ export function ladder(logs: LogEntry[], today: string, opts: LadderOptions = {}
     lastOn: cur.lastOn,
     seePt: totals.maxPain > PAIN_STOP,
   };
+}
+
+/** What a retest covers, for its button: "3 checks", or "pain map" when only pain holds areas at Correct. */
+export function retestScope(l: Ladder, marks: PassMarks = {}): string {
+  const n = retestItems(l, marks).length;
+  return n ? `${n} ${n === 1 ? "check" : "checks"} + pain map` : "pain map";
 }
 
 /** Items to rescore at a retest: those below 3 in areas at Correct. */

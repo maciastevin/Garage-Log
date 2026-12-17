@@ -83,9 +83,10 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - A pain map (9 spots, 0–10) comes first. Pain above 2/10 puts that spot's area at Correct; above 3/10 the app suggests a physical therapist if it's sharp or lasts past 2 weeks.
 - Three areas: upper body, hips and legs, ankles and feet. Each sits on a 5-step ladder: Evaluate → Correct → Build → Intensity → Specialize.
   - Any check not scored → Evaluate (easy sessions only).
-  - Any check at 0 or 1, area pain above 2/10, flagged arches from the latest feet check (ankles), or training pain above 3/10 → Correct, retest 14 days after the area was last scored.
+  - Any check at 0 or 1, area pain above 2/10, flagged arches from the latest feet check (ankles), or training pain above 3/10 → Correct, retest 14 days after the area's latest look (a scored check or a pain rating for one of its sites).
   - Otherwise Build. Upper body moves to Intensity once pull-ups and dips pass the Bodyweight Method gate (15 and 20, or already on the 2-Set Method), and to Specialize at +20 kg pull-ups and +40 kg dips. Hips and ankles have no gate yet and stay at Build.
 - A retest scores only the weak checks in areas at Correct; every other score carries over from the last screen.
+- **A retest clears pain** (page review, Dec 17; `fullPainMap`, `retestScope` in `src/engine/foundation.ts`): the retest's pain map starts from the current ratings, and every screen and retest saves the whole map (unrated sites 0), so "No pain anywhere" clears pain an earlier screen recorded. An area held at Correct only by pain gets a pain-map-only retest ("Retest now · pain map", never "0 checks"), and the next retest is dated from that retest.
 - Saved as a `screen` log (scores and pain map only; the check videos are never saved).
 
 ## Quality tests (app rule, Dec 2026)

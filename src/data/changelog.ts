@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-log-tests-counted",
+    date: "2026-12-17",
+    title: "Log follows the testing rules",
+    items: ["Test results in the Log now say when they don't count (rested and same warm-up not ticked), mark your first test, and show the change since your last counted result, the same as Progress."],
+  },
+  {
     id: "2026-12-17-pain-after-carries",
     date: "2026-12-17",
     title: "Pain after a session changes the next one",

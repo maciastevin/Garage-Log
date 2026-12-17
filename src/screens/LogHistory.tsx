@@ -17,7 +17,7 @@ import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
 import { afterPainLine, screenSummary } from "../engine/foundation";
-import { testSummary } from "../engine/tests";
+import { testLogLine } from "../engine/tests";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -105,7 +105,7 @@ export default function LogHistory() {
                   </span>
                 </div>
                 <h2 className="entry-title">{l.exerciseName ?? l.title ?? l.kind}</h2>
-                <p>{describe(l, state.settings)}</p>
+                <p>{describe(l, state.settings, state.logs)}</p>
                 {l.outcome && <p className="muted">{l.outcome}</p>}
                 {(() => {
                   // The finish's "Any pain now?" shows once, on the session's first row.
@@ -178,7 +178,7 @@ function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg
 
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
 
-function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
+function describe(l: LogEntry, s: Parameters<typeof showDistance>[1], logs: LogEntry[]): string {
   switch (l.kind) {
     case "strength": {
       if (l.sessionKind === "test") return `Max test: ${l.sets?.[0]?.reps ?? 0} reps`;
@@ -210,7 +210,7 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1]): string {
       ].filter(Boolean).join(" · ");
     case "benchmark": {
       const b = benchmark(l.benchmarkId ?? "");
-      if (!b) return testSummary(l) ?? "Done";
+      if (!b) return testLogLine(logs, l) ?? "Done";
       if (l.value == null) return "Done";
       return b.unit === "kg" ? `${kgToLiftUnit(l.value, s.weightUnit)} ${s.weightUnit} per hand` : clockText(l.value);
     }

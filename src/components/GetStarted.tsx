@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useData } from "../data/store";
-import { PROGRAMS, starterPlan } from "../engine/planEdit";
+import { PROGRAMS, planBreaks, starterPlan } from "../engine/planEdit";
 import { TargetsCalculator } from "./TargetsCalculator";
 import { CheckIcon } from "./Icons";
 import "./GetStarted.css";
@@ -62,7 +62,7 @@ export function GetStarted({ date }: { date: string }) {
     setBusy(true);
     try {
       const p = PROGRAMS.find((x) => x.id === program)!;
-      await actions.changePlan({ creates: starterPlan(program, date) }, `Starter plan created: ${p.name}, 4 weeks`, true);
+      await actions.changePlan({ creates: starterPlan(program, date, planBreaks(state.items)) }, `Starter plan created: ${p.name}, 4 weeks`, true);
     } finally {
       setBusy(false);
     }

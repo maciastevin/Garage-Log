@@ -135,42 +135,83 @@ export function newExercise(name: string, movement: Exercise["movement"], method
   };
 }
 
+/** A break in the plan (e.g. "Christmas break", "easy movement"): the starter puts no hard week there. */
+const BREAK_TITLE = /\b(break|easy movement|holiday)\b/i;
+export function planBreaks(items: PlanItem[]): { start: string; end: string }[] {
+  return items.filter((i) => (i.kind === "phase" || i.kind === "milestone") && BREAK_TITLE.test(i.title)).map((i) => ({ start: i.start, end: i.end }));
+}
+
+type StarterWeek = "evaluate" | "test" | "build" | "easier" | "break";
+
 /**
- * First-time user: a 4-week starter block from a program, starting the Monday of `from`'s week (or the next
- * Monday when `from` is Thu–Sun, so week 1 isn't half gone). Week 1 tests and finds weights; weeks 2–3 build;
- * week 4 eases. Uses the default exercises (pull-ups, dips/push-ups, squats); swap them later in Settings.
+ * First-time user: a starter block from a program, starting the Monday of `from`'s week (or the next Monday when
+ * `from` is Thu–Sun, so week 1 isn't half gone). Evaluate first (page review, Dec 17, Plan fix 1; Training
+ * Philosophy): week 1 is the foundation check and easy movement, with no strength sessions, so nothing (not even an
+ * automatic max test) loads before the screen; week 2 holds the test days; week 3 builds; week 4 eases. A week that
+ * overlaps a break in `breaks` gets easy movement only and pushes the rest back a week. Uses the default exercises
+ * (pull-ups, dips/push-ups, squats); swap them later in Settings.
  */
-export function starterPlan(programId: string, from: string): PlanItem[] {
+export function starterPlan(programId: string, from: string, breaks: { start: string; end: string }[] = []): PlanItem[] {
   const program = PROGRAMS.find((p) => p.id === programId) ?? PROGRAMS[0];
   const thisMon = weekStart(from);
   const dow = Math.round((Date.parse(from) - Date.parse(thisMon)) / 86_400_000);
   const mon = dow >= 3 ? addDays(thisMon, 7) : thisMon;
-  const end = addDays(mon, 27);
   const at = new Date().toISOString();
   const base = { owner: "me" as const, status: "todo" as const, results: "", updatedAt: at, updatedBy: "app" };
-  const week = (w: number) => (w === 1 ? "Week 1 · test days" : w === 4 ? "Week 4 · easier week" : `Week ${w} · build`);
+
+  // Lay the four steps over the weeks, skipping break weeks.
+  const plan: { mon: string; job: StarterWeek }[] = [];
+  const steps: StarterWeek[] = ["evaluate", "test", "build", "easier"];
+  for (let w = 0; steps.length && w < 12; w++) {
+    const wMon = addDays(mon, w * 7);
+    const inBreak = breaks.some((b) => b.start <= addDays(wMon, 6) && b.end >= wMon);
+    plan.push({ mon: wMon, job: inBreak ? "break" : steps.shift()! });
+  }
+  const end = addDays(plan[plan.length - 1].mon, 6);
+  const label: Record<StarterWeek, string> = {
+    evaluate: "Foundation check week",
+    test: "Test days",
+    build: "Build",
+    easier: "Easier week",
+    break: "Break · easy movement",
+  };
+  const n = (job: StarterWeek) => plan.findIndex((p) => p.job === job) + 1;
+  const strengthDays = (["legs", "pull", "push"] as const).map((k) => program.layout[k]).filter((d): d is number => d != null);
+  const screenDay = strengthDays.length ? Math.min(...strengthDays) : 0;
   const out: PlanItem[] = [
-    { ...base, id: "s0", kind: "phase", area: "Plan", title: "Starter block · 4 weeks", start: mon, end, detail: "Week 1 is test days: a max test on each lift to set your numbers. Weeks 2–3 build, week 4 eases off. Ask Claude to build the next block from your logs." },
+    {
+      ...base, id: "s0", kind: "phase", area: "Plan", title: `Starter block · ${plan.length} weeks`, start: mon, end,
+      detail: `Week ${n("evaluate")} is the foundation check: it decides where each area starts. Week ${n("test")} is test days, a max test on each lift to set your numbers. Week ${n("build")} builds and week ${n("easier")} eases off.${plan.some((p) => p.job === "break") ? " Break weeks are easy movement only." : ""} Ask Claude to build the next block from your logs.`,
+    },
   ];
-  // Week 1 is a max test; weeks 2–4 are working sets the app builds from that test. Say which, not "test or work".
   const strength: Record<"legs" | "pull" | "push", { title: string; exercises: string[]; detail: string }> = {
     legs: { title: "Legs", exercises: ["squats"], detail: "Squats. Warm up 5 min first; rest 3–4 min between sets." },
     pull: { title: "Pull", exercises: ["pullups"], detail: "Pull-ups (band-assisted or negatives if needed). Rest 3–4 min." },
     push: { title: "Push", exercises: ["pushups", "dips"], detail: "Push-ups, then dips once you can do 4 × 15 push-ups. Rest 3–4 min." },
   };
-  const runMin = [20, 25, 30, 20];
-  const longMi = [2, 2.5, 3, 2.5];
-  for (let w = 1; w <= 4; w++) {
-    const wMon = addDays(mon, (w - 1) * 7);
+  const runMin: Record<StarterWeek, number> = { evaluate: 20, test: 20, build: 30, easier: 20, break: 20 };
+  const longMi: Record<StarterWeek, number> = { evaluate: 2, test: 2, build: 3, easier: 2.5, break: 2 };
+  plan.forEach(({ mon: wMon, job }, idx) => {
+    const w = idx + 1;
+    const head = `Week ${w} · ${label[job].toLowerCase()}`;
+    if (job === "evaluate") {
+      // The screen sits on the first strength day of the week; the rest is easy movement.
+      const d = addDays(wMon, screenDay);
+      out.push({ ...base, id: `s0w${w}screen`, kind: "session", area: "Mobility", title: "Foundation screen", start: d, end: d, detail: `${head}. About 30 minutes: pain map, then 13 checks scored 0, 1 or 3. Today → Your ladder → Start true.` });
+    }
     for (const key of LAYOUT_KEYS) {
       const day = program.layout[key];
       if (day == null) continue;
       const date = addDays(wMon, day);
       const id = `s0w${w}${key}`;
       if (key === "run") {
-        out.push({ ...base, id, kind: "session", area: "Run", title: `Easy run ${runMin[w - 1]} min`, start: date, end: date, detail: `${week(w)}. Conversational pace; walk breaks are fine.` });
+        out.push({ ...base, id, kind: "session", area: "Run", title: `Easy run ${runMin[job]} min${job === "break" ? " (break)" : ""}`, start: date, end: date, detail: `${head}. Conversational pace; walk breaks are fine.` });
       } else if (key === "long") {
-        out.push({ ...base, id, kind: "session", area: "Run", title: `Long run ${longMi[w - 1]} mi easy`, start: date, end: date, detail: `${week(w)}. Time on your feet, not speed.` });
+        out.push({ ...base, id, kind: "session", area: "Run", title: `Long run ${longMi[job]} mi easy${job === "break" ? " (break)" : ""}`, start: date, end: date, detail: `${head}. Time on your feet, not speed.` });
+      } else if (job === "evaluate" || job === "break") {
+        // No loaded strength before the screen, and none in a break: easy movement keeps the habit.
+        if (job === "evaluate" && day === screenDay) continue;
+        out.push({ ...base, id, kind: "session", area: "Mobility", title: job === "break" ? "Easy movement (break)" : "Easy movement", start: date, end: date, detail: `${head}. 20 minutes of walking and the mobility you like; nothing loaded.` });
       } else {
         const s = strength[key];
         out.push({
@@ -178,11 +219,11 @@ export function starterPlan(programId: string, from: string): PlanItem[] {
           id,
           kind: "session",
           area: "Strength",
-          title: w === 1 ? `${s.title} · test day` : s.title,
+          title: job === "test" ? `${s.title} · test day` : s.title,
           start: date,
           end: date,
           exercises: s.exercises,
-          detail: `${week(w)}. ${w === 1 ? "One all-out set per lift to find your numbers. " : w === 4 ? "Working sets, a little easier. " : "Working sets built from your Week 1 test. "}${s.detail}`,
+          detail: `${head}. ${job === "test" ? "One all-out set per lift to find your numbers, once the foundation check is saved. " : job === "easier" ? "Working sets, a little easier. " : `Working sets built from your week ${n("test")} test. `}${s.detail}`,
           steps: [
             { id: "w1", name: "Easy jog, bike or row", section: "warmup", seconds: 300, target: "5 min" },
             { id: "w2", name: "Dynamic stretches for the muscles you'll train", section: "warmup", target: "3 rounds" },
@@ -193,6 +234,6 @@ export function starterPlan(programId: string, from: string): PlanItem[] {
     }
     const sun = addDays(wMon, 6);
     out.push({ ...base, id: `s0w${w}sun`, kind: "session", area: "Review", title: "Weekly check-in", start: sun, end: sun, detail: "Look at the week on Today and answer the check-in." });
-  }
+  });
   return out;
 }

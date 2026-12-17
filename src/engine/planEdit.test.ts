@@ -87,10 +87,29 @@ describe("starter plan", () => {
     const p = starterPlan("five", "2026-12-02");
     expect(p[0]).toMatchObject({ kind: "phase", start: "2026-11-30", end: "2026-12-27" });
     const sessions = p.filter((i) => i.kind === "session");
-    expect(sessions).toHaveLength(4 * 6);
-    expect(sessions.find((i) => i.id === "s0w1legs")).toMatchObject({ start: "2026-11-30", title: "Legs · test day", exercises: ["squats"] });
-    expect(sessions.find((i) => i.id === "s0w2long")).toMatchObject({ start: "2026-12-12", title: "Long run 2.5 mi easy" });
+    // Evaluate first (page review, Dec 17): week 1 is the screen and easy movement, no strength; tests in week 2.
+    const w1 = sessions.filter((i) => i.start <= "2026-12-06");
+    expect(w1.find((i) => i.title === "Foundation screen")).toMatchObject({ start: "2026-11-30" });
+    expect(w1.filter((i) => i.area === "Strength")).toEqual([]);
+    expect(sessions.find((i) => i.id === "s0w2legs")).toMatchObject({ start: "2026-12-07", title: "Legs · test day", exercises: ["squats"] });
+    expect(sessions.filter((i) => /test day/.test(i.title)).every((i) => i.start >= "2026-12-07" && i.start <= "2026-12-13")).toBe(true);
+    expect(sessions.find((i) => i.id === "s0w3long")).toMatchObject({ start: "2026-12-19", title: "Long run 3 mi easy" });
     expect(starterPlan("three", "2026-12-04")[0].start).toBe("2026-12-07");
     expect(starterPlan("three", "2026-12-04").filter((i) => i.area === "Run")).toEqual([]);
+  });
+
+  it("a starter made Dec 17 puts no hard week in a break, and evaluates first after it", async () => {
+    const { starterPlan, planBreaks } = await import("./planEdit");
+    const { blockWeeks } = await import("./block");
+    const breakPhase = { id: "xmas", kind: "phase", area: "Plan", title: "Christmas break", start: "2026-12-21", end: "2027-01-03", status: "todo", owner: "me", detail: "", results: "" } as PlanItem;
+    const p = starterPlan("five", "2026-12-17", planBreaks([breakPhase]));
+    const sessions = p.filter((i) => i.kind === "session");
+    const inBreak = sessions.filter((i) => i.start >= "2026-12-21" && i.start <= "2027-01-03");
+    expect(inBreak.filter((i) => i.area === "Strength")).toEqual([]);
+    expect(inBreak.filter((i) => /test|screen/i.test(i.title))).toEqual([]);
+    expect(sessions.find((i) => i.start === "2026-12-25" && /test/i.test(i.title))).toBeUndefined();
+    const weeks = blockWeeks(p, "2026-12-17", false)!.weeks;
+    expect(weeks.map((w) => w.job)).toEqual(["break", "break", "evaluate", "test", "build", "build"]);
+    expect(p[0].detail).toMatch(/^Week 3 is the foundation check/);
   });
 });

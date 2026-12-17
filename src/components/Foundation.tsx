@@ -6,7 +6,7 @@ import { Confirm } from "./Confirm";
 import { formatDay } from "../engine/dates";
 import { bodyFatGoal } from "../engine/goals";
 import {
-  AREAS, AREA_LABEL, currentScreen, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems,
+  AREAS, AREA_LABEL, currentScreen, fullPainMap, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems, retestScope,
   screenTotals, type AreaResult, type Ladder, type ScreenData, type ScreenItem, type ScreenScore,
 } from "../engine/foundation";
 import "./Foundation.css";
@@ -81,12 +81,13 @@ const PAIN_STEPS = [0, 1, 2, 3, 4, 5, 6];
  * `retest` = only the items below 3 in areas at Correct (scores carry over for the rest).
  */
 export function ScreenFlow({ today, retest, onClose }: { today: string; retest?: boolean; onClose: () => void }) {
-  const { actions } = useData();
+  const { actions, state } = useData();
   const current = useLadder(today);
-  const marks = useData().state.settings.passMarks;
+  const marks = state.settings.passMarks;
   const items: ScreenItem[] = useMemo(() => (retest ? retestItems(current, marks) : screenItems(marks)), [retest, current, marks]);
   const [step, setStep] = useState(0); // 0 = pain map, 1..n = items, n+1 = results
-  const [pain, setPain] = useState<Record<string, number>>({});
+  // A retest's pain map starts from the current ratings, so what you see is what stands until you change it.
+  const [pain, setPain] = useState<Record<string, number>>(() => (retest ? fullPainMap(currentScreen(state.logs, today).pain) : {}));
   const [scores, setScores] = useState<Record<string, ScreenScore>>({});
   const [video, setVideo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,7 +107,8 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
   async function save() {
     setBusy(true);
     try {
-      const data: ScreenData = { scores, pain, ...(retest ? { retest: true } : {}) };
+      // Always the whole map: a site left at 0 clears pain an earlier screen recorded.
+      const data: ScreenData = { scores, pain: fullPainMap(pain), ...(retest ? { retest: true } : {}) };
       await actions.addLog({ date: today, kind: "screen", title: retest ? "Foundation retest" : "Foundation screen", screen: data });
       onClose();
     } finally {
@@ -116,10 +118,9 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
 
   // Preview of the ladder with this screen's answers, before saving.
   const preview = useMemo(() => {
-    const fake = { id: "preview", date: today, kind: "screen" as const, createdAt: "9999", source: "app" as const, screen: { scores, pain, retest } };
+    const fake = { id: "preview", date: today, kind: "screen" as const, createdAt: "9999", source: "app" as const, screen: { scores, pain: fullPainMap(pain), retest } };
     return { fake };
   }, [scores, pain, retest, today]);
-  const { state } = useData();
   const after = useMemo(
     () => ladder([...state.logs, preview.fake], today, { exercises: state.exercises, feetFlag: feetFlagged(state.logs, today) }),
     [state.logs, state.exercises, preview, today],
@@ -145,7 +146,7 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
         {step === 0 && (
           <>
             <p className="fd-lead">Rate each spot 0–10, at rest or in the movement that bothers it. Anything above {PAIN_OK} puts that area at Correct.</p>
-            <button className="chip" onClick={() => setPain({})}>No pain anywhere</button>
+            <button className="chip" onClick={() => setPain(fullPainMap({}))}>No pain anywhere</button>
             {PAIN_SITES.map((p) => (
               <div key={p.id} className="fd-pain" role="group" aria-label={`${p.label} pain`}>
                 <span className="fd-pain-label">{p.label}</span>
@@ -315,7 +316,7 @@ export function LadderCard({ today, onOpenPlan }: { today: string; onOpenPlan?: 
           </ul>
           <p className="muted">{headline(l)}</p>
           {!l.complete && <button onClick={() => setOpen("screen")}>Finish the screen</button>}
-          {l.complete && due && <button className="primary" onClick={() => setOpen("retest")}>Retest now · {retestItems(l).length} checks</button>}
+          {l.complete && due && <button className="primary" onClick={() => setOpen("retest")}>Retest now · {retestScope(l)}</button>}
           {l.seePt && <p className="callout caution">Pain above 3/10 on your map. If it's sharp or lasts past 2 weeks, see a physical therapist.</p>}
         </article>
       )}

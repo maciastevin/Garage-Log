@@ -6,7 +6,7 @@ import {
   areaFindings,
   retestStatus,
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, afterPainCarry, withAfterPain, type ScreenScore,
+  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, afterPainCarry, withAfterPain, fullPainMap, retestScope, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -244,5 +244,34 @@ describe("pain after a session carries to the next one (page review, Dec 17)", (
     const elbows = afterPainCarry([{ ...legsWithPain, afterPainSite: "elbows", afterPainScore: 6 }], exercises, "2026-12-18");
     const out = withAfterPain(next, elbows, exercises).blocks.filter((b): b is WorkoutLift => b.type === "lift");
     expect(out.map((b) => !!b.light)).toEqual([false, true]);
+  });
+});
+
+describe("a retest clears pain and old scores (page review, Dec 17, Start fix 1)", () => {
+  const dec1 = screen("2026-12-01", all(3), { pain: { knees: 4 } });
+
+  it("Dec 1 clean with knees 4, then a Dec 17 retest saved with No pain anywhere: hips at 3 · Build", () => {
+    const before = ladder([dec1], "2026-12-17");
+    const hips = () => (l: ReturnType<typeof ladder>) => l.areas.find((a) => a.area === "hips")!;
+    expect(hips()(before).stage).toBe(2);
+    expect(retestItems(before)).toEqual([]);
+    expect(retestScope(before)).toBe("pain map");
+    const retest = screen("2026-12-17", {}, { retest: true, pain: fullPainMap({}) });
+    const after = ladder([dec1, retest], "2026-12-17");
+    expect(hips()(after).stage).toBe(3);
+    expect(hips()(after).why).toBe("All clean, no pain");
+  });
+
+  it("the next retest is dated from the retest, not from the first screen", () => {
+    const still = screen("2026-12-17", {}, { retest: true, pain: fullPainMap({ knees: 4 }) });
+    const l = ladder([dec1, still], "2026-12-17");
+    expect(l.areas.find((a) => a.area === "hips")!.retestOn).toBe("2026-12-31");
+  });
+
+  it("the full map rates every site, unrated ones 0; the scope counts checks plus the pain map", () => {
+    expect(fullPainMap({ hips: 2 })).toMatchObject({ hips: 2, knees: 0, neck: 0, feet: 0 });
+    expect(Object.keys(fullPainMap({}))).toHaveLength(9);
+    const l = ladder([screen("2026-12-01", { ...all(3), deepsquat: 1 })], "2026-12-17");
+    expect(retestScope(l)).toBe("1 check + pain map");
   });
 });

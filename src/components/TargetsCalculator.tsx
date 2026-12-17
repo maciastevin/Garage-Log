@@ -7,6 +7,7 @@ import { useData } from "../data/store";
 import { bodyFatCheck, dailyReadings, latestAverage } from "../engine/body";
 import { addDays, formatDay, localToday, weekStart } from "../engine/dates";
 import { JOBS, PACES, measuredTdee, planTargets, type DayJob, type Pace } from "../engine/targets";
+import { bodyFatGoal } from "../engine/goals";
 import "./TargetsCalculator.css";
 
 const PACE_LABEL: Record<Pace, string> = { gentle: "Gentle", steady: "Steady", fast: "Fast" };
@@ -38,8 +39,12 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
   const [weight, setWeight] = useState(weightAvg ? String(show(weightAvg.value)) : "");
   const fatCheck = bodyFatCheck(state.logs, s.heightIn);
   const [fat, setFat] = useState(fatAvg ? String(Math.round(fatAvg.value * 10) / 10) : "");
-  const [goal, setGoal] = useState(String(saved?.goalBodyFatPct ?? s.targets?.bodyFatPct ?? 10));
+  // Page review (Dec 17), Fuel fix 1: the goal comes from Goals and races; a dated goal sets the pace by default.
+  const bfGoal = bodyFatGoal(state.goals, s.targets);
+  const [goal, setGoal] = useState(String(bfGoal?.pct ?? saved?.goalBodyFatPct ?? 10));
   const [pace, setPace] = useState<Pace>(saved?.pace ?? "steady");
+  const [byGoalDate, setByGoalDate] = useState(!!bfGoal?.date && bfGoal.date > today);
+  const byDate = byGoalDate && bfGoal?.date && bfGoal.date > today ? bfGoal.date : undefined;
   const [job, setJob] = useState<DayJob>(saved?.job ?? "desk");
   const [days, setDays] = useState(saved?.trainingDays ?? (plannedDays || 5));
   const [useLogs, setUseLogs] = useState(true);
@@ -51,7 +56,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
   const ok = wNum > 0 && fNum > 2 && fNum < 60 && gNum > 2 && gNum < 60;
   const weightLb = ok ? (kg ? wNum / KG_PER_LB : wNum) : 0;
   const plan = ok
-    ? planTargets({ weightLb, bodyFatPct: fNum, goalBodyFatPct: gNum, pace, trainingDays: days, job, today, measuredTdee: useLogs ? measured?.tdee ?? null : null })
+    ? planTargets({ weightLb, bodyFatPct: fNum, goalBodyFatPct: gNum, pace: byDate ? "steady" : pace, trainingDays: days, job, today, measuredTdee: useLogs ? measured?.tdee ?? null : null, byDate })
     : null;
 
   async function save() {
@@ -65,7 +70,7 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
         fatG: plan.fatG,
         bodyFatPct: gNum,
         weightLb: plan.goalWeightLb,
-        calc: { goalBodyFatPct: gNum, pace, job, trainingDays: days, setOn: today },
+        calc: { goalBodyFatPct: gNum, pace: byDate ? "steady" : pace, job, trainingDays: days, setOn: today },
       },
     });
     setDone(true);
@@ -114,8 +119,14 @@ export function TargetsCalculator({ onClose }: { onClose: () => void }) {
         <div className="calc-choice" role="group" aria-label="Pace">
           <span className="muted">Pace</span>
           <div className="seg">
+            {bfGoal?.date && bfGoal.date > today && (
+              <button className={byDate ? "on" : ""} aria-pressed={!!byDate} onClick={() => setByGoalDate(true)}>
+                By {formatDay(bfGoal.date, false)}
+                <small>your goal</small>
+              </button>
+            )}
             {(Object.keys(PACES) as Pace[]).map((p) => (
-              <button key={p} className={pace === p ? "on" : ""} aria-pressed={pace === p} onClick={() => setPace(p)}>
+              <button key={p} className={!byDate && pace === p ? "on" : ""} aria-pressed={!byDate && pace === p} onClick={() => { setPace(p); setByGoalDate(false); }}>
                 {PACE_LABEL[p]}
                 <small>{PACE_RATE[p]}</small>
               </button>

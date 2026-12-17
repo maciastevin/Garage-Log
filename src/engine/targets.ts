@@ -1,7 +1,7 @@
 import type { LogEntry } from "../data/model";
 import { KG_PER_LB } from "../data/model";
 import { dailyReadings, rollingAverage } from "./body";
-import { addDays, daysBetween } from "./dates";
+import { addDays, daysBetween, formatDay } from "./dates";
 
 /** Fat-loss pace as a share of bodyweight per week. */
 export const PACES = { gentle: 0.005, steady: 0.0075, fast: 0.01 } as const;
@@ -25,6 +25,8 @@ export interface TargetInput {
   today: string;
   /** Maintenance measured from logs; used instead of the formula when given. */
   measuredTdee?: number | null;
+  /** A dated body fat goal (Goals and races): when set, the pace is what reaches the goal by then (pace still caps it). */
+  byDate?: string;
 }
 
 export interface TargetPlan {
@@ -63,7 +65,11 @@ export function planTargets(i: TargetInput): TargetPlan {
   const formula = bmr * (JOBS[i.job] + PER_TRAINING_DAY * Math.min(7, Math.max(0, i.trainingDays)));
   const tdee = i.measuredTdee ?? formula;
 
-  const wantedLbPerWeek = toLoseLb > 0 ? i.weightLb * PACES[i.pace] : 0;
+  // Page review (Dec 17), Fuel fix 1: a dated goal sets the pace — just enough to arrive by the date, never more
+  // than the chosen pace (B4: about 0.5 lb a week keeps strength rising).
+  const capLbPerWeek = i.weightLb * PACES[i.pace];
+  const weeksLeft = i.byDate ? daysBetween(i.today, i.byDate) / 7 : 0;
+  const wantedLbPerWeek = toLoseLb <= 0 ? 0 : weeksLeft >= 1 ? Math.min(capLbPerWeek, toLoseLb / weeksLeft) : capLbPerWeek;
   const wantedDeficit = (wantedLbPerWeek * KCAL_PER_LB) / 7;
   const maxDeficit = Math.max(0, Math.min(tdee * 0.25, tdee - bmr));
   const deficit = Math.min(wantedDeficit, maxDeficit);
@@ -73,7 +79,9 @@ export function planTargets(i: TargetInput): TargetPlan {
   const proteinG = r5(Math.max(goalWeightLb * 1.0, leanKg * 2.3));
   const fatG = r5(i.weightLb * 0.3);
   const carbsG = Math.max(0, r5((kcal - proteinG * 4 - fatG * 9) / 4));
-  const weeks = lbPerWeek > 0 ? Math.ceil(toLoseLb / lbPerWeek) : 0;
+  // Arriving on the goal date when it set the pace (and nothing trimmed it), else whole weeks from today.
+  const onDate = !!i.byDate && weeksLeft >= 1 && toLoseLb > 0 && wantedLbPerWeek < capLbPerWeek && deficit >= wantedDeficit - 1;
+  const weeks = onDate ? Math.ceil(weeksLeft) : lbPerWeek > 0 ? Math.ceil(toLoseLb / lbPerWeek) : 0;
   return {
     leanLb: r1(leanLb),
     goalWeightLb: r1(goalWeightLb),
@@ -87,7 +95,7 @@ export function planTargets(i: TargetInput): TargetPlan {
     carbsG,
     lbPerWeek: r1(lbPerWeek),
     weeks,
-    date: weeks > 0 ? addDays(i.today, weeks * 7) : null,
+    date: onDate ? i.byDate! : weeks > 0 ? addDays(i.today, weeks * 7) : null,
     trimmed: deficit < wantedDeficit - 1,
   };
 }
@@ -150,6 +158,8 @@ export function fuelWhy(
   targets: { kcal?: number; proteinG?: number; carbsG?: number; fatG?: number; calc?: { goalBodyFatPct: number; pace: Pace; job: DayJob; trainingDays: number; setOn: string } },
   logs: LogEntry[],
   today: string,
+  /** The body fat goal from Goals and races (else the target); its date names the pace. */
+  goal?: { pct: number; date?: string } | null,
 ): string[] {
   if (!targets.kcal) return [];
   const lastOf = <T,>(a: T[]) => a[a.length - 1];
@@ -157,16 +167,18 @@ export function fuelWhy(
   const f = lastOf(rollingAverage(dailyReadings(logs, "bodyFatPct"), 7))?.value;
   const c = targets.calc;
   const out: string[] = [];
+  const goalPct = goal?.pct ?? c?.goalBodyFatPct;
+  const toward = goalPct ? `toward ${goalPct}% body fat${goal?.date ? ` by ${formatDay(goal.date, false)}` : ""}` : "";
   if (c && w && f) {
     const m = measuredTdee(logs, today);
-    const p = planTargets({ weightLb: w, bodyFatPct: f, goalBodyFatPct: c.goalBodyFatPct, pace: c.pace, trainingDays: c.trainingDays, job: c.job, today, measuredTdee: m?.tdee ?? null });
+    const p = planTargets({ weightLb: w, bodyFatPct: f, goalBodyFatPct: goalPct!, pace: c.pace, trainingDays: c.trainingDays, job: c.job, today, measuredTdee: m?.tdee ?? null, byDate: goal?.date });
     out.push(
-      `${targets.kcal.toLocaleString("en-US")} kcal: you burn about ${p.tdee.toLocaleString("en-US")} a day (${p.source === "logs" ? "measured from your meals and weigh-ins" : "estimated from your lean mass and activity"}), so about ${Math.max(0, p.tdee - targets.kcal).toLocaleString("en-US")} under that loses roughly ${p.lbPerWeek} lb a week toward ${c.goalBodyFatPct}% body fat.`,
+      `${targets.kcal.toLocaleString("en-US")} kcal: you burn about ${p.tdee.toLocaleString("en-US")} a day (${p.source === "logs" ? "measured from your meals and weigh-ins" : "estimated from your lean mass and activity"}), so about ${Math.max(0, p.tdee - targets.kcal).toLocaleString("en-US")} under that loses roughly ${p.lbPerWeek} lb a week ${toward}.`,
     );
     if (Math.abs(p.kcal - targets.kcal) >= 100) out.push(`With today's numbers the calculator would say ${p.kcal.toLocaleString("en-US")} kcal; Claude or the weekly check-in can move it.`);
     if (targets.proteinG) out.push(`Protein ${targets.proteinG} g: about 1 g per lb of your goal weight (${Math.round(p.goalWeightLb)} lb), so muscle stays while fat comes off.`);
   } else {
-    out.push(`${targets.kcal.toLocaleString("en-US")} kcal${targets.proteinG ? ` and ${targets.proteinG} g protein` : ""} were set by hand or by Claude. Work them out from your body fat goal to see the reasoning.`);
+    out.push(`${targets.kcal.toLocaleString("en-US")} kcal${targets.proteinG ? ` and ${targets.proteinG} g protein` : ""} were set by hand or by Claude${toward ? `, ${toward}` : ""}. Work them out from your body fat goal to see the reasoning.`);
   }
   if (targets.fatG || targets.carbsG) out.push(`${targets.fatG ? `Fat ${targets.fatG} g keeps hormones and joints healthy` : ""}${targets.fatG && targets.carbsG ? "; " : ""}${targets.carbsG ? `carbs ${targets.carbsG} g fill the rest and fuel training` : ""}.`);
   out.push("Food follows the goals in order: on a lighter or very sore day, eat to target rather than cutting further. Pain free and healthy come before lean.");

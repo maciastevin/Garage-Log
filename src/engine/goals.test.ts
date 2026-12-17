@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysToGo, goalLine, goalTag, raceItem, raceProblem, racesHint, upcomingRaces } from "./goals";
+import { bodyFatGoal, daysToGo, goalLine, goalTag, raceItem, raceProblem, racesHint, upcomingRaces } from "./goals";
 import { nextRace } from "./plan";
 import type { Goal, PlanItem } from "../data/model";
 
@@ -40,5 +40,12 @@ describe("goals and races", () => {
     expect(raceProblem("Spartan", "", "2026-12-16")).toBe("Pick the race date.");
     expect(raceProblem("Spartan", "2026-12-01", "2026-12-16")).toMatch(/passed/);
     expect(raceProblem("Spartan", "2027-05-15", "2026-12-16")).toBeNull();
+  });
+
+  it("one body fat goal: the active dated goal first, else the target", () => {
+    const g = [goal({ id: "a", measure: "bodyfat", target: 10 }), goal({ id: "b", measure: "bodyfat", target: 12, date: "2027-05-15" }), goal({ id: "c", measure: "bodyfat", target: 8, status: "retired" })];
+    expect(bodyFatGoal(g, { bodyFatPct: 15 } as never)).toEqual({ pct: 12, date: "2027-05-15", from: "goal" });
+    expect(bodyFatGoal([], { bodyFatPct: 15 } as never)).toEqual({ pct: 15, from: "target" });
+    expect(bodyFatGoal([], undefined)).toBeNull();
   });
 });

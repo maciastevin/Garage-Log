@@ -18,6 +18,7 @@ import { checkMeal } from "../engine/inputs";
 import { burnLine } from "../engine/recovery";
 import "./Fuel.css";
 import { fuelWhy } from "../engine/targets";
+import { bodyFatGoal } from "../engine/goals";
 
 const nowTime = () => {
   const d = new Date();
@@ -208,7 +209,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           ) : null;
         })()}
         {targets.kcal != null && (() => {
-          const why = fuelWhy(targets, state.logs, today);
+          const why = fuelWhy(targets, state.logs, today, bodyFatGoal(state.goals, state.settings.targets));
           return why.length ? (
             <details className="fuel-why">
               <summary>Why these numbers</summary>

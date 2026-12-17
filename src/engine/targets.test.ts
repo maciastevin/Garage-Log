@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
 import { addDays } from "./dates";
-import { measuredTdee, planTargets } from "./targets";
+import { fuelWhy, measuredTdee, planTargets } from "./targets";
 
 const base = { weightLb: 192, bodyFatPct: 21, goalBodyFatPct: 10, pace: "steady" as const, trainingDays: 5, job: "desk" as const, today: "2026-12-01" };
 
@@ -77,5 +77,24 @@ describe("why these numbers (Dec 2026)", () => {
     expect(lines[lines.length - 1]).toMatch(/Pain free and healthy come before lean/);
     expect(fuelWhy({ kcal: 2200 }, [], "2026-12-04")[0]).toMatch(/set by hand or by Claude/);
     expect(fuelWhy({}, logs, "2026-12-04")).toEqual([]);
+  });
+});
+
+describe("a dated body fat goal (page review, Dec 17, Fuel fix 1)", () => {
+  const base = { weightLb: 185, bodyFatPct: 16, goalBodyFatPct: 12, pace: "steady" as const, trainingDays: 5, job: "desk" as const, today: "2026-12-17" };
+  it("sets the pace that arrives by the date, never faster than the chosen pace", () => {
+    const p = planTargets({ ...base, byDate: "2027-05-15" });
+    expect(p.lbPerWeek).toBe(0.4);
+    expect(p.date).toBe("2027-05-15");
+    const undated = planTargets(base);
+    expect(undated.lbPerWeek).toBeGreaterThan(1);
+    const soon = planTargets({ ...base, byDate: "2027-01-07" });
+    expect(soon.lbPerWeek).toBe(undated.lbPerWeek);
+  });
+  it("Why names the goal and its date, set by hand or by the calculator", () => {
+    const hand = fuelWhy({ kcal: 2200, proteinG: 190 }, [], "2026-12-17", { pct: 12, date: "2027-05-15" });
+    expect(hand[0]).toContain("toward 12% body fat by May 15");
+    const noGoal = fuelWhy({ kcal: 2200 }, [], "2026-12-17", null);
+    expect(noGoal[0]).not.toContain("toward");
   });
 });

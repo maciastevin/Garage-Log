@@ -415,6 +415,9 @@ Garage Log.
   8 px `.meter-track` bar, and a mono line "12 now · goal 15 by May 15"; Done and Retire share one line. Races are
   ruled rows (name, date and days to go in mono, Remove → `Confirm compact`) with a name + date form; the next race
   sets Season's count and Today's race chip.
+- **One body fat goal (page review, Dec 17):** the Aesthetic row and Food and body show the same goal. While a
+  dated body fat goal exists, Food and body's "Body fat goal (%)" is a read-only mono line ("12% by May 15 · set in
+  Goals and races") in place of the input. Weight goals use the user's unit in the line and the Target label.
 - **Learn's next step (page review, Dec 17):** Learn has at most one amber button. Before any screen: an "Evaluate
   first" card with "Start the foundation check" (opens the screen). Once screened, each area at Correct heads its
   card with a line: area name, its own findings in mono ("Deep squat scored 1 · Knees 4/10") and "Retest due Dec 22"

@@ -208,7 +208,12 @@ export function goalProgress(goal: Goal, logs: LogEntry[], exercises: Exercise[]
   }
   if (current == null || !goal.target) return { current, pct: 0 };
   if (measure?.lowerIsBetter) {
-    const start = goal.start ?? current;
+    // Page review (Dec 17, Settings fix 1): with no reading when the goal was made, it starts from the first
+    // reading after — so the bar moves from the second weigh-in on.
+    const field = goal.measure === "bodyfat" ? "bodyFatPct" : goal.measure === "weight" ? "weightLb" : null;
+    const made = goal.createdAt?.slice(0, 10);
+    const first = field ? dailyReadings(logs, field).find((d) => !made || d.date >= made)?.value ?? null : null;
+    const start = goal.start ?? first ?? current;
     if (start <= goal.target) return { current, pct: 100 };
     return { current, pct: Math.max(0, Math.min(100, Math.round(((start - current) / (start - goal.target)) * 100))) };
   }

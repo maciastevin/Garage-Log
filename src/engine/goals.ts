@@ -4,7 +4,7 @@
  */
 import { GOAL_MEASURES } from "./plan";
 import { daysBetween, formatDay } from "./dates";
-import type { Goal, PlanItem, Targets } from "../data/model";
+import { KG_PER_LB, type Goal, type PlanItem, type Targets } from "../data/model";
 import type { Quality } from "./qualities";
 
 /** Which quality a number goal measures (same as the quality tests), or the goal it serves when it's not a quality. */
@@ -30,12 +30,20 @@ const trim = (n: number) => String(Math.round(n * 10) / 10);
  * One line under a goal's bar: "12 now · goal 15 by May 15". The measure's own unit after numbers that need one
  * ("18.4% now · goal 12%"); a manual goal shows only its numbers (never the option label "Other (I'll update it)").
  */
-export function goalLine(goal: Goal, current: number | null): string {
+export function goalLine(goal: Goal, current: number | null, weightUnit: "lb" | "kg" = "lb"): string {
   const m = GOAL_MEASURES.find((x) => x.id === goal.measure);
-  const unit = goal.measure === "manual" ? goal.unit ?? "" : m?.unit === "%" ? "%" : m?.unit === "reps" ? "" : m?.unit ? ` ${m.unit}` : "";
-  const now = current == null ? "No value yet" : `${trim(current)}${unit} now`;
+  // Weight is stored in lb (like weigh-ins) and shown in the user's unit.
+  const kg = goal.measure === "weight" && weightUnit === "kg";
+  const shown = (n: number) => (kg ? n * KG_PER_LB : n);
+  const unit = kg ? " kg" : goal.measure === "manual" ? goal.unit ?? "" : m?.unit === "%" ? "%" : m?.unit === "reps" ? "" : m?.unit ? ` ${m.unit}` : "";
+  const now = current == null ? "No value yet" : `${trim(shown(current))}${unit} now`;
   const by = goal.date ? ` by ${formatDay(goal.date, false)}` : "";
-  return `${now} · goal ${trim(goal.target)}${unit}${by}`;
+  return `${now} · goal ${trim(shown(goal.target))}${unit}${by}`;
+}
+
+/** A target as typed in the add-goal form, stored the way the goal is measured (weight in lb). */
+export function goalTargetFromInput(measure: Goal["measure"], value: number, weightUnit: "lb" | "kg"): number {
+  return measure === "weight" && weightUnit === "kg" ? Math.round((value / KG_PER_LB) * 10) / 10 : value;
 }
 
 /** Races still to come (or under way), soonest first. */

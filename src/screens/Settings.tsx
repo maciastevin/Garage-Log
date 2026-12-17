@@ -23,7 +23,7 @@ import { logsToRows, SHEET_HEADER, toCsv } from "../engine/sheet";
 import { DataCheckSection, ProblemsSection } from "../components/Health";
 import { AboutSection } from "../components/Version";
 import { Tags } from "../components/Brand";
-import { daysToGo, goalLine, goalTag, raceItem, raceProblem, racesHint, upcomingRaces } from "../engine/goals";
+import { bodyFatGoal, daysToGo, goalLine, goalTargetFromInput, goalTag, raceItem, raceProblem, racesHint, upcomingRaces } from "../engine/goals";
 import { EasyModeSheet } from "../components/Coach";
 import { easyModeLine, easyModeOn } from "../engine/readiness";
 
@@ -297,8 +297,9 @@ function GoalsSection() {
   const today = localToday();
 
   async function add() {
-    const t = parseFloat(target);
-    if (!title.trim() || !Number.isFinite(t) || t <= 0) return setErr("Name the goal and give it a target number.");
+    const typed = parseFloat(target);
+    if (!title.trim() || !Number.isFinite(typed) || typed <= 0) return setErr("Name the goal and give it a target number.");
+    const t = goalTargetFromInput(measure, typed, state.settings.weightUnit);
     const start = goalProgress({ id: "x", title, measure, target: t, status: "active" }, state.logs, state.exercises, today).current ?? undefined;
     await actions.saveGoal({ id: newId("g-"), title: title.trim(), measure, target: t, start, date: date || undefined, status: "active", createdAt: new Date().toISOString() });
     setAdding(false);
@@ -308,6 +309,8 @@ function GoalsSection() {
     setErr(null);
   }
 
+  // One body fat goal (page review, Dec 17): the dated goal from below, else the Food and body target.
+  const bfGoal = bodyFatGoal(state.goals, state.settings.targets);
   const goals = [...state.goals].sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
   return (
     <article className="card">
@@ -317,7 +320,7 @@ function GoalsSection() {
       <ol className="fd-goals">
         <li><b>Pain free</b><span className="muted">Every area at 2/10 or less</span></li>
         <li><b>Healthy</b><span className="muted">Sleep, heart and joints you can keep</span></li>
-        <li><b>Aesthetic</b><span className="muted">{state.settings.targets?.bodyFatPct ? `${state.settings.targets.bodyFatPct}% body fat, ` : ""}FFMI 20+</span></li>
+        <li><b>Aesthetic</b><span className="muted">{bfGoal ? `${bfGoal.pct}% body fat, ` : ""}FFMI 20+</span></li>
         <li><b>Strong and fast</b><span className="muted">Every quality's test rising</span></li>
       </ol>
       <p className="muted">Your number goals sit under these: one number per goal, shown on Progress. None is worth a pain flare.</p>
@@ -337,7 +340,7 @@ function GoalsSection() {
                   <div className="meter-fill" style={{ width: `${pct}%` }} />
                 </div>
               )}
-              <p className="mono muted goal-line">{goalLine(g, current)}{g.status !== "active" ? ` · ${g.status}` : ""}</p>
+              <p className="mono muted goal-line">{goalLine(g, current, state.settings.weightUnit)}{g.status !== "active" ? ` · ${g.status}` : ""}</p>
               {g.status === "active" ? (
                 <div className="goal-actions">
                   {g.measure === "manual" && (
@@ -376,7 +379,7 @@ function GoalsSection() {
             </select>
           </label>
           <label className="set">
-            <span>Target</span>
+            <span>{measure === "weight" ? `Target (${state.settings.weightUnit})` : "Target"}</span>
             <input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
           </label>
           <label className="set">
@@ -420,6 +423,9 @@ function TargetsSection() {
   );
 
   const [calc, setCalc] = useState(false);
+  // A body fat goal in Goals and races is the one goal; this field then shows it instead of a second number.
+  const bf = bodyFatGoal(state.goals, t);
+  const bfFromGoal = bf?.from === "goal" ? bf : null;
   return (
     <article className="card">
       <h2>Targets</h2>
@@ -439,7 +445,14 @@ function TargetsSection() {
         {field("Carbs (g) / day", "carbsG", t.carbsG)}
         {field("Fat (g) / day", "fatG", t.fatG)}
         {field("Photos every (days)", "photoEveryDays", t.photoEveryDays ?? 14)}
-        {field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)}
+        {bfFromGoal ? (
+          <div className="set">
+            <span>Body fat goal (%)</span>
+            <p className="mono bf-from-goal">{bfFromGoal.pct}%{bfFromGoal.date ? ` by ${formatDay(bfFromGoal.date, false)}` : ""} · set in Goals and races</p>
+          </div>
+        ) : (
+          field("Body fat goal (%)", "bodyFatPct", t.bodyFatPct)
+        )}
         {field(`Weight goal (${s.weightUnit})`, "weightLb", toUnit(t.weightLb), fromUnit)}
       </div>
     </article>

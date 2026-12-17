@@ -4,6 +4,7 @@ import { DialogKeys } from "./DialogKeys";
 import { CloseIcon } from "./Icons";
 import { Confirm } from "./Confirm";
 import { formatDay } from "../engine/dates";
+import { bodyFatGoal } from "../engine/goals";
 import {
   AREAS, AREA_LABEL, currentScreen, trainingPain, screenItems, PAIN_OK, PAIN_SITES, SCORE_TEXT, STAGE_LABEL, feetFlagged, ladder, retestItems,
   screenTotals, type AreaResult, type Ladder, type ScreenData, type ScreenItem, type ScreenScore,
@@ -33,7 +34,7 @@ const GOALS = [
 /** A1: why the screen comes first, the goals in order, and the way in. */
 export function StartTrue({ onStart, onClose }: { onStart: () => void; onClose: () => void }) {
   const { state } = useData();
-  const bf = state.settings.targets?.bodyFatPct;
+  const bf = bodyFatGoal(state.goals, state.settings.targets)?.pct;
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="st-h">
       <DialogKeys onClose={onClose} />

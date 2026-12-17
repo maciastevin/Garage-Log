@@ -8,7 +8,7 @@
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
 import type { Workout, WorkoutLift, WorkoutStepEntry } from "./workout";
-import { addDays } from "./dates";
+import { addDays, formatDay } from "./dates";
 
 export type ScreenScore = 0 | 1 | 3;
 export type BodyArea = "upper" | "hips" | "ankles";
@@ -464,4 +464,20 @@ export function postureLinks(findings: { key: string; label: string; severity: "
     out.push({ area, label: a.label, stage: a.stage, findings: fs.map((f) => f.label), line, retestOn: a.retestOn });
   }
   return out;
+}
+
+/**
+ * Learn's area card (page review, Dec 17, Learn fix 1): what holds an area at Correct, in the person's own results —
+ * "Deep squat scored 1 · Knees 4/10 · Feet flagged". Empty when nothing is flagged.
+ */
+export function areaFindings(a: AreaResult): string {
+  const low = a.items.filter((x) => x.score === 0 || x.score === 1).map((x) => `${x.item.name.replace(/ hold$/, "")} scored ${x.score}`);
+  const pain = a.painful.map((p) => `${p.label} ${p.value}/10`);
+  return [...low, ...pain, ...(a.feetFlag ? ["Feet flagged"] : [])].join(" · ");
+}
+
+/** An area at Correct: its retest, "Retest due Dec 22", or "Retest now" once the date has come. */
+export function retestStatus(a: AreaResult, today: string): { due: boolean; text: string } | null {
+  if (a.stage !== 2 || !a.retestOn) return null;
+  return a.retestOn <= today ? { due: true, text: "Retest now" } : { due: false, text: `Retest due ${formatDay(a.retestOn, false)}` };
 }

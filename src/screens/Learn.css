@@ -16,3 +16,14 @@
 .lesson-row-sub { font-size: var(--fs-sm); color: var(--muted); }
 .lesson-row > svg { color: var(--muted); flex: none; }
 .read-pill { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--good-bg); color: var(--good); font-size: var(--fs-xs); font-weight: 700; }
+
+/* Page review (Dec 17), Learn fix 1: one next step — start the check, or the retest that's due. */
+.learn-next { display: grid; gap: 8px; }
+.learn-next p { margin: 0; }
+.learn-area { display: grid; gap: 6px; margin-bottom: 12px; }
+.learn-area-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.learn-area-name { font-weight: 600; }
+.learn-area-head .mono { font-size: var(--fs-sm); color: var(--text-2); }
+.learn-retest { font-size: var(--fs-sm); color: var(--caution); }
+.learn-retest.due { color: var(--danger-ink); }
+.learn-area-head .primary { min-height: 44px; }

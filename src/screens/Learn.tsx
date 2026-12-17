@@ -10,7 +10,8 @@ import { QUALITIES, QUALITY_LABEL } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
 import "./Learn.css";
 import { AREA_LESSONS, PHILOSOPHY_SERIES } from "../data/philosophyLessons";
-import { useLadder } from "../components/Foundation";
+import { ScreenFlow, useLadder } from "../components/Foundation";
+import { areaFindings, retestStatus } from "../engine/foundation";
 
 /** Opens Learn from anywhere (menu, How links, Today's lesson). */
 export const LearnNav = createContext<(lessonId?: string) => void>(() => {});
@@ -53,6 +54,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
   const [open, setOpen] = useState<string | null>(focus ?? null);
   const read = state.settings.learn?.read ?? {};
   const ladderNow = useLadder(today);
+  const [screening, setScreening] = useState<null | "screen" | "retest">(null);
 
   const forToday = useMemo(
     () => lessonsForDay(state.lessons, state.items, today, (i) => (i.area === "Strength" ? exercisesForSession(i.title, state.exercises, i.exercises) : [])),
@@ -123,15 +125,41 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
           // The philosophy series first, then cards for areas at Correct.
           const series = PHILOSOPHY_SERIES.map((id) => state.lessons.find((l) => l.id === id)).filter((l): l is Lesson => !!l);
           const done = series.filter((l) => read[l.id]).length;
-          const mine = ladderNow.areas.filter((a) => a.stage === 2).map((a) => state.lessons.find((l) => l.id === AREA_LESSONS[a.area])).filter((l): l is Lesson => !!l);
+          const mine = ladderNow.areas
+            .filter((a) => a.stage === 2)
+            .map((a) => ({ a, l: state.lessons.find((x) => x.id === AREA_LESSONS[a.area]) }))
+            .filter((x): x is { a: typeof x.a; l: Lesson } => !!x.l);
+          // Page review (Dec 17), Learn fix 1: reading leads to one next step — the screen, or the retest that's due.
+          const firstDue = mine.find(({ a }) => retestStatus(a, today)?.due)?.a.area;
           return (
             <>
-              <h3 className="sub" style={{ marginTop: 0 }}>The philosophy · {done} of {series.length} read</h3>
+              {!ladderNow.screened && (
+                <article className="card learn-next">
+                  <p className="eyebrow">Evaluate first</p>
+                  <p>The foundation check decides where each part of you starts, so these cards can speak to your own results.</p>
+                  <button className="primary" onClick={() => setScreening("screen")}>Start the foundation check</button>
+                </article>
+              )}
+              <h3 className="sub" style={ladderNow.screened ? { marginTop: 0 } : undefined}>The philosophy · {done} of {series.length} read</h3>
               <ul className="lesson-list">{series.map(row)}</ul>
               {mine.length > 0 && (
                 <>
                   <h3 className="sub">For where you are: {ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")} at Correct</h3>
-                  {mine.map(card)}
+                  {mine.map(({ a, l }) => {
+                    const r = retestStatus(a, today);
+                    const found = areaFindings(a);
+                    return (
+                      <div key={l.id} className="learn-area">
+                        <div className="learn-area-head">
+                          <span className="learn-area-name">{a.label}</span>
+                          {found && <span className="mono">{found}</span>}
+                          {r && !(r.due && a.area === firstDue) && <span className={r.due ? "learn-retest due" : "learn-retest"}>{r.text}</span>}
+                          {r?.due && a.area === firstDue && <button className="primary" onClick={() => setScreening("retest")}>{r.text}</button>}
+                        </div>
+                        {card(l)}
+                      </div>
+                    );
+                  })}
                 </>
               )}
             </>
@@ -154,6 +182,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
         {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{list.map(row)}</ul>}
         <SuggestTopic initial={list.length === 0 ? text : ""} />
       </div>
+      {screening && <ScreenFlow today={today} retest={screening === "retest"} onClose={() => setScreening(null)} />}
     </div>
   );
 }

@@ -68,3 +68,5 @@
 
 /* "Take it easy today" on Today: a quiet start for lighter sessions (Settings → Training has the same). */
 .easy-start { align-self: flex-start; min-height: 44px; }
+.pain-scale .chip { min-width: 44px; justify-content: center; }
+.coach-q + .coach-q { margin-top: 12px; }

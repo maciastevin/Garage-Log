@@ -29,7 +29,7 @@ import { GetStarted } from "../components/GetStarted";
 import { AddExerciseSheet } from "../components/AddExercise";
 import { insertAfterLifts, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
 import { LadderCard, useLadder } from "../components/Foundation";
-import { withLadder } from "../engine/foundation";
+import { afterPainCarry, withAfterPain, withLadder } from "../engine/foundation";
 import { liftWhy } from "../engine/liftWhy";
 import { painFreeDays } from "../engine/tests";
 import { adviceForDay, applyAdvice, readinessOn, runAdvice } from "../engine/readiness";
@@ -548,7 +548,7 @@ function StrengthBlock({ item, date }: { item: PlanItem; date: string; next?: bo
   // The same workout Start workout opens (readiness and unit applied), so the card and the workout agree.
   const plan = useMemo(() => {
     const unit = state.settings.weightUnit;
-    const w = roundPlanToUnit(applyAdvice(withLadder(buildWorkout(item, exs, date, "", test), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
+    const w = roundPlanToUnit(applyAdvice(withAfterPain(withLadder(buildWorkout(item, exs, date, "", test), ladderNow, exs), afterPainCarry(state.workouts, state.exercises, date), exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), unit);
     return new Map(w.blocks.filter((b): b is WorkoutLift => b.type === "lift").map((b) => [b.exerciseId, liftLine(b, unit)]));
   }, [item, exs, date, test, state.logs, state.settings]);
   // Add an exercise before the workout: it goes into the session's plan (and into the open workout, if any).
@@ -675,7 +675,7 @@ function FreeDay({ date }: { date: string }) {
     const item: PlanItem = { id: "free", kind: "session", area: "Strength", title: "Extra strength", start: date, end: date, status: "todo", owner: "me", detail: "", results: "", exercises: picked };
     const existing = state.workouts.find((w) => w.id === workoutId(item.id, date) && w.status === "active");
     if (existing) return setOpen(existing);
-    const w = roundPlanToUnit(applyAdvice(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString()), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withAfterPain(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString()), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), afterPainCarry(state.workouts, state.exercises, date), exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }
@@ -906,7 +906,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
     if (existing && existing.status === "active") return setOpen(existing);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
-    const w = roundPlanToUnit(applyAdvice(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
+    const w = roundPlanToUnit(applyAdvice(withAfterPain(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), afterPainCarry(state.workouts, state.exercises, date), exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
     await actions.saveWorkout(w);
     setOpen(w);
   }

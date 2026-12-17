@@ -6,7 +6,7 @@ import {
   areaFindings,
   retestStatus,
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, type ScreenScore,
+  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, afterPainCarry, withAfterPain, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -199,5 +199,50 @@ describe("pass marks", () => {
     const ankles = l.areas.find((a) => a.area === "ankles")!;
     expect(ankles.stage).not.toBe(2);
     expect(retestStatus(ankles, "2026-12-17")).toBeNull();
+  });
+});
+
+describe("pain after a session carries to the next one (page review, Dec 17)", () => {
+  const ex = (id: string, movement: "legs" | "pull"): Exercise => ({ id, name: id, movement, state: { method: "two-set", weightKg: 100, incrementKg: 2.5 } });
+  const exercises = [ex("hack", "legs"), ex("row", "pull")];
+  const lift = (exerciseId: string, done = false): WorkoutLift => ({
+    type: "lift", exerciseId, name: exerciseId, kind: "work", method: "two-set", restMinutes: [3, 4], instruction: "",
+    sets: [{ tag: "warmup", weightKg: 50, done }, { tag: "work", weightKg: 100, targetReps: 5, done }],
+  });
+  const finished = (id: string, date: string, blocks: WorkoutLift[], pain?: Partial<Workout>): Workout =>
+    ({ id, itemId: id, date, title: id === "legs1" ? "Legs" : "Pull", area: "Strength", status: "finished", startedAt: `${date}T17:00:00Z`, finishedAt: `${date}T18:00:00Z`, blocks, ...pain });
+  const legsWithPain = finished("legs1", "2026-12-16", [lift("hack", true)], { afterPain: "pain", afterPainSite: "hips", afterPainScore: 5 });
+  const next: Workout = { id: "legs2", itemId: "legs2", date: "2026-12-18", title: "Legs", area: "Strength", status: "active", startedAt: "", blocks: [lift("hack"), lift("row")] };
+
+  it("Pain 5 at hips makes the next leg session open lighter with that reason", () => {
+    const carry = afterPainCarry([legsWithPain], exercises, "2026-12-18");
+    expect(carry).toHaveLength(1);
+    const out = withAfterPain(next, carry, exercises);
+    const [hack, row] = out.blocks.filter((b): b is WorkoutLift => b.type === "lift");
+    expect(hack.light?.why).toBe("Pain 5/10 at hips after Legs on Dec 16: lighter today, 3 s down, full range. Stop if it goes above 3/10.");
+    expect(hack.sets.map((s) => s.weightKg)).toEqual([0]);
+    expect(row.light).toBeUndefined();
+  });
+
+  it("3/10 or less, or no site, changes nothing", () => {
+    expect(afterPainCarry([{ ...legsWithPain, afterPainScore: 3 }], exercises, "2026-12-18")).toEqual([]);
+    expect(afterPainCarry([{ ...legsWithPain, afterPainSite: undefined }], exercises, "2026-12-18")).toEqual([]);
+    expect(afterPainCarry([{ ...legsWithPain, afterPain: "none" }], exercises, "2026-12-18")).toEqual([]);
+  });
+
+  it("stops once a later session has loaded the area, or after 14 days", () => {
+    const pull = finished("pull1", "2026-12-17", [lift("row", true)]);
+    expect(afterPainCarry([legsWithPain, pull], exercises, "2026-12-18")).toHaveLength(1);
+    const legs2 = finished("legs2", "2026-12-18", [lift("hack", true)]);
+    expect(afterPainCarry([legsWithPain, legs2], exercises, "2026-12-19")).toEqual([]);
+    expect(afterPainCarry([legsWithPain], exercises, "2026-12-31")).toEqual([]);
+  });
+
+  it("feet pain lightens leg lifts; upper pain lightens the rest", () => {
+    const feet = afterPainCarry([{ ...legsWithPain, afterPainSite: "feet" }], exercises, "2026-12-18");
+    expect(feet[0].area).toBe("ankles");
+    const elbows = afterPainCarry([{ ...legsWithPain, afterPainSite: "elbows", afterPainScore: 6 }], exercises, "2026-12-18");
+    const out = withAfterPain(next, elbows, exercises).blocks.filter((b): b is WorkoutLift => b.type === "lift");
+    expect(out.map((b) => !!b.light)).toEqual([false, true]);
   });
 });

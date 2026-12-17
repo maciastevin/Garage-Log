@@ -62,7 +62,7 @@ interface Actions {
   discardWorkout(id: string): Promise<void>;
   /** R3: how hard a finished workout felt (0–10). */
   rateWorkout(id: string, effort: number): Promise<void>;
-  painAfterWorkout(id: string, pain: "none" | "niggle" | "pain"): Promise<void>;
+  painAfterWorkout(id: string, pain: "none" | "niggle" | "pain", site?: string, score?: number): Promise<void>;
   /** Item 2: store Garmin non-run activities; link one to a workout/log or ignore it. */
   saveGarminActivities(list: GarminActivity[]): Promise<number>;
   /** Garmin sleep/HRV/resting HR/steps/calories: write days that are new or changed. `check` = the tool's per-endpoint notes. */
@@ -335,7 +335,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       saveWorkout: (w) => guard(need().set("workouts", w.id, w as unknown as Record<string, unknown>)),
       discardWorkout: (id) => guard(need().remove("workouts", id)),
       rateWorkout: (id, effort) => guard(need().merge("workouts", id, { effort })),
-      painAfterWorkout: (id, pain) => guard(need().merge("workouts", id, { afterPain: pain })),
+      painAfterWorkout: (id, pain, site, score) =>
+        guard(need().merge("workouts", id, pain === "none" ? { afterPain: pain, afterPainSite: null, afterPainScore: null } : { afterPain: pain, afterPainSite: site ?? null, afterPainScore: score ?? null })),
 
       finishWorkout: async (w) => {
         const out: { lift: string; outcome: string; bests: string[] }[] = [];

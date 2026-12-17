@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-strength-first",
+    date: "2026-12-17",
+    title: "Strength leads the day",
+    items: ["On a day with lifting and a run, Today now puts the lifting session first, with Start workout on the first screen."],
+  },
+  {
     id: "2026-12-17-starter-evaluate-first",
     date: "2026-12-17",
     title: "Starter plans evaluate first",

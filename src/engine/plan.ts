@@ -261,3 +261,16 @@ export function openingWeek(items: PlanItem[], today: string): { week: string; s
 export function nextRace(items: PlanItem[], today: string): PlanItem | null {
   return items.filter((i) => i.kind === "milestone" && i.area === "Race" && i.end >= today).sort((a, b) => a.start.localeCompare(b.start))[0] ?? null;
 }
+
+/** Within a day, the main training session leads (page review, Dec 17, Today fix 1): strength, then runs, then the rest. */
+const AREA_RANK: Record<string, number> = { Strength: 0, Run: 1, Mobility: 2, Review: 3 };
+
+/**
+ * Order of a day's sessions on Today: morning routines first (they're done first), then single-day sessions with
+ * strength ahead of runs (the hero is the session that loads), then multi-day routines; ties by title.
+ */
+export function bySessionOrder(a: PlanItem, b: PlanItem): number {
+  const group = (i: PlanItem) => (i.area === "Morning" ? 0 : i.start === i.end ? 1 : 2);
+  const rank = (i: PlanItem) => AREA_RANK[i.area] ?? 4;
+  return group(a) - group(b) || rank(a) - rank(b) || a.title.localeCompare(b.title);
+}

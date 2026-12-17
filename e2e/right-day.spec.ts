@@ -47,3 +47,26 @@ test("Logging a max test without reps doesn't save", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText(/Enter the reps you got/)).toBeVisible();
 });
+
+test("Strength leads a day with a run: Pull is the hero with Start workout on the first screen", async ({ page }) => {
+  // Page review (Dec 17), Today fix 1.
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const day = { start: "2026-12-07", end: "2026-12-07", status: "todo", owner: "me", detail: "", results: "" };
+  await seed(page, {
+    settings,
+    items: {
+      run: { id: "run", kind: "session", area: "Run", title: "Easy run 30 min", ...day },
+      pull: { id: "pull", kind: "session", area: "Strength", title: "Pull", exercises: ["hack"], ...day },
+    },
+    exercises: hack,
+  });
+  await page.goto("/");
+  await page.locator(".loading").waitFor({ state: "detached" });
+  const firstHeading = page.locator("main h2, main h3").filter({ hasText: /^(Pull|Easy run 30 min)$/ }).first();
+  await expect(firstHeading).toHaveText("Pull");
+  const start = page.getByRole("button", { name: "Start workout" }).first();
+  await expect(start).toHaveClass(/primary/);
+  const box = await start.boundingBox();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+});

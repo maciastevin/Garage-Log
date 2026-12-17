@@ -1,3 +1,4 @@
+import { bySessionOrder } from "../engine/plan";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { WhatsThis } from "../components/WhatsThis";
 import { Tags } from "../components/Brand";
@@ -45,10 +46,6 @@ export function doneOn(item: PlanItem, date: string, logs: LogEntry[]): boolean 
 }
 
 /** Morning routine first, the day's sessions next, multi-day evening/other routines last. */
-function dayOrder(i: PlanItem): number {
-  if (i.area === "Morning") return 0;
-  return i.start === i.end ? 1 : 2;
-}
 
 /**
  * The open workout lives here, not in the session card: finishing marks the session done, which swaps the
@@ -77,7 +74,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
     () =>
       state.items
         .filter((i) => i.kind === "session" && inRange(date, i.start, i.end))
-        .sort((a, b) => dayOrder(a) - dayOrder(b) || a.title.localeCompare(b.title)),
+        .sort(bySessionOrder),
     [state.items, date]
   );
   const phase = state.items.find((i) => i.kind === "phase" && inRange(date, i.start, i.end));

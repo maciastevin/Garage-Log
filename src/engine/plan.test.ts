@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Goal, LogEntry, PlanItem } from "../data/model";
 import { applyStrength, defaultExercises } from "./session";
-import { canRerun, goalProgress, moveSession, nextRace, openingWeek, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
+import { bySessionOrder, canRerun, goalProgress, moveSession, nextRace, openingWeek, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
 import type { Exercise } from "./types";
 
 const item = (p: Partial<PlanItem>): PlanItem => ({
@@ -149,5 +149,13 @@ describe("nextRace", () => {
       item({ id: "d", kind: "milestone", area: "Strength", title: "Re-test", start: "2027-01-03", end: "2027-01-03" }),
     ];
     expect(nextRace(items, "2026-12-07")?.title).toBe("Super");
+  });
+});
+
+describe("Today's order within a day (page review, Dec 17, Today fix 1)", () => {
+  const it_ = (id: string, area: string, title: string, end = "2026-12-07") => ({ id, kind: "session", area, title, start: "2026-12-07", end, status: "todo", owner: "me", detail: "", results: "" }) as PlanItem;
+  it("strength leads a day with a run; morning routines stay first, multi-day routines last", () => {
+    const day = [it_("run", "Run", "Easy run 30 min"), it_("pull", "Strength", "Pull"), it_("mob", "Mobility", "Hips"), it_("am", "Morning", "Morning routine", "2026-12-13"), it_("pm", "Mobility", "Evening routine", "2026-12-13")];
+    expect([...day].sort(bySessionOrder).map((i) => i.id)).toEqual(["am", "pull", "run", "mob", "pm"]);
   });
 });

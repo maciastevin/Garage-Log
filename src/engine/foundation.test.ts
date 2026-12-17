@@ -3,6 +3,8 @@ import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
 import type { Workout, WorkoutLift } from "./workout";
 import {
+  areaFindings,
+  retestStatus,
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
   upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, type ScreenScore,
 } from "./foundation";
@@ -184,5 +186,18 @@ describe("pass marks", () => {
     expect(items.find((i) => i.id === "lunge")!.pass).toBe(SCREEN_ITEMS.find((i) => i.id === "lunge")!.pass);
     const l = ladder([screen("2027-01-05", { ...all(3), ankle: 1 })], "2027-01-06");
     expect(retestItems(l, { ankle: { pass: "12 cm" } })[0].pass).toBe("12 cm");
+  });
+
+  it("Learn's area card names the person's own findings and the retest (page review, Dec 17)", () => {
+    const l = ladder([screen("2026-12-08", { ...all(3), overhead: 1, deepsquat: 1 }, { pain: { knees: 4 } })], "2026-12-17");
+    const hips = l.areas.find((a) => a.area === "hips")!;
+    expect(areaFindings(hips)).toBe("Deep squat scored 1 · Knees 4/10");
+    expect(retestStatus(hips, "2026-12-17")).toEqual({ due: false, text: "Retest due Dec 22" });
+    expect(retestStatus(hips, "2026-12-22")).toEqual({ due: true, text: "Retest now" });
+    const upper = l.areas.find((a) => a.area === "upper")!;
+    expect(areaFindings(upper)).toBe("Overhead reach scored 1");
+    const ankles = l.areas.find((a) => a.area === "ankles")!;
+    expect(ankles.stage).not.toBe(2);
+    expect(retestStatus(ankles, "2026-12-17")).toBeNull();
   });
 });

@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-learn-next-step",
+    date: "2026-12-17",
+    title: "Learn points to your next step",
+    items: [
+      "No foundation check yet? Learn opens with a button to start it.",
+      "Each area at Correct now shows what held it there (\"Deep squat scored 1\") and when to retest. Once the retest is due, Retest now starts it from Learn.",
+    ],
+  },
+  {
     id: "2026-12-16-goals-and-races",
     date: "2026-12-16",
     title: "Goals and races in Settings",

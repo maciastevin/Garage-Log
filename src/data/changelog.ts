@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-one-body-fat-goal",
+    date: "2026-12-17",
+    title: "One body fat goal",
+    items: [
+      "Your dated body fat goal from Goals and races now shows everywhere: the Aesthetic goal, Food and body, and Fuel. Food and body points you to it instead of keeping a second number.",
+      "Weight goals show and take your unit, so a kg goal reads in kg.",
+      "A goal set before you'd weighed in starts from your first weigh-in after, so the bar moves from the second one.",
+    ],
+  },
+  {
     id: "2026-12-17-strength-first",
     date: "2026-12-17",
     title: "Strength leads the day",

@@ -16,7 +16,7 @@ import { KG_PER_LB, KM_PER_MI, type LogEntry, type LogKind } from "../data/model
 import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
-import { screenSummary } from "../engine/foundation";
+import { afterPainLine, screenSummary } from "../engine/foundation";
 import { testSummary } from "../engine/tests";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
@@ -40,6 +40,7 @@ export default function LogHistory() {
   const [adding, setAdding] = useState(false);
   const [day, setDay] = useState<string | null>(null);
   const today = localToday();
+  const painShown = new Set<string>();
   const grid = useMemo(() => weekGrid(state.logs, state.workouts, today, 8), [state.logs, state.workouts, today]);
   const groups = useMemo(
     () => groupByDay(state.logs.filter((l) => inFilter(l.kind, filter) && (!day || l.date === day))),
@@ -106,6 +107,14 @@ export default function LogHistory() {
                 <h2 className="entry-title">{l.exerciseName ?? l.title ?? l.kind}</h2>
                 <p>{describe(l, state.settings)}</p>
                 {l.outcome && <p className="muted">{l.outcome}</p>}
+                {(() => {
+                  // The finish's "Any pain now?" shows once, on the session's first row.
+                  if (!l.workoutId || painShown.has(l.workoutId)) return null;
+                  painShown.add(l.workoutId);
+                  const w = state.workouts.find((x) => x.id === l.workoutId);
+                  const line = w && afterPainLine(w);
+                  return line ? <p className="mono warn-text after-pain">{line}</p> : null;
+                })()}
                 {l.note && <p className="note-text">{l.note}</p>}
                 {editing === l.id && <EditEntry log={l} onDone={() => setEditing(null)} />}
                 <div className="card-foot">

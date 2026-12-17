@@ -391,16 +391,21 @@ export function withLadder(w: Workout, l: Ladder, exercises: Exercise[]): Workou
     if (b.type !== "lift" || b.kind === "test" || b.light) return b;
     const area = liftArea(exercises.find((e) => e.id === b.exerciseId));
     if (stage(area) !== 2) return b;
-    // Bodyweight legs need no loaded warm-up sets.
-    const kept = b.method === "two-set" && area === "hips" ? b.sets.filter((s) => s.done || (s.tag !== "warmup" && s.tag !== "ramp")) : b.sets;
-    const sets = kept.map((s) => {
-      if (s.done || (s.tag !== "work" && s.tag !== "extra")) return s;
-      if (b.method === "two-set") return area === "hips" ? { ...s, weightKg: 0 } : s;
-      return s.targetReps != null ? { ...s, targetReps: Math.max(1, s.targetReps - 1) } : s;
-    });
-    return { ...b, sets, light: { why: GATE_WHY[area] } } as WorkoutLift;
+    return lighten(b, area, GATE_WHY[area]);
   });
   return { ...w, blocks: [...drills, ...blocks] };
+}
+
+/** A lighter day for one lift ("light", so progression never moves): bodyweight legs, one rep fewer for Bodyweight Method. */
+function lighten(b: WorkoutLift, area: BodyArea, why: string): WorkoutLift {
+  // Bodyweight legs need no loaded warm-up sets.
+  const kept = b.method === "two-set" && area === "hips" ? b.sets.filter((s) => s.done || (s.tag !== "warmup" && s.tag !== "ramp")) : b.sets;
+  const sets = kept.map((s) => {
+    if (s.done || (s.tag !== "work" && s.tag !== "extra")) return s;
+    if (b.method === "two-set") return area === "hips" ? { ...s, weightKg: 0 } : s;
+    return s.targetReps != null ? { ...s, targetReps: Math.max(1, s.targetReps - 1) } : s;
+  });
+  return { ...b, sets, light: { why } };
 }
 
 /** Pain logged during a lift (0–10). Above PAIN_STOP the lift stops and its area drops back to Correct. */
@@ -423,6 +428,78 @@ export function trainingPain(workouts: Workout[], exercises: Exercise[], since: 
     }
   }
   return out;
+}
+
+// ---------- "Any pain now?" at the finish → the next session (page review, Dec 17) ----------
+
+/** Pain after a session carries to the next one for at most this many days; longer is one for a physical therapist. */
+export const AFTER_PAIN_DAYS = 14;
+
+/** Whether a lift loads an area: legs load hips, knees and feet; everything else the upper body. */
+export function loadsArea(ex: Pick<Exercise, "movement"> | undefined, area: BodyArea): boolean {
+  return area === "upper" ? liftArea(ex) === "upper" : ex?.movement === "legs";
+}
+
+export interface AfterPain {
+  area: BodyArea;
+  site: string;
+  /** The site's label, lower case ("hips", "lower back"). */
+  where: string;
+  score: number;
+  date: string;
+  title: string;
+  /** "Pain 5/10 at hips after Legs on Dec 16: …" */
+  why: string;
+}
+
+/**
+ * Pain above PAIN_STOP given at a finish ("Any pain now?" → Niggle or Pain, where, 0–10) lightens the next session
+ * that loads that area: the newest such answer per area within AFTER_PAIN_DAYS, until a later finished workout has
+ * loaded the area. Pure; Start workout applies it with `withAfterPain`, readiness and Log show `why`.
+ */
+export function afterPainCarry(workouts: Workout[], exercises: Exercise[], today: string): AfterPain[] {
+  const from = addDays(today, -AFTER_PAIN_DAYS);
+  const done = workouts.filter((w) => w.status === "finished" && w.date <= today);
+  const at = (w: Workout) => `${w.date}|${w.finishedAt ?? w.startedAt}`;
+  const out = new Map<BodyArea, AfterPain>();
+  for (const w of [...done].sort((a, b) => at(b).localeCompare(at(a)))) {
+    if (w.date < from || (w.afterPain !== "niggle" && w.afterPain !== "pain") || (w.afterPainScore ?? 0) <= PAIN_STOP) continue;
+    const site = PAIN_SITES.find((p) => p.id === w.afterPainSite);
+    if (!site || out.has(site.area)) continue;
+    const loadedSince = done.some((x) => x.id !== w.id && at(x) > at(w) && x.blocks.some((b) => b.type === "lift" && b.sets.some((s) => s.done) && loadsArea(exercises.find((e) => e.id === b.exerciseId), site.area)));
+    if (loadedSince) continue;
+    const where = site.label.toLowerCase();
+    out.set(site.area, {
+      area: site.area,
+      site: site.id,
+      where,
+      score: w.afterPainScore!,
+      date: w.date,
+      title: w.title,
+      why: `Pain ${w.afterPainScore}/10 at ${where} after ${w.title} on ${formatDay(w.date, false)}: lighter today, 3 s down, full range. Stop if it goes above ${PAIN_STOP}/10.`,
+    });
+  }
+  return [...out.values()];
+}
+
+/** The finish answer as one Log line ("Pain after: hips 5/10 · the next session that loads it opens lighter"), or null. */
+export function afterPainLine(w: Pick<Workout, "afterPain" | "afterPainSite" | "afterPainScore">): string | null {
+  if (w.afterPain !== "niggle" && w.afterPain !== "pain") return null;
+  const site = PAIN_SITES.find((p) => p.id === w.afterPainSite)?.label.toLowerCase();
+  const head = `${w.afterPain === "pain" ? "Pain" : "Niggle"} after${site ? `: ${site}` : ""}${w.afterPainScore != null ? ` ${w.afterPainScore}/10` : ""}`;
+  return site && (w.afterPainScore ?? 0) > PAIN_STOP ? `${head} · the next session that loads it opens lighter` : head;
+}
+
+/** Lifts loading an area with pain carried from the last finish become lighter days, the same way the ladder lightens them. */
+export function withAfterPain(w: Workout, carry: AfterPain[], exercises: Exercise[]): Workout {
+  if (!carry.length) return w;
+  const blocks = w.blocks.map((b) => {
+    if (b.type !== "lift" || b.kind === "test" || b.light) return b;
+    const ex = exercises.find((e) => e.id === b.exerciseId);
+    const c = carry.find((x) => loadsArea(ex, x.area));
+    return c ? lighten(b, ex?.movement === "legs" ? "hips" : "upper", c.why) : b;
+  });
+  return { ...w, blocks };
 }
 
 // ---------- Posture findings → the ladder (F2) ----------

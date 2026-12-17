@@ -402,7 +402,8 @@ Garage Log.
 - **Stage 4, the rest:** Learn's first section is the philosophy series as `lesson-row`s, then "For where you
   are" lesson cards. Change program opens with the method ladder (rungs with a 3 px left bar: amber now, good
   passed, line ahead) and each lift's area rung in mono. The finish screen adds an "Any pain now?" chip row and a
-  "Your ladder" list. Body adds a Muscle index scale tile. Settings adds Height and "Foundation and testing".
+  "Your ladder" list. Niggle or Pain opens "Where?" (pain map site chips) and "How bad, 0–10?" (11 chips, 44 px
+  wide), then a caution callout when it carries; readiness and the Log row repeat it in `--caution` text (Dec 17). Body adds a Muscle index scale tile. Settings adds Height and "Foundation and testing".
 - **Follow-ups (Dec 11):** Today's lift rows add a `--text-2` why line under the name; Fuel's macros card ends in a
   "Why these numbers" disclosure; the shuttle test takes two time fields; posture results add a "What this changes"
   callout with each area's rung; Season opens with a 64 px day count, then blocks with a 3 px left bar in the

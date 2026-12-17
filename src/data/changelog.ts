@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-pain-after-carries",
+    date: "2026-12-17",
+    title: "Pain after a session changes the next one",
+    items: [
+      "At the finish, Niggle or Pain now asks where and how bad (0–10).",
+      "Above 3/10, the next session that loads that spot opens lighter and says why. Tomorrow's readiness and the Log show it too.",
+    ],
+  },
+  {
     id: "2026-12-17-one-body-fat-goal",
     date: "2026-12-17",
     title: "One body fat goal",

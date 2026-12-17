@@ -137,6 +137,9 @@ export interface Workout {
   effort?: number;
   /** Asked at the finish (Dec 2026): any pain now. */
   afterPain?: "none" | "niggle" | "pain";
+  /** With Niggle or Pain (page review, Dec 17): which pain map site (PAIN_SITES id) and how bad, 0–10. */
+  afterPainSite?: string;
+  afterPainScore?: number;
 }
 
 export interface GarminLink {

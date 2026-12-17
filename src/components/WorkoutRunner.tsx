@@ -10,7 +10,7 @@ import { CheckIcon, CloseIcon } from "./Icons";
 import { GarminAttach } from "./GarminAttach";
 import { EffortPicker } from "./Coach";
 import { deloadRest, painDuringLift, setOneWentBadly } from "../engine/readiness";
-import { liftPain, PAIN_STOP } from "../engine/foundation";
+import { liftPain, PAIN_SITES, PAIN_STOP } from "../engine/foundation";
 import { stallFor } from "../engine/stalls";
 import { platesPerSide, platesText } from "../engine/plates";
 import { logError } from "../lib/errors";
@@ -793,6 +793,8 @@ function FinishLadder({ w }: { w: Workout }) {
   const { state, actions } = useData();
   const l = useLadder(w.date);
   const [after, setAfter] = useState<Workout["afterPain"]>(w.afterPain);
+  const [site, setSite] = useState<string | undefined>(w.afterPainSite);
+  const [score, setScore] = useState<number | undefined>(w.afterPainScore);
   const g = upperGates(state.exercises);
   const lines: string[] = [];
   if (l.screened) {
@@ -802,10 +804,15 @@ function FinishLadder({ w }: { w: Workout }) {
     const upper = l.areas.find((a) => a.area === "upper")!;
     if (upper.stage === 3 && g.pullups != null) lines.push(`Upper body: ${g.pullups} of 15 pull-ups toward the weighted method.`);
   }
-  const pick = (v: NonNullable<Workout["afterPain"]>) => {
+  const save = (v: NonNullable<Workout["afterPain"]>, s?: string, n?: number) => {
     setAfter(v);
-    actions.painAfterWorkout(w.id, v).catch((e) => logError("pain after workout", e));
+    setSite(s);
+    setScore(n);
+    actions.painAfterWorkout(w.id, v, s, n).catch((e) => logError("pain after workout", e));
   };
+  const pick = (v: NonNullable<Workout["afterPain"]>) => (v === "none" ? save(v) : save(v, site, score));
+  const siteLabel = PAIN_SITES.find((p) => p.id === site)?.label.toLowerCase();
+  const carries = after !== "none" && site && score != null && score > PAIN_STOP;
   return (
     <article className="card">
       <div className="coach-q" role="group" aria-label="Any pain now?">
@@ -816,7 +823,28 @@ function FinishLadder({ w }: { w: Workout }) {
           ))}
         </div>
       </div>
-      {after === "pain" && <p className="callout caution">Note where it hurts in tomorrow's readiness check. Sharp pain, or pain that lasts past 2 weeks, is one for a physical therapist.</p>}
+      {(after === "niggle" || after === "pain") && (
+        <>
+          <div className="coach-q" role="group" aria-label="Where?">
+            <span className="eyebrow">Where?</span>
+            <div className="coach-chips">
+              {PAIN_SITES.map((p) => (
+                <button key={p.id} className={site === p.id ? "chip on" : "chip"} aria-pressed={site === p.id} onClick={() => save(after, p.id, score)}>{p.label}</button>
+              ))}
+            </div>
+          </div>
+          <div className="coach-q" role="group" aria-label="How bad, 0 to 10?">
+            <span className="eyebrow">How bad, 0–10?</span>
+            <div className="coach-chips pain-scale">
+              {Array.from({ length: 11 }, (_, n) => (
+                <button key={n} className={score === n ? "chip on" : "chip"} aria-pressed={score === n} aria-label={`${n} out of 10`} onClick={() => save(after, site, n)}>{n}</button>
+              ))}
+            </div>
+          </div>
+          {carries && <p className="callout caution">Pain {score}/10 at {siteLabel}: the next session that loads it opens lighter, and tomorrow's readiness shows it.</p>}
+          {after === "pain" && <p className="muted">Sharp pain, or pain that lasts past 2 weeks, is one for a physical therapist.</p>}
+        </>
+      )}
       {lines.length > 0 && (
         <>
           <p className="eyebrow">Your ladder</p>

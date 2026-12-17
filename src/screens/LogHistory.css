@@ -42,3 +42,4 @@
 .entry-card .entry-title + p { color: var(--text-2); font-size: var(--fs-body-sm); margin-top: 2px; }
 .entry-card .card-foot { margin-top: 2px; }
 .day-summary-row { border-style: solid; background: var(--surface); }
+.warn-text.after-pain { color: var(--caution); }

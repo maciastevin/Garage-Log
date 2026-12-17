@@ -7,6 +7,7 @@ import { BENCHMARKS, benchmarkResults, clockText, parseClock } from "../engine/b
 import { bodyFatCheck } from "../engine/body";
 import { checkinDue, weeklyCheckIn } from "../engine/checkin";
 import { addDays, formatDay } from "../engine/dates";
+import { afterPainCarry } from "../engine/foundation";
 import { latestIfThen, weekOnPlan, weekTally } from "../engine/habit";
 import { loadCheck } from "../engine/load";
 import { useLadder } from "./Foundation";
@@ -53,6 +54,11 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
   const saved = readinessOn(state.logs, date);
   // Garmin sleep/HRV/resting HR, when the connector sends them: prefills sleep and adds a line.
   const garmin = recoveryNote(state.recovery, date);
+  // Pain given at the last finish (page review, Dec 17): the next session that loads it opens lighter.
+  const carried = afterPainCarry(state.workouts, state.exercises, date).map(
+    (c) => `Pain ${c.score}/10 at ${c.where} after ${c.title} on ${formatDay(c.date, false)}: the next session that loads it opens lighter.`,
+  );
+  const carriedLines = carried.map((x) => <p key={x} className="coach-why warn-text after-pain">{x}</p>);
   const [r, setR] = useState<Partial<Readiness>>({ pain: "none", sleepH: sleepChip(garmin?.day.sleepH) });
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,6 +77,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
         <h3 className="coach-title">{a.headline}</h3>
         {a.reasons.map((x) => <p key={x} className="coach-why">{x}</p>)}
         {garmin && <GarminLine note={garmin} />}
+        {carriedLines}
         {(() => {
           const p = painPattern(state.logs, date);
           return p ? <p className="coach-why warn-text">{p}</p> : null;
@@ -107,6 +114,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
           <p className="eyebrow">Readiness · <span className="unit">20 s</span></p>
           <p className="coach-why">{FOCUS_LINE[focus]}</p>
           {garmin && <p className="mono muted garmin-mini">{garmin.line}</p>}
+          {carriedLines}
           <WhatsThis term="readiness" />
         </div>
         <button onClick={() => setOpen(true)}>Rate readiness</button>
@@ -119,6 +127,7 @@ export function ReadinessCard({ date, focus = "weights" }: { date: string; focus
       <p className="eyebrow">Readiness</p>
       <h3 className="coach-title">How are you today?</h3>
       {garmin && <GarminLine note={garmin} />}
+      {carriedLines}
       <Chips label={garmin?.day.sleepH != null && r.sleepH === sleepChip(garmin.day.sleepH) ? "Sleep · filled from Garmin" : "Sleep"} options={SLEEP} value={r.sleepH} onPick={(v) => setR({ ...r, sleepH: v })} />
       <Chips label="Energy" options={FEEL} value={r.feel} onPick={(v) => setR({ ...r, feel: v })} />
       <Chips label="Soreness" options={SORE} value={r.sore} onPick={(v) => setR({ ...r, sore: v })} />

@@ -11,7 +11,7 @@ import { QUALITIES, type Quality } from "./qualities";
 import type { Exercise } from "./types";
 import type { BodyArea, Ladder } from "./foundation";
 import { dailyReadings, latestAverage } from "./body";
-import { addDays } from "./dates";
+import { addDays, formatDay } from "./dates";
 
 export type TestUnit = "reps" | "seconds" | "time" | "m" | "score" | "ffmi";
 
@@ -277,10 +277,36 @@ export function strengthFromExercises(r: TestResult, exercises: Exercise[]): Tes
 }
 
 /** One line for the result in Log. */
-export function testSummary(l: LogEntry): string | null {
+/**
+ * A quality test's Log row (page review, Dec 17, Log fix 1): the result, then whether it counts under the testing
+ * rules (`countResults`, the same call Progress uses) and the change since the last counted result:
+ * "12 pull-ups · not counted: rested and same warm-up weren't ticked", "10 pull-ups · first test", "12 pull-ups · +2 since Nov 6".
+ */
+export function testLogLine(logs: LogEntry[], l: LogEntry): string | null {
+  const t = testById(l.benchmarkId ?? "");
+  const head = testSummary(l, false);
+  if (!t || !head) return null;
+  const all = testLogs(logs, t.id, "9999-12-31");
+  const i = all.findIndex((x) => x.id === l.id);
+  if (i < 0) return head;
+  const { history } = countResults(all.map((x) => ({ date: x.date, value: x.value!, conditions: x.test?.conditions })), t.better);
+  const me = history[i];
+  if (!me.counted) {
+    const clean = !l.test?.conditions || COUNT_CONDITIONS.every((c) => l.test!.conditions!.includes(c));
+    return `${head} · ${clean ? "not counted: more than 10% down, retest on a better day" : "not counted: rested and same warm-up weren't ticked"}`;
+  }
+  const prev = history.slice(0, i).reverse().find((h) => h.counted);
+  if (!prev) return `${head} · first test`;
+  const diff = Math.round((me.value - prev.value) * 100) / 100;
+  if (diff === 0) return `${head} · same as ${formatDay(prev.date, false)}`;
+  const unit = t.unit === "seconds" ? " s" : t.unit === "m" ? " m" : "";
+  return `${head} · ${diff > 0 ? "+" : "−"}${Math.abs(diff)}${unit} since ${formatDay(prev.date, false)}`;
+}
+
+export function testSummary(l: LogEntry, named = true): string | null {
   const t = testById(l.benchmarkId ?? "");
   if (!t || l.value == null) return null;
   const note = t.id === "t-allout-60" && l.test?.hrEnd && l.test?.hr1 ? ` · HR −${l.test.hrEnd - l.test.hr1} at 1 min` : "";
   const extra = t.id === "t-cooper" ? ` · ${Math.round(l.value)} m` : "";
-  return `${t.name}: ${fmt(t, l.value)}${extra}${note}`;
+  return `${named ? `${t.name}: ` : ""}${fmt(t, l.value)}${extra}${note}`;
 }

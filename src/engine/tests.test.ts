@@ -80,3 +80,44 @@ describe("quality tests", () => {
     expect(sideGap({ conditions: [], left: 5.3 })).toBeNull();
   });
 });
+
+describe("testing rules on the headline (page review, Dec 17, Progress fix 1)", () => {
+  const lsit = QUALITY_TESTS.find((t) => t.id === "t-lsit")!;
+  const log = (date: string, value: number, conditions?: string[]): LogEntry => ({
+    id: `b-${date}`, date, kind: "benchmark", createdAt: `${date}T08:00:00Z`, source: "app", benchmarkId: "t-lsit", value,
+    ...(conditions ? { test: { conditions } } : {}),
+  }) as LogEntry;
+  const ok = ["rested", "warmup", "clean"];
+
+  it("a result without rested and warm-up ticked is logged with a mark; the last counted result stays", () => {
+    const r = testResult(lsit, { logs: [log("2026-11-09", 14, ok), log("2026-12-08", 9, [])], today: "2026-12-17" });
+    expect(r.value).toBe(14);
+    expect(r.text).toBe("14 s");
+    expect(r.history.map((h) => h.counted)).toEqual([true, false]);
+    expect(r.retest).toBe("Not counted: rested and same warm-up weren't ticked. Retest on a better day.");
+  });
+
+  it("a counted drop over 10% waits for a retest, and counts once a second result confirms it", () => {
+    const once = testResult(lsit, { logs: [log("2026-11-09", 14, ok), log("2026-12-08", 11, ok)], today: "2026-12-17" });
+    expect(once.value).toBe(14);
+    expect(once.retest).toBe("More than 10% down: retest on a better day before it counts.");
+    const twice = testResult(lsit, { logs: [log("2026-11-09", 14, ok), log("2026-12-08", 11, ok), log("2026-12-15", 11.5, ok)], today: "2026-12-17" });
+    expect(twice.value).toBe(11.5);
+    expect(twice.retest).toBeNull();
+    const small = testResult(lsit, { logs: [log("2026-11-09", 14, ok), log("2026-12-08", 13, ok)], today: "2026-12-17" });
+    expect(small.value).toBe(13);
+    expect(small.change).toBe(-1);
+  });
+
+  it("a first result with nothing ticked still shows, marked", () => {
+    const r = testResult(lsit, { logs: [log("2026-12-08", 9, [])], today: "2026-12-17" });
+    expect(r.value).toBe(9);
+    expect(r.retest).toBe("Not counted: rested and same warm-up weren't ticked.");
+  });
+
+  it("results saved before conditions existed still count", () => {
+    const r = testResult(lsit, { logs: [log("2026-11-09", 12), log("2026-12-08", 15)], today: "2026-12-17" });
+    expect(r.value).toBe(15);
+    expect(r.retest).toBeNull();
+  });
+});

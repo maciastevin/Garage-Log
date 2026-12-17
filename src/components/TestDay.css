@@ -37,3 +37,6 @@
 }
 .td-hr { display: grid; gap: 8px; }
 .td-hr label { display: grid; gap: 4px; }
+
+/* Testing rules (page review, Dec 17): a result that didn't count says why, under its row. */
+.td-note { grid-column: 2 / 4; color: var(--caution); font-size: var(--fs-sm); }

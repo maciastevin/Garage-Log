@@ -51,6 +51,7 @@ export function TenQualitiesCard({ today }: { today: string }) {
               <span className="td-val">{r.text || "–"}</span>
               <span className="td-target">{r.targetLine}</span>
               <span className={`td-change${r.change != null && r.change > 0 ? " up" : r.change != null && r.change < 0 ? " down" : ""}`}>{changeText(r)}</span>
+              {r.retest && <span className="td-note">{r.retest}</span>}
             </button>
           </li>
         ))}
@@ -84,6 +85,7 @@ function QualityDetail({ id, today, onClose, onTest }: { id: string; today: stri
           <span className="td-big">{r.text || "–"}</span>
           {r.targetLine && <span className="muted">{r.targetLine}{r.metTarget ? " · reached" : ""}</span>}
         </div>
+        {r.retest && <p className="callout caution">{r.retest}</p>}
         <p>{r.test.how}</p>
         {dips && <p className="muted">Dips: {dips.text || "not tested yet"} · goal 20</p>}
         {(() => {
@@ -105,7 +107,7 @@ function QualityDetail({ id, today, onClose, onTest }: { id: string; today: stri
             <p className="eyebrow">History</p>
             <ul className="td-history">
               {[...r.history].reverse().map((h) => (
-                <li key={h.date + h.value}><span>{formatDay(h.date, false)}</span><span className="mono">{h.value}{h.note ? ` · ${h.note}` : ""}</span></li>
+                <li key={h.date + h.value}><span>{formatDay(h.date, false)}</span><span className="mono">{h.value}{h.note ? ` · ${h.note}` : ""}{h.counted === false ? " · not counted" : ""}</span></li>
               ))}
             </ul>
           </>

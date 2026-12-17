@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-test-rules",
+    date: "2026-12-17",
+    title: "Test results follow the testing rules",
+    items: [
+      "A test result counts when you tick Rested and Same warm-up. Otherwise it's kept in the history as not counted, and your last counted result stays on Progress.",
+      "A result more than 10% down asks for a retest on a better day before it replaces your number.",
+    ],
+  },
+  {
     id: "2026-12-17-fuel-goal",
     date: "2026-12-17",
     title: "Fuel works toward your body fat goal",

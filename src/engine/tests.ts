@@ -113,7 +113,54 @@ export interface TestResult {
   targetLine: string;
   /** null = no target. */
   metTarget: boolean | null;
-  history: { date: string; value: number; note?: string }[];
+  /** `counted: false` = logged but not counted (conditions not met, or an unconfirmed drop). */
+  history: { date: string; value: number; note?: string; counted?: boolean }[];
+  /** Set when the newest result didn't become the headline: why, and what to do. */
+  retest: string | null;
+}
+
+/** A result counts toward the headline only when the area was rested and warmed up the same (testing rules). */
+export const COUNT_CONDITIONS = ["rested", "warmup"] as const;
+/** A drop bigger than this share is retested once before it replaces the headline. */
+export const DROP_SHARE = 0.1;
+
+/**
+ * Testing rules on the headline (page review, Dec 17, Progress fix 1; Training Philosophy: same conditions, retest
+ * once before reacting to a drop over 10%). Results logged without "rested" and "same warm-up" are kept with a mark
+ * and the previous counted result stays the headline. A counted result more than 10% worse than the headline waits
+ * for one more counted result that confirms it. Results saved before conditions existed (no test data) count.
+ */
+export function countResults(
+  history: { date: string; value: number; note?: string; conditions?: string[] }[],
+  better: "higher" | "lower",
+): { history: { date: string; value: number; note?: string; counted: boolean }[]; retest: string | null } {
+  const out: { date: string; value: number; note?: string; counted: boolean }[] = [];
+  let head: number | null = null;
+  let pendingDrop = false;
+  let retest: string | null = null;
+  const worseBy = (v: number, h: number) => (better === "higher" ? (h - v) / h : (v - h) / h);
+  for (const h of history) {
+    const clean = !h.conditions || COUNT_CONDITIONS.every((c) => h.conditions!.includes(c));
+    const drop = head != null && head > 0 && worseBy(h.value, head) > DROP_SHARE;
+    let counted = clean;
+    if (clean && drop && !pendingDrop) {
+      counted = false;
+      pendingDrop = true;
+    } else if (clean) {
+      pendingDrop = false;
+    }
+    if (counted) head = h.value;
+    out.push({ date: h.date, value: h.value, note: h.note, counted });
+  }
+  const last = out[out.length - 1];
+  if (last && !last.counted) {
+    const h0 = history[history.length - 1];
+    const clean = !h0.conditions || COUNT_CONDITIONS.every((c) => h0.conditions!.includes(c));
+    retest = !clean
+      ? `Not counted: rested and same warm-up weren't ticked.${head != null && worseBy(last.value, head) > DROP_SHARE ? " Retest on a better day." : ""}`
+      : "More than 10% down: retest on a better day before it counts.";
+  }
+  return { history: out, retest };
 }
 
 function fmt(t: QualityTest, v: number): string {
@@ -148,7 +195,7 @@ function testLogs(logs: LogEntry[], id: string, today: string): LogEntry[] {
 }
 
 export function testResult(t: QualityTest, m: MeasureInput): TestResult {
-  let history: { date: string; value: number; note?: string }[];
+  let history: { date: string; value: number; note?: string; conditions?: string[]; counted?: boolean }[];
   if (t.id === "t-mobility") {
     // Mobility comes from screens: the mobility checks' running total after each screen.
     history = m.ladder && m.ladder.screened ? [{ date: m.ladder.lastOn!, value: m.ladder.totals.mobility }] : [];
@@ -162,11 +209,16 @@ export function testResult(t: QualityTest, m: MeasureInput): TestResult {
       const d = l.test;
       const g = t.id === "t-shuttle-5105" ? sideGap(d) : null;
       const note = t.id === "t-allout-60" && d?.hrEnd && d?.hr1 ? `HR −${d.hrEnd - d.hr1} at 1 min` : g ? `L ${g.left} s · R ${g.right} s` : undefined;
-      return { date: l.date, value: l.value!, note };
+      return { date: l.date, value: l.value!, note, conditions: d?.conditions };
     });
   }
-  const last = history[history.length - 1];
-  const prev = history.length >= 2 ? history[history.length - 2] : null;
+  const counted = countResults(history, t.better);
+  history = counted.history;
+  // With nothing counted yet, the newest result still shows (marked by `retest`) rather than an empty row.
+  const counts = history.filter((h) => h.counted !== false);
+  const kept = counts.length ? counts : history.slice(-1);
+  const last = kept[kept.length - 1];
+  const prev = kept.length >= 2 ? kept[kept.length - 2] : null;
   const value = last?.value ?? null;
   const change = value != null && prev ? Math.round((t.better === "higher" ? value - prev.value : prev.value - value) * 100) / 100 : null;
 
@@ -185,7 +237,7 @@ export function testResult(t: QualityTest, m: MeasureInput): TestResult {
     metTarget = t.better === "higher" ? value >= t.target : value <= t.target;
   }
   const text = value == null ? "" : `${fmt(t, value)}${last?.note ? ` · ${last.note}` : ""}`;
-  return { test: t, value, date: last?.date ?? null, previous: prev?.value ?? null, change, text, targetLine, metTarget, history };
+  return { test: t, value, date: last?.date ?? null, previous: prev?.value ?? null, change, text, targetLine, metTarget, history, retest: counted.retest };
 }
 
 /** One result per quality for Progress: strength shows pull-ups (dips sit in its detail). */

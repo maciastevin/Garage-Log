@@ -6,7 +6,7 @@ test("Progress shows the ten qualities as test results; a test day result saves 
   const s = { app: { ...settings.app, heightIn: 71, targets: { ...settings.app.targets, bodyFatPct: 10 } } };
   const logs = {
     w1: { id: "w1", date: "2026-12-05", kind: "weigh-in", weightLb: 185, bodyFatPct: 15, createdAt: "2026-12-05T13:00:00Z", source: "app" },
-    p1: { id: "p1", date: "2026-11-02", kind: "benchmark", benchmarkId: "t-pushups", value: 22, createdAt: "2026-11-02T13:00:00Z", source: "app", test: { conditions: [] } },
+    p1: { id: "p1", date: "2026-11-02", kind: "benchmark", benchmarkId: "t-pushups", value: 22, createdAt: "2026-11-02T13:00:00Z", source: "app", test: { conditions: ["rested", "warmup"] } },
   };
   await seed(page, { settings: s, logs });
   await page.goto("/");
@@ -29,6 +29,8 @@ test("Progress shows the ten qualities as test results; a test day result saves 
   await page.getByRole("group", { name: "Test day" }).getByRole("button", { name: "Day 2" }).click();
   await page.getByRole("button", { name: /Push-ups nonstop/ }).click();
   await expect(page.getByText(/last test: 22 push-ups/)).toBeVisible();
+  // Counts toward the headline only when rested and warmed up the same (testing rules, Dec 17).
+  await page.getByLabel("Rested 48 h for this area (72 h for legs)").check();
   await page.getByLabel("Same warm-up as last test").check();
   await page.getByRole("textbox", { name: "Push-ups nonstop" }).fill("27");
   await page.getByRole("button", { name: "More" }).click();

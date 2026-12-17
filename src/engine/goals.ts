@@ -4,7 +4,7 @@
  */
 import { GOAL_MEASURES } from "./plan";
 import { daysBetween, formatDay } from "./dates";
-import type { Goal, PlanItem } from "../data/model";
+import type { Goal, PlanItem, Targets } from "../data/model";
 import type { Quality } from "./qualities";
 
 /** Which quality a number goal measures (same as the quality tests), or the goal it serves when it's not a quality. */
@@ -66,4 +66,16 @@ export function raceProblem(title: string, date: string, today: string): string 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Pick the race date.";
   if (date < today) return "That date has passed. Pick the next race day.";
   return null;
+}
+
+/**
+ * The one body fat goal (page review, Dec 17): the active "Body fat" number goal from Goals and races (soonest
+ * date first), else the body fat target. Fuel's calculator and Why read it.
+ */
+export function bodyFatGoal(goals: Goal[], targets?: Targets): { pct: number; date?: string; from: "goal" | "target" } | null {
+  const g = goals
+    .filter((x) => x.status === "active" && x.measure === "bodyfat" && x.target > 0)
+    .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"))[0];
+  if (g) return { pct: g.target, date: g.date, from: "goal" };
+  return targets?.bodyFatPct ? { pct: targets.bodyFatPct, from: "target" } : null;
 }

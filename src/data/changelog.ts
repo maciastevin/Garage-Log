@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-fuel-goal",
+    date: "2026-12-17",
+    title: "Fuel works toward your body fat goal",
+    items: [
+      "Fuel's Why these numbers now names your body fat goal from Goals and races, with its date.",
+      "Work out my targets starts from that goal. If it has a date, the pace defaults to By <date>: just enough each week to get there, never faster than Steady.",
+    ],
+  },
+  {
     id: "2026-12-17-learn-next-step",
     date: "2026-12-17",
     title: "Learn points to your next step",

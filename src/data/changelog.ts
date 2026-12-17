@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-17-starter-evaluate-first",
+    date: "2026-12-17",
+    title: "Starter plans evaluate first",
+    items: [
+      "A new starter plan opens with a foundation check week: the screen and easy movement, no lifting. Test days come in week 2.",
+      "If your plan has a break, the starter keeps that week easy and starts after it.",
+    ],
+  },
+  {
     id: "2026-12-17-test-rules",
     date: "2026-12-17",
     title: "Test results follow the testing rules",

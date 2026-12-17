@@ -44,7 +44,7 @@ export function blockWeeks(items: PlanItem[], today: string, correcting: boolean
     if (titles.some((t) => EVAL.test(t))) job = "evaluate";
     else if (titles.some((t) => TEST.test(t))) job = "test";
     else if (!sessions.length) job = "open";
-    else if (titles.every((t) => BREAK.test(t))) job = "break";
+    else if (sessions.filter((i) => i.area !== "Review").every((i) => BREAK.test(i.title))) job = "break";
     else job = correcting ? "correct" : "build";
     weeks.push({ n, start: s < phase.start ? phase.start : s, end: e > phase.end ? phase.end : e, job, current: inRange(today, s, e) });
   }

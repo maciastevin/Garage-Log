@@ -71,9 +71,11 @@ test("First-time user: Get started creates a 4-week plan", async ({ page }) => {
   await expect(page.getByText("Set up Garage Log")).toBeVisible();
   await page.getByRole("button", { name: "3 days strength" }).click();
   await page.getByRole("button", { name: "Create my plan" }).click();
-  await expect(page.getByRole("heading", { name: "Legs · test day" })).toBeVisible();
+  // Evaluate first (page review, Dec 17): week 1 opens on the foundation screen, not a test day.
+  await expect(page.getByRole("heading", { name: "Foundation screen" })).toBeVisible();
   await page.getByRole("button", { name: "Plan", exact: true }).last().click();
-  await expect(page.getByText("Pull · test day")).toBeVisible();
+  await expect(page.getByText("Foundation screen").first()).toBeVisible();
+  await expect(page.getByText("Legs · test day")).toHaveCount(0);
 });
 
 test("Garmin steps and calories show on Today and Fuel", async ({ page }) => {

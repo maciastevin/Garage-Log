@@ -98,3 +98,26 @@ describe("a dated body fat goal (page review, Dec 17, Fuel fix 1)", () => {
     expect(noGoal[0]).not.toContain("toward");
   });
 });
+
+describe("Why's pace matches the target (page review, Dec 18, Fuel fix 1)", () => {
+  // Weigh-ins Dec 4–18, the scale down about 1.2 lb a week; calculator targets, 12% by May 15.
+  const logs: LogEntry[] = Array.from({ length: 15 }, (_, i) => {
+    const d = addDays("2026-12-04", i);
+    return { id: d, date: d, kind: "weigh-in", createdAt: `${d}T08:00:00Z`, source: "app", weightLb: Math.round((190 - (i * 1.2) / 7) * 10) / 10, bodyFatPct: 16 };
+  });
+  const calc = { goalBodyFatPct: 12, pace: "gentle" as const, job: "desk" as const, trainingDays: 5, setOn: "2026-12-01" };
+  const goal = { pct: 12, date: "2027-05-15" };
+  const tdee = Number(/burn about ([\d,]+) a day/.exec(fuelWhy({ kcal: 2000, calc }, logs, "2026-12-18", goal)[0])![1].replace(",", ""));
+
+  it("657 under maintenance reads roughly 1.3 lb a week, and the scale line shows 1.2", () => {
+    const lines = fuelWhy({ kcal: tdee - 657, calc }, logs, "2026-12-18", goal);
+    expect(lines[0]).toContain("so about 657 under that loses roughly 1.3 lb a week toward 12% body fat by May 15.");
+    expect(lines[1]).toBe("The scale shows 1.2 lb down vs a week ago (7-day average).");
+  });
+
+  it("0.3 lb or more apart, the scale line says the check-in moves the target", () => {
+    const lines = fuelWhy({ kcal: tdee - 1000, calc }, logs, "2026-12-18", goal); // 2 lb a week
+    expect(lines[0]).toContain("loses roughly 2 lb a week");
+    expect(lines[1]).toBe("The scale shows 1.2 lb down vs a week ago (7-day average). If they stay this far apart, the weekly check-in moves the target.");
+  });
+});

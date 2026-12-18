@@ -1,6 +1,6 @@
 import type { LogEntry } from "../data/model";
 import { KG_PER_LB } from "../data/model";
-import { dailyReadings, rollingAverage } from "./body";
+import { dailyReadings, rollingAverage, weekChange } from "./body";
 import { addDays, daysBetween, formatDay } from "./dates";
 
 /** Fat-loss pace as a share of bodyweight per week. */
@@ -172,9 +172,18 @@ export function fuelWhy(
   if (c && w && f) {
     const m = measuredTdee(logs, today);
     const p = planTargets({ weightLb: w, bodyFatPct: f, goalBodyFatPct: goalPct!, pace: c.pace, trainingDays: c.trainingDays, job: c.job, today, measuredTdee: m?.tdee ?? null, byDate: goal?.date });
+    // Page review (Dec 18), Fuel fix 1: the pace comes from this target's deficit (3,500 kcal ≈ 1 lb), not the calculator's plan.
+    const under = Math.max(0, p.tdee - targets.kcal);
+    const pace = Math.round(((under * 7) / KCAL_PER_LB) * 10) / 10;
     out.push(
-      `${targets.kcal.toLocaleString("en-US")} kcal: you burn about ${p.tdee.toLocaleString("en-US")} a day (${p.source === "logs" ? "measured from your meals and weigh-ins" : "estimated from your lean mass and activity"}), so about ${Math.max(0, p.tdee - targets.kcal).toLocaleString("en-US")} under that loses roughly ${p.lbPerWeek} lb a week ${toward}.`,
+      `${targets.kcal.toLocaleString("en-US")} kcal: you burn about ${p.tdee.toLocaleString("en-US")} a day (${p.source === "logs" ? "measured from your meals and weigh-ins" : "estimated from your lean mass and activity"}), so about ${under.toLocaleString("en-US")} under that loses roughly ${pace} lb a week ${toward}.`,
     );
+    // The scale beside it once there's a week of weigh-ins; 0.3 lb or more apart, say what happens next.
+    const wc = weekChange(dailyReadings(logs.filter((l) => l.date <= today), "weightLb"), today);
+    if (wc != null) {
+      const scale = wc === 0 ? "The scale shows no change vs a week ago (7-day average)" : `The scale shows ${Math.abs(wc)} lb ${wc < 0 ? "down" : "up"} vs a week ago (7-day average)`;
+      out.push(Math.abs(-wc - pace) >= 0.3 ? `${scale}. If they stay this far apart, the weekly check-in moves the target.` : `${scale}.`);
+    }
     if (Math.abs(p.kcal - targets.kcal) >= 100) out.push(`With today's numbers the calculator would say ${p.kcal.toLocaleString("en-US")} kcal; Claude or the weekly check-in can move it.`);
     if (targets.proteinG) out.push(`Protein ${targets.proteinG} g: about 1 g per lb of your goal weight (${Math.round(p.goalWeightLb)} lb), so muscle stays while fat comes off.`);
   } else {

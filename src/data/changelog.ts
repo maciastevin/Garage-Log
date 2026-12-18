@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-screen-session",
+    date: "2026-12-18",
+    title: "The screen day starts the screen",
+    items: ["On your foundation screen day, Today shows Start the foundation screen instead of Mark done, and ticks the day off when you save the screen."],
+  },
+  {
     id: "2026-12-18-evaluate-first-way-in",
     date: "2026-12-18",
     title: "Get started begins with the foundation check",

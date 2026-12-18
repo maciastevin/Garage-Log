@@ -29,7 +29,7 @@ import { GetStarted, getStartedVisible } from "../components/GetStarted";
 import { AddExerciseSheet } from "../components/AddExercise";
 import { insertAfterLifts, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
 import { LadderCard, ScreenFlow, useLadder } from "../components/Foundation";
-import { testNeedsScreen } from "../engine/block";
+import { isScreenSession, testNeedsScreen } from "../engine/block";
 import { afterPainCarry, withAfterPain, withLadder } from "../engine/foundation";
 import { liftWhy } from "../engine/liftWhy";
 import { painFreeDays } from "../engine/tests";
@@ -455,6 +455,9 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
 
   const appendResult = (line: string) => (item.results ? `${item.results}\n${line}` : line);
   const future = dayRole(date, localToday()) === "future";
+  // The screen session starts the screen; the day is done when a screen saves, not by Mark done (page review, Dec 18).
+  const screenDay = isScreenSession(item.title);
+  const [screening, setScreening] = useState(false);
 
   return (
     <article className={done ? "card session done" : next ? "card session next" : "card session"}>
@@ -468,7 +471,7 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
           {done ? (
             <button className="status done" onClick={undo} disabled={busy} aria-pressed={true} title="Tap to undo">✓ Done</button>
           ) : (
-            !future && <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
+            !future && !screenDay && <button className="status" onClick={() => markDone()} disabled={busy}>Mark done</button>
           )}
           {onCollapse && (
             <button className="icon-btn" onClick={onCollapse} aria-label={`Close ${item.title}`}><CloseIcon /></button>
@@ -482,7 +485,15 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         </p>
       )}
       {!skipped && item.area === "Strength" && <LocationSwitch item={item} />}
-      {!skipped && <StartWorkout item={item} date={date} next={next && !done} done={done} />}
+      {!skipped && !screenDay && <StartWorkout item={item} date={date} next={next && !done} done={done} />}
+      {!skipped && screenDay && !done && !future && (
+        <div className="actions">
+          <button className={next ? "primary go" : "go secondary-go"} onClick={() => setScreening(true)}>Start the foundation screen</button>
+        </div>
+      )}
+      {screening && (
+        <ScreenFlow today={date} onClose={() => setScreening(false)} onSaved={() => markDone({ results: appendResult("Foundation screen saved") })} />
+      )}
       {done && (
         <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
           {show ? "Hide" : "Show"}

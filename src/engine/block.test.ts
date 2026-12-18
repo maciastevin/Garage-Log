@@ -63,3 +63,13 @@ describe("break milestones and the test gate (page review, Dec 18, Plan fix 1)",
     expect(testNeedsScreen("2-mile benchmark", false)).toBe(false);
   });
 });
+
+describe("the screen session (page review, Dec 18, Today fix 1)", () => {
+  it("knows the plan's foundation screen session", async () => {
+    const { isScreenSession } = await import("./block");
+    expect(isScreenSession("Foundation screen")).toBe(true);
+    expect(isScreenSession("Foundation check · 30 min")).toBe(true);
+    expect(isScreenSession("Foundation retest")).toBe(false);
+    expect(isScreenSession("Legs")).toBe(false);
+  });
+});

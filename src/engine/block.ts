@@ -43,6 +43,11 @@ export function testNeedsScreen(title: string, screened: boolean): boolean {
   return !screened && /\btest day\b|\bmax test\b/i.test(title);
 }
 
+/** Page review (Dec 18), Today fix 1: the plan's foundation screen session, which starts the screen itself. */
+export function isScreenSession(title: string): boolean {
+  return /\bfoundation (screen|check)\b/i.test(title) && !/\bretest\b/i.test(title);
+}
+
 /** The weeks of the phase holding `today` (or the next one), each with its job. `correcting` = an area is at Correct. */
 export function blockWeeks(items: PlanItem[], today: string, correcting: boolean): { phase: PlanItem; weeks: BlockWeek[] } | null {
   const phases = items.filter((i) => i.kind === "phase").sort((a, b) => a.start.localeCompare(b.start));

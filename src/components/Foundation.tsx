@@ -80,7 +80,7 @@ const PAIN_STEPS = [0, 1, 2, 3, 4, 5, 6];
  * A2–A3: the guided screen. Step 0 is the pain map, then one item per step, then the results.
  * `retest` = only the items below 3 in areas at Correct (scores carry over for the rest).
  */
-export function ScreenFlow({ today, retest, onClose }: { today: string; retest?: boolean; onClose: () => void }) {
+export function ScreenFlow({ today, retest, onClose, onSaved }: { today: string; retest?: boolean; onClose: () => void; onSaved?: () => void | Promise<void> }) {
   const { actions, state } = useData();
   const current = useLadder(today);
   const marks = state.settings.passMarks;
@@ -110,6 +110,7 @@ export function ScreenFlow({ today, retest, onClose }: { today: string; retest?:
       // Always the whole map: a site left at 0 clears pain an earlier screen recorded.
       const data: ScreenData = { scores, pain: fullPainMap(pain), ...(retest ? { retest: true } : {}) };
       await actions.addLog({ date: today, kind: "screen", title: retest ? "Foundation retest" : "Foundation screen", screen: data });
+      await onSaved?.();
       onClose();
     } finally {
       setBusy(false);

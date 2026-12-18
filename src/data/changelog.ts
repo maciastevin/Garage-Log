@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-settings-retest",
+    date: "2026-12-18",
+    title: "Settings shows where you stand",
+    items: ["Foundation and testing in Settings now lists each area's step and retest date, offers the same Retest now as Today when one is due, and includes the newer pain and retest rules."],
+  },
+  {
     id: "2026-12-18-screen-session",
     date: "2026-12-18",
     title: "The screen day starts the screen",

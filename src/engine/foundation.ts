@@ -339,6 +339,12 @@ export function ladder(logs: LogEntry[], today: string, opts: LadderOptions = {}
   };
 }
 
+/** Settings' line for an area (page review, Dec 18): "Hips and legs · Correct · retest due" / "· retest Dec 19". */
+export function areaRungLine(a: Pick<AreaResult, "label" | "stage" | "retestOn">, today: string): string {
+  const retest = a.retestOn ? (a.retestOn <= today ? " · retest due" : ` · retest ${formatDay(a.retestOn, false)}`) : "";
+  return `${a.label} · ${STAGE_LABEL[a.stage]}${retest}`;
+}
+
 /** What a retest covers, for its button: "3 checks", or "pain map" when only pain holds areas at Correct. */
 export function retestScope(l: Ladder, marks: PassMarks = {}): string {
   const n = retestItems(l, marks).length;

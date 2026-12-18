@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-test-days-follow-screen",
+    date: "2026-12-18",
+    title: "Test days wait for the foundation check",
+    items: [
+      "Starting a test day before you've saved a foundation check now opens the check first.",
+      "A new starter plan keeps Dec 21 – Jan 3 as a break, so the check and test days come after it.",
+      "Plan's block card shows a week as Break when a break covers it, even with nothing planned.",
+    ],
+  },
+  {
     id: "2026-12-18-count-choice",
     date: "2026-12-18",
     title: "Tests ask before they don't count",

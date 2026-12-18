@@ -28,7 +28,8 @@ import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard
 import { GetStarted } from "../components/GetStarted";
 import { AddExerciseSheet } from "../components/AddExercise";
 import { insertAfterLifts, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
-import { LadderCard, useLadder } from "../components/Foundation";
+import { LadderCard, ScreenFlow, useLadder } from "../components/Foundation";
+import { testNeedsScreen } from "../engine/block";
 import { afterPainCarry, withAfterPain, withLadder } from "../engine/foundation";
 import { liftWhy } from "../engine/liftWhy";
 import { painFreeDays } from "../engine/tests";
@@ -902,8 +903,13 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
   const today = localToday();
   const role = dayRole(date, today);
 
+  const [screening, setScreening] = useState(false);
+  // A test day waits for a saved foundation check: Start opens the screen first (page review, Dec 18, Plan fix 1).
+  const gated = !existing && testNeedsScreen(item.title, ladderNow.screened);
+
   async function start() {
     if (existing && existing.status === "active") return setOpen(existing);
+    if (gated) return setScreening(true);
     const exs = sessionExercises(item, state.exercises);
     // R4/R10: the day's readiness (or easy mode) makes lifts lighter, with the reason on each lift.
     const w = roundPlanToUnit(applyAdvice(withAfterPain(withLadder(withPostureWarmup(buildWorkout(item, exs, date, new Date().toISOString(), isTestSession(item.title)), state.settings.postureWarmup ? postureWarmup(state.logs, date) : null), ladderNow, exs), afterPainCarry(state.workouts, state.exercises, date), exs), adviceForDay(state.logs, state.settings, date), exs, state.settings.weightUnit), state.settings.weightUnit);
@@ -924,6 +930,8 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
           <button className={next && role === "today" ? "primary go" : "go secondary-go"} onClick={start}>
             {existing ? `Resume workout · ${p?.done}/${p?.total}` : "Start workout"}
           </button>
+          {gated && <p className="muted test-gate">No foundation check saved yet: Start opens it first, then the test.</p>}
+          {screening && <ScreenFlow today={date} onClose={() => setScreening(false)} />}
         </div>
       ) : role === "future" ? (
         // Logging on a future day would date the work wrong and move the next weights early.

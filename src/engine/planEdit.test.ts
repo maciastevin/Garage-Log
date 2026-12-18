@@ -85,7 +85,8 @@ describe("starter plan", () => {
   it("builds 4 weeks of the chosen program from this Monday (Mon–Wed) or next Monday (Thu–Sun)", async () => {
     const { starterPlan } = await import("./planEdit");
     const p = starterPlan("five", "2026-12-02");
-    expect(p[0]).toMatchObject({ kind: "phase", start: "2026-11-30", end: "2026-12-27" });
+    // Weeks 4–5 fall in the holiday break (Dec 21 – Jan 3), so the easier week moves to Jan 4–10.
+    expect(p[0]).toMatchObject({ kind: "phase", start: "2026-11-30", end: "2027-01-10" });
     const sessions = p.filter((i) => i.kind === "session");
     // Evaluate first (page review, Dec 17): week 1 is the screen and easy movement, no strength; tests in week 2.
     const w1 = sessions.filter((i) => i.start <= "2026-12-06");
@@ -111,5 +112,26 @@ describe("starter plan", () => {
     const weeks = blockWeeks(p, "2026-12-17", false)!.weeks;
     expect(weeks.map((w) => w.job)).toEqual(["break", "break", "evaluate", "test", "build", "build"]);
     expect(p[0].detail).toMatch(/^Week 3 is the foundation check/);
+  });
+});
+
+describe("test days follow the screen and the break (page review, Dec 18, Plan fix 1)", () => {
+  it("a starter made Dec 18 keeps Dec 21 – Jan 3 as a break: no test day in it, the screen comes Jan 4", async () => {
+    const { starterPlan } = await import("./planEdit");
+    const p = starterPlan("five", "2026-12-18");
+    const tests = p.filter((i) => i.kind === "session" && /test day/.test(i.title));
+    expect(tests.length).toBeGreaterThan(0);
+    expect(tests.every((i) => i.start > "2027-01-03")).toBe(true);
+    expect(p.find((i) => i.title === "Foundation screen")!.start >= "2027-01-04").toBe(true);
+    expect(p.find((i) => i.kind === "milestone")).toMatchObject({ title: "Holiday break", start: "2026-12-21", end: "2027-01-03" });
+    // A plan that already names a break keeps its own.
+    expect(starterPlan("five", "2026-12-18", [{ start: "2027-02-01", end: "2027-02-07" }]).some((i) => i.kind === "milestone")).toBe(false);
+  });
+
+  it("holidayBreak finds the Dec 21 – Jan 3 window near the start date", async () => {
+    const { holidayBreak } = await import("./planEdit");
+    expect(holidayBreak("2026-12-18")).toEqual({ start: "2026-12-21", end: "2027-01-03" });
+    expect(holidayBreak("2027-01-02")).toEqual({ start: "2026-12-21", end: "2027-01-03" });
+    expect(holidayBreak("2027-03-01")).toBeNull();
   });
 });

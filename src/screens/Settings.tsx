@@ -29,7 +29,7 @@ import { easyModeLine, easyModeOn } from "../engine/readiness";
 
 import { ScreenFlow, useLadder } from "../components/Foundation";
 import { TestDay } from "../components/TestDay";
-import { AREA_LABEL, PAIN_OK, PAIN_STOP, RETEST_DAYS, SCREEN_ITEMS } from "../engine/foundation";
+import { AREA_LABEL, PAIN_OK, PAIN_STOP, RETEST_DAYS, SCREEN_ITEMS, areaRungLine, retestScope } from "../engine/foundation";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
@@ -884,16 +884,28 @@ function FoundationSettings() {
   const { state, actions } = useData();
   const today = localToday();
   const l = useLadder(today);
-  const [open, setOpen] = useState<null | "screen" | "tests">(null);
+  const [open, setOpen] = useState<null | "screen" | "retest" | "tests">(null);
+  // Page review (Dec 18), Settings fix 1: where each area stands, and the same retest Today offers.
+  const due = l.complete && !!l.nextRetest && l.nextRetest <= today;
   return (
     <article className="card">
+      {l.screened && (
+        <>
+          <ul className="fd-settings fd-where" aria-label="Where you stand">
+            {l.areas.map((a) => <li key={a.area} className={a.retestOn && a.retestOn <= today ? "due" : undefined}>{areaRungLine(a, today)}</li>)}
+          </ul>
+          {due && <button className="primary" onClick={() => setOpen("retest")}>Retest now · {retestScope(l, state.settings.passMarks)}</button>}
+        </>
+      )}
       <ul className="fd-settings">
         <li>Foundation screen at the start of each block and after any injury: 13 checks scored 0, 1 or 3.</li>
-        <li>A check below 3 puts its area at Correct; retest it after {RETEST_DAYS} days.</li>
+        <li>A check below 3 puts its area at Correct; retest it {RETEST_DAYS} days after the area's latest look (a scored check or a pain rating).</li>
         <li>Pain above {PAIN_OK}/10 on the map puts that area at Correct; above {PAIN_STOP}/10 in a lift stops the lift.</li>
+        <li>Pain above {PAIN_STOP}/10 after a session makes the next session that loads that area lighter.</li>
+        <li>A retest starts from your current pain map; rating a spot 0 clears it.</li>
         <li>Test week: one test per quality over 3 days. Headline tests every block, the full battery twice a year.</li>
       </ul>
-      <p className="muted">{l.screened ? `Last screen ${formatDay(l.lastOn!, false)} · ${l.totals.score}/${l.totals.max}` : "No screen yet."} Pass marks are Garage Log's starting bars; Claude tunes them in the Training Philosophy doc as your data comes in.</p>
+      <p className="muted">{l.screened ? `Last screen ${formatDay(l.lastOn!, false)} · ${l.totals.score}/${l.totals.max}.` : "No screen yet."} Pass marks are Garage Log's starting bars; Claude tunes them in the Training Philosophy doc as your data comes in.</p>
       <details className="pass-marks">
         <summary>Pass marks for each check</summary>
         <p className="muted">What a 3 (clean) looks like. Change one and the screen and retests use it from then on; Claude updates the Training Philosophy doc to match.</p>
@@ -930,6 +942,7 @@ function FoundationSettings() {
         <button onClick={() => setOpen("tests")}>Test day</button>
       </div>
       {open === "screen" && <ScreenFlow today={today} onClose={() => setOpen(null)} />}
+      {open === "retest" && <ScreenFlow today={today} retest onClose={() => setOpen(null)} />}
       {open === "tests" && <TestDay today={today} onClose={() => setOpen(null)} />}
     </article>
   );

@@ -33,3 +33,4 @@
 .race-what { display: grid; gap: 2px; }
 .race-what .mono { font-size: var(--fs-sm); }
 .bf-from-goal { margin: 0; min-height: 44px; display: flex; align-items: center; color: var(--text); }
+.fd-where li.due { color: var(--caution); }

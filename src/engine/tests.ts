@@ -277,6 +277,16 @@ export function strengthFromExercises(r: TestResult, exercises: Exercise[]): Tes
 }
 
 /** One line for the result in Log. */
+/** Page review (Dec 18), Progress fix 1: a result without rested and same warm-up ticked asks "Count this result?" before it saves. */
+export function needsCountChoice(conditions: string[]): boolean {
+  return !COUNT_CONDITIONS.every((c) => conditions.includes(c));
+}
+
+/** "Yes, rested and warmed up": the conditions with both counting ones ticked. */
+export function withCountConditions(conditions: string[]): string[] {
+  return [...new Set([...conditions, ...COUNT_CONDITIONS])];
+}
+
 /**
  * A quality test's Log row (page review, Dec 17, Log fix 1): the result, then whether it counts under the testing
  * rules (`countResults`, the same call Progress uses) and the change since the last counted result:

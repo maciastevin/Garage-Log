@@ -148,3 +148,13 @@ describe("Log rows follow the testing rules (page review, Dec 17, Log fix 1)", (
     expect(testLogLine([a, b], b)).toBe("6 s · −0.2 s since Nov 6");
   });
 });
+
+describe("ask before a result goes uncounted (page review, Dec 18)", () => {
+  it("asks unless both counting conditions are ticked; Yes ticks both", async () => {
+    const { needsCountChoice, withCountConditions } = await import("./tests");
+    expect(needsCountChoice([])).toBe(true);
+    expect(needsCountChoice(["rested", "clean"])).toBe(true);
+    expect(needsCountChoice(["warmup", "rested"])).toBe(false);
+    expect(withCountConditions(["clean"]).sort()).toEqual(["clean", "rested", "warmup"]);
+  });
+});

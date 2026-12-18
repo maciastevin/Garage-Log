@@ -75,3 +75,22 @@ export function searchLessons(lessons: Lesson[], quality: string | null, text: s
     return hay.includes(q);
   });
 }
+
+/**
+ * Page review (Dec 18), Learn fix 1: each card shows once, at the right rung. "For today" leaves out a card written
+ * for an area (`areaLessons`) unless that area is at Correct, and any card already shown above it; the Library then
+ * leaves out everything shown above (only when those sections show, i.e. no filter or search).
+ */
+export function forTodayCards(
+  forDay: Lesson[],
+  opts: { areaLessons: Record<string, string>; correctAreas: string[]; shownAbove: Iterable<string>; max?: number },
+): Lesson[] {
+  return libraryCards(forDay, opts).slice(0, opts.max ?? 4);
+}
+
+/** The Library without the cards already shown above it, or area cards for areas not at Correct (search still finds them). */
+export function libraryCards(list: Lesson[], opts: { areaLessons: Record<string, string>; correctAreas: string[]; shownAbove: Iterable<string> }): Lesson[] {
+  const shown = new Set(opts.shownAbove);
+  const offRung = new Set(Object.entries(opts.areaLessons).filter(([area]) => !opts.correctAreas.includes(area)).map(([, id]) => id));
+  return list.filter((l) => !shown.has(l.id) && !offRung.has(l.id));
+}

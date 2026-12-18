@@ -5,7 +5,7 @@ import { BodyIcon, BookIcon, CheckIcon, ChevronRight, CloseIcon, SpineIcon } fro
 import type { Lesson } from "../data/lessons";
 import { useData } from "../data/store";
 import { localToday } from "../engine/dates";
-import { lessonsForDay, searchLessons } from "../engine/learn";
+import { forTodayCards, lessonsForDay, libraryCards, searchLessons } from "../engine/learn";
 import { QUALITIES, QUALITY_LABEL } from "../engine/qualities";
 import { exercisesForSession } from "../engine/session";
 import "./Learn.css";
@@ -51,7 +51,8 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
   const today = localToday();
   const [quality, setQuality] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [open, setOpen] = useState<string | null>(focus ?? null);
+  // Open state is keyed by section ("today:ph-squat-waits"), so one tap opens one card even if it were listed twice.
+  const [open, setOpen] = useState<string | null>(focus ? `how:${focus}` : null);
   const read = state.settings.learn?.read ?? {};
   const ladderNow = useLadder(today);
   const [screening, setScreening] = useState<null | "screen" | "retest">(null);
@@ -62,15 +63,21 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
   );
   const list = searchLessons(state.lessons, quality, text, state.exercises);
   const focused = focus ? state.lessons.find((l) => l.id === focus) : undefined;
+  // Page review (Dec 18), Learn fix 1: each card once, at the right rung.
+  const top = !focused && !quality && !text;
+  const correctAreas = ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.area);
+  const aboveIds = top ? [...PHILOSOPHY_SERIES, ...correctAreas.map((a) => AREA_LESSONS[a as keyof typeof AREA_LESSONS])] : [];
+  const todayCards = top ? forTodayCards(forToday, { areaLessons: AREA_LESSONS, correctAreas, shownAbove: aboveIds }) : [];
+  const libraryList = top ? libraryCards(list, { areaLessons: AREA_LESSONS, correctAreas, shownAbove: [...aboveIds, ...todayCards.map((l) => l.id)] }) : list;
 
   // Design C: the library is one list of short rows; a row opens into the full card in place.
-  const row = (l: Lesson) => {
-    const isOpen = open === l.id;
-    if (isOpen) return <li key={l.id} className="lesson-open">{card(l)}</li>;
+  const row = (section: string) => (l: Lesson) => {
+    const isOpen = open === `${section}:${l.id}`;
+    if (isOpen) return <li key={l.id} className="lesson-open">{card(section)(l)}</li>;
     const q = l.qualities[0];
     return (
       <li key={l.id}>
-        <button className="lesson-row" onClick={() => setOpen(l.id)} aria-expanded={false}>
+        <button className="lesson-row" onClick={() => setOpen(`${section}:${l.id}`)} aria-expanded={false}>
           <span className="lesson-row-text">
             <span className="lesson-row-title">{l.title}</span>
             <span className="lesson-row-sub">{[q ? q[0].toUpperCase() + q.slice(1) : null, l.minutes ? `${l.minutes} min` : null].filter(Boolean).join(" · ")}</span>
@@ -80,11 +87,12 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
       </li>
     );
   };
-  const card = (l: Lesson) => {
-    const isOpen = open === l.id;
+  const card = (section: string) => (l: Lesson) => {
+    const key = `${section}:${l.id}`;
+    const isOpen = open === key;
     return (
       <article key={l.id} className={isOpen ? "card lesson open" : "card lesson"}>
-        <button className="lesson-head" onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen}>
+        <button className="lesson-head" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen}>
           <span className="lesson-title">
             {read[l.id] && <span className="tick" aria-label="read"><CheckIcon /></span>}
             {l.title}
@@ -118,7 +126,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
         {focused && (
           <>
             <h3 className="sub" style={{ marginTop: 0 }}>How</h3>
-            {card(focused)}
+            {card("how")(focused)}
           </>
         )}
         {!focused && !quality && !text && (() => {
@@ -141,7 +149,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
                 </article>
               )}
               <h3 className="sub" style={ladderNow.screened ? { marginTop: 0 } : undefined}>The philosophy · {done} of {series.length} read</h3>
-              <ul className="lesson-list">{series.map(row)}</ul>
+              <ul className="lesson-list">{series.map(row("series"))}</ul>
               {mine.length > 0 && (
                 <>
                   <h3 className="sub">For where you are: {ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")} at Correct</h3>
@@ -156,7 +164,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
                           {r && !(r.due && a.area === firstDue) && <span className={r.due ? "learn-retest due" : "learn-retest"}>{r.text}</span>}
                           {r?.due && a.area === firstDue && <button className="primary" onClick={() => setScreening("retest")}>{r.text}</button>}
                         </div>
-                        {card(l)}
+                        {card("area")(l)}
                       </div>
                     );
                   })}
@@ -165,10 +173,10 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
             </>
           );
         })()}
-        {!focused && forToday.length > 0 && !quality && !text && (
+        {todayCards.length > 0 && (
           <>
             <h3 className="sub" style={{ marginTop: 0 }}>For today</h3>
-            {forToday.slice(0, 4).map(card)}
+            {todayCards.map(card("today"))}
           </>
         )}
         <h3 className="sub">Library</h3>
@@ -179,7 +187,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
             <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{QUALITY_LABEL[q][0].toUpperCase() + QUALITY_LABEL[q].slice(1)}</button>
           ))}
         </div>
-        {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{list.map(row)}</ul>}
+        {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{libraryList.map(row("library"))}</ul>}
         <SuggestTopic initial={list.length === 0 ? text : ""} />
       </div>
       {screening && <ScreenFlow today={today} retest={screening === "retest"} onClose={() => setScreening(null)} />}

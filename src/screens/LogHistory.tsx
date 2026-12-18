@@ -17,7 +17,7 @@ import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
 import { afterPainLine, screenSummary } from "../engine/foundation";
-import { testLogLine } from "../engine/tests";
+import { CONDITIONS, testById, testLogLine } from "../engine/tests";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -28,6 +28,7 @@ const FILTERS: { id: LogKind | "all"; label: string }[] = [
   { id: "mobility", label: "Mobility" },
   { id: "meal", label: "Meals" },
   { id: "benchmark", label: "Tests" },
+  { id: "readiness", label: "Readiness" },
 ];
 /** The Tests chip shows benchmarks, posture checks and foundation screens together. */
 const inFilter = (kind: LogKind, f: LogKind | "all") => f === "all" || kind === f || (f === "benchmark" && (kind === "posture" || kind === "screen"));
@@ -262,6 +263,10 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
   const [reps, setReps] = useState<string[]>((log.sets ?? []).map((x) => String(x.reps)));
   const shownWts = (log.sets ?? []).map((x) => (x.weightKg != null ? String(kgToLiftUnit(x.weightKg, unit)) : ""));
   const [wts, setWts] = useState<string[]>(shownWts);
+  // A quality test is fixed where it's listed (page review, Dec 18): its result and conditions.
+  const qualityTest = log.kind === "benchmark" && !!testById(log.benchmarkId ?? "");
+  const [testValue, setTestValue] = useState(log.value != null ? String(log.value) : "");
+  const [conds, setConds] = useState<string[]>(log.test?.conditions ?? []);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [askBig, setAskBig] = useState<string | null>(null);
@@ -295,6 +300,11 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
       check = checkMeal(m);
       Object.assign(base, m, { title: f.title.trim() || log.title, time: f.time || undefined });
     }
+    if (qualityTest) {
+      const v = Number(testValue);
+      if (!(v > 0)) return setErr("Enter the result you got.");
+      Object.assign(base, { value: v, test: { ...(log.test ?? {}), conditions: conds } });
+    }
     if (Object.values(base).some((v) => typeof v === "number" && Number.isNaN(v))) return setErr("That isn't a number. Check the fields.");
     if (check.error) return setErr(check.error);
     if (check.confirm && askBig !== check.confirm) return setAskBig(check.confirm);
@@ -324,6 +334,22 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
         </label>
         {log.kind === "run" && [field("distanceMi", `Distance (${st.distanceUnit})`), field("durationMin", "Minutes"), field("avgHr", "Avg HR")]}
         {log.kind === "weigh-in" && [field("weightLb", `Weight (${st.weightUnit})`), field("bodyFatPct", "Body fat %"), field("waterPct", "Water %"), field("muscleMassLb", `Muscle (${st.weightUnit})`), field("scale", "Scale", "text")]}
+        {qualityTest && (
+          <>
+            <label className="set">
+              <span>Result</span>
+              <input aria-label="Result" inputMode="decimal" value={testValue} onChange={(e) => { setTestValue(e.target.value); setErr(null); }} />
+            </label>
+            <div className="td-conds span" role="group" aria-label="Conditions">
+              {CONDITIONS.map((c) => (
+                <label key={c.id} className="td-cond">
+                  <input type="checkbox" checked={conds.includes(c.id)} onChange={(e) => setConds((x) => (e.target.checked ? [...x, c.id] : x.filter((y) => y !== c.id)))} />
+                  <span>{c.label}</span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
         {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("carbsG", "Carbs (g)"), field("fatG", "Fat (g)"), field("time", "Time", "time")]}
         {log.kind === "strength" &&
           (rerun ? (

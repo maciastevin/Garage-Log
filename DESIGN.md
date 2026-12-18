@@ -419,6 +419,7 @@ Garage Log.
 - **One body fat goal (page review, Dec 17):** the Aesthetic row and Food and body show the same goal. While a
   dated body fat goal exists, Food and body's "Body fat goal (%)" is a read-only mono line ("12% by May 15 · set in
   Goals and races") in place of the input. Weight goals use the user's unit in the line and the Target label.
+  Body's body fat tile adds a mono `--fs-xs` muted "goal 12%" under its pill (Dec 18).
 - **Learn's next step (page review, Dec 17):** Learn has at most one amber button. Before any screen: an "Evaluate
   first" card with "Start the foundation check" (opens the screen). Once screened, each area at Correct heads its
   card with a line: area name, its own findings in mono ("Deep squat scored 1 · Knees 4/10") and "Retest due Dec 22"

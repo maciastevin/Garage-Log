@@ -20,6 +20,7 @@
 .scale-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .scale-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
 .scale-tile-label { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+.scale-tile-goal { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
 .scale-tile-num { font-family: var(--font-display); font-weight: 800; font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
 .scale-tile-num .unit { font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
 .scale-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }

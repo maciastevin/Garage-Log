@@ -6,6 +6,7 @@
 import type { PlanItem } from "../data/model";
 import { addDays, inRange, weekStart } from "./dates";
 import { skippedOn } from "./plan";
+import { planBreaks } from "./planEdit";
 
 export type WeekJob = "open" | "break" | "evaluate" | "correct" | "build" | "test";
 
@@ -30,19 +31,35 @@ const TEST = /\b(test|benchmark|retest)\b/i;
 const EVAL = /\b(screen|baseline|evaluate)\b/i;
 const BREAK = /\b(break|easy movement|holiday)\b/i;
 
+function overlapDays(aStart: string, aEnd: string, bStart: string, bEnd: string): number {
+  const from = aStart > bStart ? aStart : bStart;
+  const to = aEnd < bEnd ? aEnd : bEnd;
+  return to < from ? 0 : Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1;
+}
+
+/** Page review (Dec 18), Plan fix 1: a test day waits for a saved foundation check; starting one before opens the screen. */
+export function testNeedsScreen(title: string, screened: boolean): boolean {
+  // Only test days and max tests: a planned benchmark (a 2-mile run, a carry) isn't a quality test.
+  return !screened && /\btest day\b|\bmax test\b/i.test(title);
+}
+
 /** The weeks of the phase holding `today` (or the next one), each with its job. `correcting` = an area is at Correct. */
 export function blockWeeks(items: PlanItem[], today: string, correcting: boolean): { phase: PlanItem; weeks: BlockWeek[] } | null {
   const phases = items.filter((i) => i.kind === "phase").sort((a, b) => a.start.localeCompare(b.start));
   const phase = phases.find((p) => inRange(today, p.start, p.end)) ?? phases.find((p) => p.start > today);
   if (!phase) return null;
+  const breaks = planBreaks(items);
   const weeks: BlockWeek[] = [];
   for (let s = weekStart(phase.start), n = 1; s <= phase.end && n <= 8; s = addDays(s, 7), n++) {
     const e = addDays(s, 6);
     const sessions = items.filter((i) => i.kind === "session" && i.start <= e && i.end >= s && i.area !== "Morning" && !skippedOn(i, i.start));
     const titles = sessions.map((i) => i.title);
+    // A break phase or milestone covering most of the week (4+ days) makes it a break week (page review, Dec 18).
+    const breakDays = breaks.reduce((n, b) => Math.max(n, overlapDays(b.start, b.end, s, e)), 0);
     let job: WeekJob;
     if (titles.some((t) => EVAL.test(t))) job = "evaluate";
     else if (titles.some((t) => TEST.test(t))) job = "test";
+    else if (breakDays >= 4) job = "break";
     else if (!sessions.length) job = "open";
     else if (sessions.filter((i) => i.area !== "Review").every((i) => BREAK.test(i.title))) job = "break";
     else job = correcting ? "correct" : "build";

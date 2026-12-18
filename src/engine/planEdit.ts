@@ -141,6 +141,17 @@ export function planBreaks(items: PlanItem[]): { start: string; end: string }[] 
   return items.filter((i) => (i.kind === "phase" || i.kind === "milestone") && BREAK_TITLE.test(i.title)).map((i) => ({ start: i.start, end: i.end }));
 }
 
+/**
+ * The holiday break the plan keeps (Training Philosophy: Dec 21 – Jan 3 is easy movement, the screen comes after).
+ * Returns the one that falls within 12 weeks of `from`, or null.
+ */
+export function holidayBreak(from: string): { start: string; end: string } | null {
+  const y = Number(from.slice(0, 4));
+  const year = from.slice(5) <= "01-03" ? y - 1 : y;
+  const b = { start: `${year}-12-21`, end: `${year + 1}-01-03` };
+  return b.start <= addDays(from, 84) && b.end >= from ? b : null;
+}
+
 type StarterWeek = "evaluate" | "test" | "build" | "easier" | "break";
 
 /**
@@ -151,7 +162,10 @@ type StarterWeek = "evaluate" | "test" | "build" | "easier" | "break";
  * overlaps a break in `breaks` gets easy movement only and pushes the rest back a week. Uses the default exercises
  * (pull-ups, dips/push-ups, squats); swap them later in Settings.
  */
-export function starterPlan(programId: string, from: string, breaks: { start: string; end: string }[] = []): PlanItem[] {
+export function starterPlan(programId: string, from: string, givenBreaks: { start: string; end: string }[] = []): PlanItem[] {
+  // A new starter keeps the holiday break when the plan names none (page review, Dec 18, Plan fix 1).
+  const holiday = givenBreaks.length ? null : holidayBreak(from);
+  const breaks = holiday ? [holiday] : givenBreaks;
   const program = PROGRAMS.find((p) => p.id === programId) ?? PROGRAMS[0];
   const thisMon = weekStart(from);
   const dow = Math.round((Date.parse(from) - Date.parse(thisMon)) / 86_400_000);
@@ -235,5 +249,8 @@ export function starterPlan(programId: string, from: string, breaks: { start: st
     const sun = addDays(wMon, 6);
     out.push({ ...base, id: `s0w${w}sun`, kind: "session", area: "Review", title: "Weekly check-in", start: sun, end: sun, detail: "Look at the week on Today and answer the check-in." });
   });
+  if (holiday) {
+    out.push({ ...base, id: "s0break", kind: "milestone", area: "Plan", title: "Holiday break", start: holiday.start, end: holiday.end, detail: "Easy movement only. The foundation check and test days come after." });
+  }
   return out;
 }

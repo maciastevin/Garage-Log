@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-log-fix-tests",
+    date: "2026-12-18",
+    title: "Fix a test right in the Log",
+    items: [
+      "Edit on a test in the Log now lets you change the result and tick Rested and Same warm-up, so a result you forgot to tick can count.",
+      "A Readiness filter lists your readiness check-ins, each with Edit and Delete.",
+    ],
+  },
+  {
     id: "2026-12-18-max-test-rules",
     date: "2026-12-18",
     title: "Max tests in a workout follow the testing rules",

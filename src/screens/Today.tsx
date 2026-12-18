@@ -25,7 +25,7 @@ import { dailyReadings, latestAverage, scalesUsed } from "../engine/body";
 import { dayTotals } from "../engine/fuel";
 import { minutesLabel, paceLabel, showDistance, showWeight, formatNum } from "../lib/units";
 import { BackOnTrackCard, CheckInCard, EasyModeBanner, IfThenLine, ReadinessCard, type ReadinessFocus } from "../components/Coach";
-import { GetStarted } from "../components/GetStarted";
+import { GetStarted, getStartedVisible } from "../components/GetStarted";
 import { AddExerciseSheet } from "../components/AddExercise";
 import { insertAfterLifts, planWithLift, planWithQuickStep, preparedLift, quickStepBlock } from "../engine/addExercise";
 import { LadderCard, ScreenFlow, useLadder } from "../components/Foundation";
@@ -68,6 +68,7 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
 
 function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
   const { state } = useData();
+  const ladderToday = useLadder(localToday());
   const today = localToday();
   const [date, setDate] = useState(today);
 
@@ -175,7 +176,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {date === today && <CheckInCard today={today} />}
       {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
       {/* The ladder (philosophy: evaluate first, correct before load): where each area stands, and the way in. */}
-      {date === today && <LadderCard today={today} />}
+      {date === today && <LadderCard today={today} leaveStartToSetup={getStartedVisible(state, ladderToday.screened)} />}
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 

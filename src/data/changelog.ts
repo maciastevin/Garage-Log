@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-evaluate-first-way-in",
+    date: "2026-12-18",
+    title: "Get started begins with the foundation check",
+    items: ["Get started's first step is now Check your foundation (Start true), above making a plan, and Not now says honestly what happens until you screen."],
+  },
+  {
     id: "2026-12-18-test-days-follow-screen",
     date: "2026-12-18",
     title: "Test days wait for the foundation check",

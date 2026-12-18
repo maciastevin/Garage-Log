@@ -64,11 +64,11 @@ export function StartTrue({ onStart, onClose }: { onStart: () => void; onClose: 
         <ol className="fd-list">
           <li><span className="fd-num">1</span><div><p className="fd-title">Foundation screen</p><p className="muted">Pain map, 8 mobility checks, 5 movements · 30 min</p></div></li>
           <li><span className="fd-num">2</span><div><p className="fd-title">Baseline tests</p><p className="muted">One test per quality, over 3 days</p></div></li>
-          <li><span className="fd-num">3</span><div><p className="fd-title">Your next block</p><p className="muted">Built from what the screen finds</p></div></li>
+          <li><span className="fd-num">3</span><div><p className="fd-title">Your first block</p><p className="muted">Built from what the screen finds</p></div></li>
         </ol>
         <button className="primary go" onClick={onStart}>Start the foundation screen</button>
-        <button className="link-btn" onClick={onClose}>Not now: keep easy sessions</button>
-        <p className="muted">Easy sessions keep you at Build the base, nothing heavy, until the screen is done.</p>
+        <button className="link-btn" onClick={onClose}>Not now</button>
+        <p className="muted">Until the screen is saved, workouts run as planned, without the ladder's lighter days and drills, and test days wait for it.</p>
       </div>
     </div>
   );
@@ -282,7 +282,7 @@ function AreaCard({ a }: { a: AreaResult }) {
 }
 
 /** B1: the ladder on Today. Before any screen: the way in (Start true). */
-export function LadderCard({ today, onOpenPlan }: { today: string; onOpenPlan?: () => void }) {
+export function LadderCard({ today, onOpenPlan, leaveStartToSetup }: { today: string; onOpenPlan?: () => void; leaveStartToSetup?: boolean }) {
   const l = useLadder(today);
   const [open, setOpen] = useState<null | "start" | "screen" | "retest" | "results">(null);
   const due = l.nextRetest && l.nextRetest <= today;
@@ -290,7 +290,8 @@ export function LadderCard({ today, onOpenPlan }: { today: string; onOpenPlan?: 
   return (
     <>
       {!l.screened ? (
-        <article className="card fd-ladder">
+        // Get started holds "Start true" as its step 1 while it shows: one way in, not two.
+        leaveStartToSetup ? null : <article className="card fd-ladder">
           <p className="eyebrow">Your ladder · step 1 of 5</p>
           <h3>Evaluate first</h3>
           <p className="muted">A 30-minute foundation screen decides where each part of you starts, so nothing heavy lands on a weak spot.</p>

@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-fuel-why-pace",
+    date: "2026-12-18",
+    title: "Fuel's Why matches your target",
+    items: ["Why these numbers now works out the weekly loss from your calorie target itself, and shows what the scale actually did this week beside it."],
+  },
+  {
     id: "2026-12-18-learn-cards-once",
     date: "2026-12-18",
     title: "Learn shows each card once",

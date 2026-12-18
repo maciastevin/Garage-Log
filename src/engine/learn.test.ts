@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LESSON_PACK, type Lesson } from "../data/lessons";
-import { PHILOSOPHY_LESSONS } from "../data/philosophyLessons";
+import { AREA_LESSONS, PHILOSOPHY_LESSONS, PHILOSOPHY_SERIES } from "../data/philosophyLessons";
 import type { PlanItem } from "../data/model";
-import { dailyLesson, howLesson, lessonsForDay, searchLessons } from "./learn";
+import { dailyLesson, forTodayCards, howLesson, lessonsForDay, libraryCards, searchLessons } from "./learn";
 import { defaultExercises } from "./session";
 import type { Exercise } from "./types";
 
@@ -66,5 +66,29 @@ describe("learn", () => {
     expect(searchLessons(LESSON_PACK, "endurance", "", exs).map((l) => l.id)).toContain("building-mileage");
     expect(searchLessons(LESSON_PACK, null, "dips", exs).map((l) => l.id)).toContain("dips");
     expect(searchLessons(LESSON_PACK, "mobility", "squat", exs).every((l) => l.qualities.includes("mobility"))).toBe(true);
+  });
+});
+
+describe("each card once, at the right rung (page review, Dec 18)", () => {
+  const all = [...LESSON_PACK, ...PHILOSOPHY_LESSONS];
+  // Sample: a mobility session and an easy run today; hips at Correct (deep squat 1), ankles at Build.
+  const items = [item({ id: "mob", title: "Mobility", area: "Mobility" }), item({ id: "run", title: "Easy run", area: "Run" })];
+  const forDay = lessonsForDay(all, items, "2026-12-01", exFor);
+  const above = [...PHILOSOPHY_SERIES, AREA_LESSONS.hips];
+  const today = forTodayCards(forDay, { areaLessons: AREA_LESSONS, correctAreas: ["hips"], shownAbove: above });
+
+  it("leaves out area cards for areas not at Correct and cards shown above", () => {
+    expect(forDay.some((l) => l.id === AREA_LESSONS.ankles)).toBe(true); // the old behaviour this fixes
+    expect(today.map((l) => l.id)).not.toContain(AREA_LESSONS.ankles);
+    expect(today.map((l) => l.id)).not.toContain(AREA_LESSONS.hips);
+    expect(today.length).toBeLessThanOrEqual(4);
+  });
+
+  it("the Library repeats nothing shown above it, so 'Why the squat waits' shows once", () => {
+    const lib = libraryCards(all, { areaLessons: AREA_LESSONS, correctAreas: ["hips"], shownAbove: [...above, ...today.map((l) => l.id)] });
+    expect(lib.map((l) => l.id)).not.toContain(AREA_LESSONS.ankles);
+    const ids = [...above, ...today.map((l) => l.id), ...lib.map((l) => l.id)];
+    expect(ids.filter((id) => id === AREA_LESSONS.hips)).toHaveLength(1);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

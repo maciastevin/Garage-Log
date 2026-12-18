@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-learn-cards-once",
+    date: "2026-12-18",
+    title: "Learn shows each card once",
+    items: ["Learn no longer repeats a card in For today or the Library, and a card about an area only shows while that area needs correcting."],
+  },
+  {
     id: "2026-12-17-retest-clears-pain",
     date: "2026-12-17",
     title: "Retests clear old pain",

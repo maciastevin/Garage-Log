@@ -14,6 +14,7 @@ import { useState } from "react";
 import { PostureCheck } from "../components/PostureCheck";
 import "../components/PostureCheck.css";
 import { ffmi } from "../engine/tests";
+import { bodyFatGoal } from "../engine/goals";
 
 const FIELDS: { field: ScaleField; title: string; kind: "mass" | "pct" }[] = [
   { field: "bodyFatPct", title: "Body fat", kind: "pct" },
@@ -32,6 +33,8 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
   const { state } = useData();
   const s = state.settings;
   const targets = s.targets ?? {};
+  // Page review (Dec 18), Body fix 1: the one body fat goal (dated goal from Goals and races, else the target).
+  const bfGoal = bodyFatGoal(state.goals, s.targets);
   const current = scalesUsed(state.logs)[0];
   const changes = scaleChanges(state.logs).slice(-3).reverse();
   const weighIns = state.logs.some((l) => l.kind === "weigh-in");
@@ -82,7 +85,7 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
           const readings = dailyReadings(state.logs, field);
           const avg = rollingAverage(readings);
           const latest = latestAverage(readings);
-          const targetLb = field === "bodyFatPct" ? targets.bodyFatPct : field === "weightLb" ? targets.weightLb : undefined;
+          const targetLb = field === "bodyFatPct" ? bfGoal?.pct : field === "weightLb" ? targets.weightLb : undefined;
           const proj = targetLb != null ? projectTarget(readings, targetLb) : null;
           const stale = isStale(latest, localToday());
           const ch = stale ? null : changeOver(readings);
@@ -125,8 +128,8 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
             </article>
           );
         })}
-        {targets.bodyFatPct == null && (
-          <p className="muted">Set a body fat target in Settings → Targets to see the target line and a projected date.</p>
+        {!bfGoal && (
+          <p className="muted">Set a body fat goal in Settings → Goals and races to see the target line and a projected date.</p>
         )}
       </div>
     </div>
@@ -144,6 +147,7 @@ const GOOD_WAY: Record<ScaleField, -1 | 1 | 0> = { weightLb: -1, bodyFatPct: -1,
 function ScaleSummary() {
   const { state } = useData();
   const s = state.settings;
+  const bfGoal = bodyFatGoal(state.goals, s.targets);
   const today = localToday();
   const rows = FIELDS.map(({ field, title, kind }) => {
     const readings = dailyReadings(state.logs, field);
@@ -176,6 +180,7 @@ function ScaleSummary() {
               <span className="scale-tile-label">{t.title}</span>
               <span className="scale-tile-num">{t.value}<span className="unit">{t.unit === "%" ? "%" : ` ${t.unit}`}</span></span>
               {t.pill && <span className={`scale-pill${t.tone}`}>{t.pill}</span>}
+              {t.field === "bodyFatPct" && bfGoal && <span className="scale-tile-goal">goal {bfGoal.pct}%</span>}
             </div>
           ))}
           {(() => {

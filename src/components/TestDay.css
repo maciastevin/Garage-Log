@@ -40,3 +40,4 @@
 
 /* Testing rules (page review, Dec 17): a result that didn't count says why, under its row. */
 .td-note { grid-column: 2 / 4; color: var(--caution); font-size: var(--fs-sm); }
+.td-count { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }

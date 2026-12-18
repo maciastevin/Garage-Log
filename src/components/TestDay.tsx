@@ -8,6 +8,7 @@ import { parseClock } from "../engine/benchmarks";
 import {
   CONDITIONS, QUALITY_TESTS, SIDE_GAP, TEST_DAYS, cooperVo2, sideGap, qualityResults, strengthFromExercises, testLocked, testResult,
   type QualityTest, type TestResult,
+  needsCountChoice, withCountConditions,
 } from "../engine/tests";
 import { useLadder } from "./Foundation";
 import "./TestDay.css";
@@ -187,6 +188,7 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
   const [left, setLeft] = useState("");
   const [right, setRight] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const sideVals = [Number(left), Number(right)].filter((v) => v > 0);
   const value = sides ? (sideVals.length ? Math.min(...sideVals) : null) : test.unit === "seconds" && test.id === "t-lsit" ? parseClock(text) : Number(text) > 0 ? Number(text) : null;
   const step = test.id === "t-cooper" || test.id === "t-allout-60" ? 10 : STEP[test.unit] ?? 1;
@@ -198,14 +200,16 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
     ? (test.better === "higher" ? value >= test.target : value <= test.target) ? "At or past target" : "Below target"
     : null;
 
-  async function save() {
+  async function save(conditions = conds) {
     if (value == null) return;
+    // Never store an uncounted result without the choice (page review, Dec 18).
+    if (!asking && needsCountChoice(conditions)) return setAsking(true);
     setBusy(true);
     try {
       await actions.addLog({
         date: today, kind: "benchmark", benchmarkId: test.id, value, title: test.name,
         test: {
-          conditions: conds,
+          conditions,
           ...(hrEnd && hr1 ? { hrEnd: Number(hrEnd), hr1: Number(hr1) } : {}),
           ...(sides && Number(left) > 0 ? { left: Number(left) } : {}),
           ...(sides && Number(right) > 0 ? { right: Number(right) } : {}),
@@ -266,10 +270,19 @@ function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today:
             {Number(hrEnd) > 0 && Number(hr1) > 0 && <p className="muted">Drop of {Number(hrEnd) - Number(hr1)} bpm · target 30+</p>}
           </div>
         )}
-        <div className="fd-nav">
-          <button onClick={onBack}>Back</button>
-          <button className="primary go" disabled={value == null || busy} onClick={save}>{busy ? "Saving…" : "Save result"}</button>
-        </div>
+        {asking ? (
+          <div className="td-count" role="group" aria-label="Count this result?">
+            <p className="fd-title">Count this result?</p>
+            <p className="muted">It counts only when you were rested and did the same warm-up, so tests compare like with like.</p>
+            <button className="primary go" disabled={busy} onClick={() => save(withCountConditions(conds))}>Yes, rested and warmed up</button>
+            <button disabled={busy} onClick={() => save(conds)}>Log it, don't count</button>
+          </div>
+        ) : (
+          <div className="fd-nav">
+            <button onClick={onBack}>Back</button>
+            <button className="primary go" disabled={value == null || busy} onClick={() => save()}>{busy ? "Saving…" : "Save result"}</button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-count-choice",
+    date: "2026-12-18",
+    title: "Tests ask before they don't count",
+    items: ["Saving a test without Rested and Same warm-up ticked now asks \"Count this result?\": one tap ticks both and saves, or log it without counting."],
+  },
+  {
     id: "2026-12-18-body-fat-goal-body",
     date: "2026-12-18",
     title: "Body shows your body fat goal",

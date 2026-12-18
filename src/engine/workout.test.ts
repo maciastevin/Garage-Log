@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
-import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, parseStepSets, previousSets, progressOf, stepEntry, stepSetsLine, withStepSets, type Workout, type WorkoutLift, type WorkoutStepEntry } from "./workout";
+import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, parseStepSets, previousSets, progressOf, stepEntry, stepSetsLine, testCounted, TEST_NOT_COUNTED, withStepSets, type Workout, type WorkoutLift, type WorkoutStepEntry } from "./workout";
 
 const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
 const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
@@ -205,5 +205,22 @@ describe("finisher sets", () => {
     expect((up.blocks[0] as WorkoutStepEntry).sets).toHaveLength(3);
     expect((up.blocks[1] as WorkoutStepEntry).sets).toBeUndefined();
     expect(withStepSets(up)).toBe(up);
+  });
+});
+
+describe("workout max tests follow the testing rules (page review, Dec 18)", () => {
+  const test = (extra: Partial<WorkoutLift> = {}): WorkoutLift => ({
+    type: "lift", exerciseId: "push", name: "Push-ups", kind: "test", method: "bodyweight", restMinutes: [4, 4], instruction: "",
+    sets: [{ tag: "test", reps: 20, done: true }], ...extra,
+  });
+  it("a held test (before any screen) logs light: no new max", () => {
+    expect(liftResult(test({ light: { why: "wait" } }))).toEqual({ kind: "light", sets: [{ reps: 20 }] });
+    expect(liftResult(test())).toEqual({ kind: "test", sets: [{ reps: 20 }] });
+  });
+  it("without Rested and Same warm-up it's not counted; a max on record stays", () => {
+    const res = { kind: "test" as const, sets: [{ reps: 20 }] };
+    expect(testCounted(test({ conditions: ["rested", "warmup"] }), res, true)).toEqual({ res, note: null });
+    expect(testCounted(test({ conditions: ["warmup"] }), res, true)).toEqual({ res: { kind: "light", sets: res.sets }, note: `${TEST_NOT_COUNTED} Your last max stays.` });
+    expect(testCounted(test(), res, false)).toEqual({ res, note: TEST_NOT_COUNTED });
   });
 });

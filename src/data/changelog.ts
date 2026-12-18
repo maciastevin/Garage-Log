@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-18-max-test-rules",
+    date: "2026-12-18",
+    title: "Max tests in a workout follow the testing rules",
+    items: [
+      "Before your foundation check, a max test in a workout is just practice and doesn't set your working sets.",
+      "After it, a max test asks Rested and Same warm-up; without both it's kept but not counted, and your last max stays.",
+    ],
+  },
+  {
     id: "2026-12-18-settings-retest",
     date: "2026-12-18",
     title: "Settings shows where you stand",

@@ -126,8 +126,8 @@ describe("the ladder in training", () => {
   });
   const w: Workout = { id: "w", itemId: "i", date: "2027-01-12", title: "T", area: "Strength", status: "active", startedAt: "", blocks: [lift("hack", "two-set"), lift("pullups", "bodyweight")] };
 
-  it("does nothing before the first screen", () => {
-    expect(withLadder(w, ladder([], "2027-01-12"), exercises)).toBe(w);
+  it("before the first screen, adds no drills and changes no work sets (only max tests are held)", () => {
+    expect(withLadder(w, ladder([], "2027-01-12"), exercises)).toEqual(w);
   });
 
   it("adds Correct drills and gates lifts that load an area at Correct", () => {
@@ -284,5 +284,15 @@ describe("where you stand in Settings (page review, Dec 18)", () => {
     expect(areaRungLine(hips, "2026-12-10")).toBe("Hips and legs · Correct · retest Dec 19");
     expect(areaRungLine(l.areas.find((a) => a.area === "upper")!, "2026-12-20")).toBe("Upper body · Build");
     expect(retestScope(l)).toBe("1 check + pain map");
+  });
+});
+
+describe("no automatic max test before a screen (page review, Dec 18)", () => {
+  it("withLadder holds a test lift as practice when nothing is screened", () => {
+    const w = { id: "w", itemId: "i", date: "2026-12-07", title: "Push", area: "Strength", status: "active", startedAt: "", blocks: [
+      { type: "lift", exerciseId: "push", name: "Push-ups", kind: "test", method: "bodyweight", restMinutes: [4, 4], instruction: "", sets: [{ tag: "test", done: false }] },
+    ] } as unknown as Workout;
+    const out = withLadder(w, ladder([], "2026-12-07"), []);
+    expect((out.blocks[0] as WorkoutLift).light?.why).toMatch(/^Do the foundation check first/);
   });
 });

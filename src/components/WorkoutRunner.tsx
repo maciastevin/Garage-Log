@@ -375,6 +375,25 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                     <HowLink exerciseId={b.exerciseId} />
                   </div>
                   {w.blocks.find((x) => x.type === "lift" && x.method === b.method) === b && <WhatsThis term={b.method === "two-set" ? "twoSet" : "bodyweight"} />}
+                  {b.kind === "test" && !b.light && (
+                    // The testing rules (page review, Dec 18): a max test counts only rested and after the same warm-up.
+                    <div className="td-conds test-conds" role="group" aria-label="Before this max test">
+                      {[
+                        { id: "rested", label: "Rested 48 h for this area (72 h for legs)" },
+                        { id: "warmup", label: "Same warm-up as last test" },
+                      ].map((c) => (
+                        <label key={c.id} className="td-cond">
+                          <input
+                            type="checkbox"
+                            checked={(b.conditions ?? []).includes(c.id)}
+                            onChange={(e) => setBlock(i, { ...b, conditions: e.target.checked ? [...(b.conditions ?? []), c.id] : (b.conditions ?? []).filter((x) => x !== c.id) })}
+                          />
+                          <span>{c.label}</span>
+                        </label>
+                      ))}
+                      <p className="muted">Without both, the result is kept but not counted.</p>
+                    </div>
+                  )}
                   {(rec?.heaviest || rec?.mostReps) && (
                     <p className="mono muted">
                       Best: {rec.heaviest ? `${kgToLiftUnit(rec.heaviest.weightKg, unit)} ${unit} × ${rec.heaviest.reps}` : `${rec.mostReps!.reps} reps`}

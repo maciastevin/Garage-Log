@@ -7,7 +7,7 @@ import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
 import { withPhilosophy } from "./philosophyLessons";
 import { logError } from "../lib/errors";
-import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, stepSetsLine, type Workout } from "../engine/workout";
+import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, stepSetsLine, testCounted, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -351,8 +351,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         for (const b of w.blocks) {
           if (b.type !== "lift") continue;
           const ex = exercises.find((e) => e.id === b.exerciseId);
-          const res = liftResult(b);
-          if (!ex || !res) continue;
+          const raw = liftResult(b);
+          if (!ex || !raw) continue;
+          const counted = testCounted(b, raw, ex.state.method === "bodyweight" && ex.state.testedMax != null);
+          const res = counted.res;
           // Finished before (a retry after a failed save): don't progress it again. If the log made it but the
           // exercise didn't, put the result state on it now.
           const prior = state.logs.find((l) => l.kind === "strength" && l.workoutId === w.id && l.exerciseId === ex.id);
@@ -367,7 +369,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
           const bodyKg = loadsBodyweight(ex) ? latestBodyKg(state.logs) : 0;
           const before = exerciseRecords(logs, ex.id, bodyKg);
           const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
-          out.push({ lift: b.name, outcome: b.light ? `${b.light.why} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b, bodyKg) });
+          const lead = [b.light?.why, counted.note].filter(Boolean).join(" ");
+          out.push({ lift: b.name, outcome: lead ? `${lead} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b, bodyKg) });
           if (item) {
             const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
             item = { ...item, results: item.results ? `${item.results}\n${line}` : line };

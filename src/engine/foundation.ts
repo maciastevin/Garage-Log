@@ -407,8 +407,14 @@ const GATE_WHY: Record<BodyArea, string> = {
  * - Lifts loading an area at Correct become lighter days ("light", so progression never moves): bodyweight for
  *   legs (2-Set weights go to 0), one rep fewer per set for Bodyweight Method lifts.
  */
+/** Page review (Dec 18): an automatic max test before any foundation check is held — practice only, no working sets. */
+export const TEST_WAITS = "Do the foundation check first: this max test waits for it, so today's set is practice and sets no working sets.";
+
 export function withLadder(w: Workout, l: Ladder, exercises: Exercise[]): Workout {
-  if (!l.screened) return w;
+  if (!l.screened) {
+    // No automatic max test before a screen (Training Philosophy: test before train, evaluate before test).
+    return { ...w, blocks: w.blocks.map((b) => (b.type === "lift" && b.kind === "test" && !b.light ? { ...b, light: { why: TEST_WAITS } } : b)) };
+  }
   const have = new Set(w.blocks.map((b) => (b.type === "step" ? b.id : "")));
   const drills: WorkoutStepEntry[] = correctDrills(l)
     .filter((d) => !have.has(d.id))

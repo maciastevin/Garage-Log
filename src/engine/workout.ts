@@ -35,6 +35,8 @@ export interface WorkoutLift {
   sets: WorkoutSet[];
   /** A lighter day for this lift (readiness, pain or an in-session deload): why, and whether it's a deload. Logged as "light", so the working weight stays. */
   light?: { why: string; deload?: boolean };
+  /** A max test's conditions (page review, Dec 18): "rested", "warmup". Both ticked or the result doesn't count. */
+  conditions?: string[];
   /** Pain during this lift, 0–10 (engine/foundation liftPain). Above 3 the lift stops and its area drops back to Correct. */
   pain?: number;
   /** Added during the workout (Dec 2026): can be removed while no set is done. */
@@ -228,6 +230,20 @@ export function progressOf(w: Workout): { done: number; total: number } {
   return { done, total };
 }
 
+export const TEST_NOT_COUNTED = "Not counted: rested and same warm-up weren't ticked.";
+
+/**
+ * Page review (Dec 18), Workout finish fix 1: a workout max test follows the testing rules. Without Rested and
+ * Same warm-up it's marked not counted; if a max is already on record, that max (and its working sets) stays.
+ * Returns what to save and the note to put in front of the outcome.
+ */
+export function testCounted(b: WorkoutLift, res: { kind: SessionKind; sets: SetResult[] }, hadMax: boolean): { res: { kind: SessionKind; sets: SetResult[] }; note: string | null } {
+  if (b.kind !== "test" || res.kind !== "test") return { res, note: null };
+  const c = b.conditions ?? [];
+  if (c.includes("rested") && c.includes("warmup")) return { res, note: null };
+  return { res: hadMax ? { kind: "light", sets: res.sets } : res, note: hadMax ? `${TEST_NOT_COUNTED} Your last max stays.` : TEST_NOT_COUNTED };
+}
+
 /**
  * What one lift saves into progression when the workout finishes, or null if nothing that counts was done.
  * test → the max set; find → the logged (find) set; work → the working sets in order (extras only for the record).
@@ -236,7 +252,8 @@ export function liftResult(b: WorkoutLift): { kind: SessionKind; sets: SetResult
   const done = b.sets.filter((s) => s.done && (s.reps ?? 0) > 0);
   if (b.kind === "test") {
     const t = done.find((s) => s.tag === "test");
-    return t ? { kind: "test", sets: [{ reps: t.reps! }] } : null;
+    // A held test (no foundation check yet) is practice: logged light, so it sets no working sets.
+    return t ? { kind: b.light ? "light" : "test", sets: [{ reps: t.reps! }] } : null;
   }
   if (b.kind === "find") {
     const f = done.find((s) => s.tag === "find" && (s.doneWeightKg ?? s.weightKg ?? 0) > 0);

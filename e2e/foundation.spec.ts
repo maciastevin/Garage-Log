@@ -6,8 +6,9 @@ test("Start true → foundation screen → results → ladder on Today", async (
   await seed(page, { settings, logs: {} });
   await page.goto("/");
   const ladder = page.locator(".fd-ladder");
-  await expect(ladder.getByRole("heading", { name: "Evaluate first" })).toBeVisible();
-  await ladder.getByRole("button", { name: "Start true" }).click();
+  // Start true is step 1 of Get started (page review, Dec 18); the ladder card leaves it to the checklist.
+  await expect(page.locator(".get-started").getByRole("button", { name: "Start true" })).toBeVisible();
+  await page.getByRole("button", { name: "Start true" }).click();
   await expect(page.getByRole("heading", { name: "Start true" })).toBeVisible();
   await page.screenshot({ path: "/tmp/fd-a1.png" });
   await page.getByRole("button", { name: "Start the foundation screen" }).click();

@@ -6,7 +6,7 @@ import {
   areaFindings,
   retestStatus,
   SCREEN_ITEMS, SCREEN_MAX, MOBILITY_MAX, currentScreen, feetFlagged, ladder, retestItems, screenSummary, screenTotals,
-  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, afterPainCarry, withAfterPain, fullPainMap, retestScope, areaRungLine, type ScreenScore,
+  upperGates, correctDrills, withLadder, liftPain, trainingPain, postureLinks, afterPainCarry, withAfterPain, fullPainMap, retestScope, areaRungLine, foundationHint, type ScreenScore,
 } from "./foundation";
 
 const all = (v: ScreenScore) => Object.fromEntries(SCREEN_ITEMS.map((i) => [i.id, v])) as Record<string, ScreenScore>;
@@ -280,8 +280,11 @@ describe("where you stand in Settings (page review, Dec 18)", () => {
   it("reads each area's rung and retest", () => {
     const l = ladder([screen("2026-12-05", { ...all(3), deepsquat: 1 }, { pain: fullPainMap({ knees: 3 }) })], "2026-12-20");
     const hips = l.areas.find((a) => a.area === "hips")!;
-    expect(areaRungLine(hips, "2026-12-20")).toBe("Hips and legs · Correct · retest due");
-    expect(areaRungLine(hips, "2026-12-10")).toBe("Hips and legs · Correct · retest Dec 19");
+    // With its findings, as Learn says them (page review, Dec 19).
+    expect(areaRungLine(hips, "2026-12-20")).toBe("Hips and legs · Correct · retest due · Deep squat 1 · Knees 3/10");
+    expect(areaRungLine(hips, "2026-12-10")).toBe("Hips and legs · Correct · retest Dec 19 · Deep squat 1 · Knees 3/10");
+    expect(foundationHint(l, "2026-12-20")).toBe("Hips and legs · retest due");
+    expect(foundationHint(l, "2026-12-10")).toBe("Last screen Dec 5 · screen each block, test week");
     expect(areaRungLine(l.areas.find((a) => a.area === "upper")!, "2026-12-20")).toBe("Upper body · Build");
     expect(retestScope(l)).toBe("1 check + pain map");
   });

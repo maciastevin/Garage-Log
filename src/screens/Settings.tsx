@@ -29,11 +29,12 @@ import { easyModeLine, easyModeOn } from "../engine/readiness";
 
 import { ScreenFlow, useLadder } from "../components/Foundation";
 import { TestDay } from "../components/TestDay";
-import { AREA_LABEL, PAIN_OK, PAIN_STOP, RETEST_DAYS, SCREEN_ITEMS, areaRungLine, retestScope } from "../engine/foundation";
+import { AREA_LABEL, PAIN_OK, PAIN_STOP, RETEST_DAYS, SCREEN_ITEMS, areaRungLine, foundationHint, retestScope } from "../engine/foundation";
 
 export default function Settings({ onClose }: { onClose: () => void }) {
   const { state, actions, runtime } = useData();
   const s = state.settings;
+  const ladderNow = useLadder(localToday());
   const [me, setMe] = useState<{ name: string; avatarUrl: string } | null>(null);
 
   useEffect(() => {
@@ -97,7 +98,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           <RacesSection />
         </Group>
 
-        <Group title="Foundation and testing" hint="Screen each block, test week, retests">
+        <Group title="Foundation and testing" hint={foundationHint(ladderNow, localToday())}>
         <FoundationSettings />
         </Group>
 

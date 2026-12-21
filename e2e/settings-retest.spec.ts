@@ -14,8 +14,10 @@ test("on Dec 20 Settings reads Hips and legs · Correct · retest due, and its r
   await page.locator(".loading").waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Settings" }).click();
   const group = page.locator(".settings-group", { hasText: "Foundation and testing" });
+  // Closed, the group already says what's due (page review, Dec 19).
+  await expect(group).toContainText("Hips and legs · retest due");
   await group.locator(".settings-group-title").click();
-  await expect(group.getByRole("list", { name: "Where you stand" })).toContainText("Hips and legs · Correct · retest due");
+  await expect(group.getByRole("list", { name: "Where you stand" })).toContainText("Hips and legs · Correct · retest due · Deep squat 1 · Knees 3/10");
   await group.getByRole("button", { name: "Retest now · 1 check + pain map" }).click();
   await expect(page.getByText("Retest · pain map")).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();

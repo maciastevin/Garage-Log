@@ -55,6 +55,7 @@ export function strengthSeries(logs: LogEntry[], exerciseId: string, isPullup = 
   for (const l of mine) {
     const sets = l.sets!;
     if (l.sessionKind === "test") {
+      if (l.notCounted) continue; // practice max (page review, Dec 19): not a tested max
       tests.push({ date: l.date, value: sets[0].reps, label: `max ${sets[0].reps}` });
     } else if (l.method === "two-set") {
       const kg = sets[0].weightKg ?? 0;

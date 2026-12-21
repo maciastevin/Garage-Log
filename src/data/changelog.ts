@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-practice-max",
+    date: "2026-12-19",
+    title: "An unticked first max is practice",
+    items: ["A first max test without Rested and Same warm-up now reads \"Practice max, not counted\", gives starting sets until a rested retest, and stays out of Progress."],
+  },
+  {
     id: "2026-12-19-settings-retest-hint",
     date: "2026-12-19",
     title: "Settings says a retest is due",

@@ -288,7 +288,8 @@ export function pullupNumber(logs: LogEntry[], exercises: Exercise[], today: str
     const log = logs
       .filter((l) => l.kind === "strength" && l.exerciseId === pull!.id && l.sessionKind === "test" && l.date <= today && l.sets?.[0]?.reps === max)
       .sort((a, b) => b.date.localeCompare(a.date))[0];
-    fromMax = { value: max, date: log?.date ?? today };
+    // A practice max (saved not counted, page review Dec 19) sets starting sets but isn't the number.
+    if (!log?.notCounted) fromMax = { value: max, date: log?.date ?? today };
   }
   if (!test) return fromMax;
   if (!fromMax) return { value: test.value, date: test.date };

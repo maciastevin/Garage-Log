@@ -112,6 +112,8 @@ export interface LogEntry {
   sessionKind?: SessionKind;
   sets?: SetResult[];
   outcome?: string;
+  /** A max test saved without Rested and Same warm-up (page review, Dec 19): practice, left out of Progress. */
+  notCounted?: boolean;
   /** Every set done in a workout (warm-ups, ramps, extras), for records; `sets` stays what progression used. */
   allSets?: (SetResult & { tag: import("../engine/workout").SetTag })[];
   /** The workout this log came from. */

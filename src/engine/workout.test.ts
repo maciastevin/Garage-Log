@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
-import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, parseStepSets, previousSets, progressOf, stepEntry, stepSetsLine, testCounted, TEST_NOT_COUNTED, withStepSets, type Workout, type WorkoutLift, type WorkoutStepEntry } from "./workout";
+import { buildWorkout, exerciseRecords, liftLine, liftResult, newBests, nextUp, nudgeWeightKg, parseStepSets, previousSets, progressOf, stepEntry, practiceOutcome, stepSetsLine, testCounted, TEST_NOT_COUNTED, withStepSets, type Workout, type WorkoutLift, type WorkoutStepEntry } from "./workout";
 
 const hack: Exercise = { id: "hackSquat", name: "Hack squat", movement: "legs", state: { method: "two-set", weightKg: 104.33, incrementKg: 2.27 } };
 const findEx: Exercise = { id: "lunges", name: "Lunges", movement: "legs", state: { method: "two-set", weightKg: null, incrementKg: 2.27 } };
@@ -221,6 +221,8 @@ describe("workout max tests follow the testing rules (page review, Dec 18)", () 
     const res = { kind: "test" as const, sets: [{ reps: 20 }] };
     expect(testCounted(test({ conditions: ["rested", "warmup"] }), res, true)).toEqual({ res, note: null });
     expect(testCounted(test({ conditions: ["warmup"] }), res, true)).toEqual({ res: { kind: "light", sets: res.sets }, note: `${TEST_NOT_COUNTED} Your last max stays.` });
-    expect(testCounted(test(), res, false)).toEqual({ res, note: TEST_NOT_COUNTED });
+    // No max on record (page review, Dec 19): it sets starting sets but is saved as practice, not counted.
+    expect(testCounted(test(), res, false)).toEqual({ res, note: null, notCounted: true });
+    expect(practiceOutcome(12, 6)).toBe("Practice max 12, not counted. Starting sets 4 × 6 until a rested retest.");
   });
 });

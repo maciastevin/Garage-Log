@@ -228,3 +228,17 @@ export function calorieConflicts(logs: LogEntry[], foods: Food[], today: string)
   }
   return out;
 }
+
+export type FuelStep = "weigh-in" | "targets" | "same" | "photo" | "add";
+
+/**
+ * Fuel's one amber next step (page review, Dec 19): no weigh-in → log one; no targets → work them out; else the
+ * current slot's "Same as yesterday" when it's empty and yesterday had it; else a photo of the meal (B4), or
+ * Quick add where photos aren't available.
+ */
+export function fuelNextStep(o: { weighedIn: boolean; hasTargets: boolean; slotEmpty: boolean; sameYesterday: boolean; canPhoto: boolean }): FuelStep {
+  if (!o.weighedIn) return "weigh-in";
+  if (!o.hasTargets) return "targets";
+  if (o.slotEmpty && o.sameYesterday) return "same";
+  return o.canPhoto ? "photo" : "add";
+}

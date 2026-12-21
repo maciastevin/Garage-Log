@@ -158,3 +158,15 @@ describe("audit fixes (Dec 2026)", () => {
     expect(calorieConflicts([{ ...meal, kcal: 250 }], [food], "2026-12-06")).toHaveLength(0);
   });
 });
+
+describe("fuelNextStep (page review, Dec 19)", () => {
+  it("weigh-in, then targets, then the slot's same-as-yesterday, then a photo", async () => {
+    const { fuelNextStep } = await import("./fuel");
+    const base = { weighedIn: true, hasTargets: true, slotEmpty: true, sameYesterday: true, canPhoto: true };
+    expect(fuelNextStep({ ...base, weighedIn: false, hasTargets: false })).toBe("weigh-in");
+    expect(fuelNextStep({ ...base, hasTargets: false })).toBe("targets");
+    expect(fuelNextStep(base)).toBe("same");
+    expect(fuelNextStep({ ...base, slotEmpty: false })).toBe("photo");
+    expect(fuelNextStep({ ...base, sameYesterday: false, canPhoto: false })).toBe("add");
+  });
+});

@@ -57,3 +57,5 @@
 .macro-warn { margin: 8px 0 0; }
 .fuel-why summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
 .fuel-why p { margin: 6px 0; }
+.fuel-next { width: 100%; min-height: 48px; margin: 4px 0 12px; }
+.fuel-weigh { display: grid; gap: 8px; }

@@ -7,7 +7,7 @@ import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
 import { withPhilosophy } from "./philosophyLessons";
 import { logError } from "../lib/errors";
-import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, stepSetsLine, testCounted, type Workout } from "../engine/workout";
+import { allDoneSets, exerciseRecords, latestBodyKg, liftResult, loadsBodyweight, newBests, practiceOutcome, stepSetsLine, testCounted, type Workout } from "../engine/workout";
 import {
   COLLECTIONS,
   DEFAULT_SETTINGS,
@@ -54,6 +54,8 @@ interface Actions {
     /** From a workout: every set done (records) and the workout id. */
     allSets?: LogEntry["allSets"];
     workoutId?: string;
+    /** A max test without Rested and Same warm-up: saved as practice (`practiceOutcome`). */
+    notCounted?: boolean;
   }): Promise<string>;
   /** Start workout: save the in-progress workout (survives closing the app). */
   saveWorkout(w: Workout): Promise<void>;
@@ -261,11 +263,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       },
 
-      logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId, allSets, workoutId }) => {
+      logStrength: async ({ exercise, kind, sets, date, note, item, replaceLogId, allSets, workoutId, notCounted }) => {
         // A find with 0 reps or no weight changes nothing: don't write a log, an item result or activity.
         if (isEmptyFind(kind, sets)) return "Nothing saved: enter the weight and the reps you did.";
         const unit = state.settings.weightUnit;
         const r = applyStrength(exercise, kind, sets, unit);
+        const practice = !!notCounted && kind === "test";
+        if (practice) r.outcome = practiceOutcome(sets[0]?.reps ?? 0, r.exercise.state.method === "bodyweight" ? r.exercise.state.repsPerSet : null);
         const old = replaceLogId ? state.logs.find((l) => l.id === replaceLogId) : undefined;
         const prevWeightKg =
           kind !== "find" ? undefined : old ? old.prevWeightKg ?? null : exercise.state.method === "two-set" ? exercise.state.weightKg : null;
@@ -284,6 +288,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             sessionKind: kind,
             sets,
             outcome: r.outcome,
+            ...(practice ? { notCounted: true } : {}),
             prevWeightKg,
             prevState: old?.prevState ?? exercise.state,
             resultState: r.exercise.state,
@@ -368,9 +373,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
           const bodyKg = loadsBodyweight(ex) ? latestBodyKg(state.logs) : 0;
           const before = exerciseRecords(logs, ex.id, bodyKg);
-          const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note });
+          const outcome = await actionsRef.current.logStrength({ exercise: ex, kind: res.kind, sets: res.sets, date: w.date, item, allSets: allDoneSets(b), workoutId: w.id, note: w.note, notCounted: counted.notCounted });
           const lead = [b.light?.why, counted.note].filter(Boolean).join(" ");
-          out.push({ lift: b.name, outcome: lead ? `${lead} ${outcome}` : outcome, bests: b.light ? [] : newBests(before, b, bodyKg) });
+          out.push({ lift: b.name, outcome: lead ? `${lead} ${outcome}` : outcome, bests: b.light || counted.notCounted ? [] : newBests(before, b, bodyKg) });
           if (item) {
             const line = summarizeSets(ex.name, res.kind, res.sets, state.settings.weightUnit);
             item = { ...item, results: item.results ? `${item.results}\n${line}` : line };

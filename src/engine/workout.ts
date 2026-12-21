@@ -236,12 +236,20 @@ export const TEST_NOT_COUNTED = "Not counted: rested and same warm-up weren't ti
  * Page review (Dec 18), Workout finish fix 1: a workout max test follows the testing rules. Without Rested and
  * Same warm-up it's marked not counted; if a max is already on record, that max (and its working sets) stays.
  * Returns what to save and the note to put in front of the outcome.
+ * Page review (Dec 19): with no max on record, the result still sets starting sets but is saved as practice
+ * (`notCounted`): its outcome is `practiceOutcome`, never "New max", and Progress leaves it out.
  */
-export function testCounted(b: WorkoutLift, res: { kind: SessionKind; sets: SetResult[] }, hadMax: boolean): { res: { kind: SessionKind; sets: SetResult[] }; note: string | null } {
+export function testCounted(b: WorkoutLift, res: { kind: SessionKind; sets: SetResult[] }, hadMax: boolean): { res: { kind: SessionKind; sets: SetResult[] }; note: string | null; notCounted?: true } {
   if (b.kind !== "test" || res.kind !== "test") return { res, note: null };
   const c = b.conditions ?? [];
   if (c.includes("rested") && c.includes("warmup")) return { res, note: null };
-  return { res: hadMax ? { kind: "light", sets: res.sets } : res, note: hadMax ? `${TEST_NOT_COUNTED} Your last max stays.` : TEST_NOT_COUNTED };
+  if (hadMax) return { res: { kind: "light", sets: res.sets }, note: `${TEST_NOT_COUNTED} Your last max stays.` };
+  return { res, note: null, notCounted: true };
+}
+
+/** An uncounted first max: "Practice max 12, not counted. Starting sets 4 × 6 until a rested retest." */
+export function practiceOutcome(max: number, repsPerSet: number | null): string {
+  return `Practice max ${max}, not counted.${repsPerSet ? ` Starting sets 4 × ${repsPerSet} until a rested retest.` : ""}`;
 }
 
 /**

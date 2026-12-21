@@ -52,5 +52,21 @@ test("a screened max test with Rested unticked saves marked not counted", async 
   const conds = page.getByRole("group", { name: "Before this max test" });
   await conds.getByLabel("Same warm-up as last test").check();
   await doTheTest(page);
-  await expect(page.getByText("Not counted: rested and same warm-up weren't ticked.", { exact: false })).toBeVisible();
+  // With no max on record it's practice (page review, Dec 19).
+  await expect(page.getByText("Practice max 12, not counted.", { exact: false }).first()).toBeVisible();
+});
+
+test("a screened first max with nothing ticked is practice: no New max, marked, and Progress leaves it out", async ({ page }) => {
+  // Page review (Dec 19), Workout finish fix 1: make "Not counted" true.
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, { settings, items, exercises: ex(null), logs: screened });
+  await page.goto("/");
+  await page.locator(".loading").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await doTheTest(page);
+  await expect(page.getByText("Practice max 12, not counted. Starting sets 4 × 6 until a rested retest", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("New max", { exact: false })).toHaveCount(0);
+  const saved = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("garage-log:v2:logs")!)) as { kind: string; sessionKind?: string; notCounted?: boolean }[]);
+  expect(saved.find((l) => l.kind === "strength" && l.sessionKind === "test")?.notCounted).toBe(true);
 });

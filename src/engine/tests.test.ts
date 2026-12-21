@@ -173,6 +173,11 @@ describe("one pull-up number, and mobility per screen (page review, Dec 19)", ()
     // A tested max from a Dec 1 max test is older than the Dec 7 test.
     const maxLog = { id: "m", date: "2026-12-01", kind: "strength", exerciseId: "pullups", sessionKind: "test", sets: [{ reps: 14 }], createdAt: "x", source: "app" } as unknown as LogEntry;
     expect(pullupNumber([...logs, maxLog], [pull], "2026-12-19")).toEqual({ value: 12, date: "2026-12-07" });
+    // A practice max (saved not counted, page review Dec 19) is left out: the counted test stays the number.
+    const practice = { ...maxLog, date: "2026-12-18", notCounted: true } as LogEntry;
+    expect(pullupNumber([...logs, practice], [pull], "2026-12-19")).toEqual({ value: 12, date: "2026-12-07" });
+    const { strengthSeries } = await import("./stats");
+    expect(strengthSeries([practice], "pullups").tests).toEqual([]);
     const r = testResult(QUALITY_TESTS.find((t) => t.id === "t-pullups-max")!, { logs, today: "2026-12-19" });
     expect(strengthFromExercises(r, [pull], logs, "2026-12-19").text).toBe("14 pull-ups");
   });

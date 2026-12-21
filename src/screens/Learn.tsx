@@ -149,7 +149,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
                 </article>
               )}
               <h3 className="sub" style={ladderNow.screened ? { marginTop: 0 } : undefined}>The philosophy · {done} of {series.length} read</h3>
-              <ul className="lesson-list">{series.map(row("series"))}</ul>
+              <ul className="lesson-rows">{series.map(row("series"))}</ul>
               {mine.length > 0 && (
                 <>
                   <h3 className="sub">For where you are: {ladderNow.areas.filter((a) => a.stage === 2).map((a) => a.label.toLowerCase()).join(" and ")} at Correct</h3>
@@ -187,7 +187,7 @@ export default function Learn({ focus, onClose }: { focus?: string; onClose: () 
             <button key={q} aria-pressed={quality === q} className={quality === q ? "chip on" : "chip"} onClick={() => setQuality(quality === q ? null : q)}>{QUALITY_LABEL[q][0].toUpperCase() + QUALITY_LABEL[q].slice(1)}</button>
           ))}
         </div>
-        {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-list">{libraryList.map(row("library"))}</ul>}
+        {list.length === 0 ? <p className="muted">No cards match.</p> : <ul className="lesson-rows">{libraryList.map(row("library"))}</ul>}
         <SuggestTopic initial={list.length === 0 ? text : ""} />
       </div>
       {screening && <ScreenFlow today={today} retest={screening === "retest"} onClose={() => setScreening(null)} />}

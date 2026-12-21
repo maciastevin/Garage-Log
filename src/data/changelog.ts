@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-learn-layout",
+    date: "2026-12-19",
+    title: "Learn layout fixes",
+    items: ["Learn's filter chips are full height again, and an opened card shows numbered key rules and red mistake markers without a box inside the box."],
+  },
+  {
     id: "2026-12-19-log-edit-count",
     date: "2026-12-19",
     title: "Log edits follow the count rule",

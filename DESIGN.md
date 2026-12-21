@@ -377,7 +377,7 @@ Tevin chose Design C's layouts ("most useful"); all three looks above still appl
   big ("6 of 15 pull-ups in one set").
 - **Plan:** each day is a stacked weekday + big date (today = filled circle); the full date stays for screen
   readers (`.sr-only`).
-- **Log and Learn:** filter chips are one scrolling row (`.chips-row.scroll`).
+- **Log and Learn:** filter chips are one scrolling row (`.chips-row.scroll`), which never shrinks below its 44 px chips. Learn's list of cards is one boxed `.lesson-rows`; inside an opened card, key rules are a plain numbered list and mistakes keep their red markers (`.lesson-list`, no inner box).
 - **Menu:** each item has an icon square, name, hint and chevron.
 - In Calm Signal and Daylight, quality tags are capitalised ("Strength") since those looks drop all-caps.
 

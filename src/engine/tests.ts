@@ -64,6 +64,9 @@ export const CONDITIONS = [
   { id: "video", label: "Filmed it" },
 ] as const;
 
+/** How a ticked condition reads on a Log row (page review, Dec 19): "rested · same warm-up". */
+export const CONDITION_SHORT: Record<string, string> = { rested: "rested", warmup: "same warm-up", clean: "clean reps", video: "filmed" };
+
 export interface TestData {
   /** Condition ids ticked when the result was saved. */
   conditions: string[];
@@ -326,19 +329,21 @@ export function testLogLine(logs: LogEntry[], l: LogEntry): string | null {
   if (!t || !head) return null;
   const all = testLogs(logs, t.id, "9999-12-31");
   const i = all.findIndex((x) => x.id === l.id);
-  if (i < 0) return head;
+  // Its ticked conditions follow (page review, Dec 19); "rested and same warm-up weren't ticked" isn't contradicted.
+  const ticked = (only?: string[]) => CONDITIONS.filter((c) => l.test?.conditions?.includes(c.id) && (!only || only.includes(c.id))).map((c) => ` · ${CONDITION_SHORT[c.id]}`).join("");
+  if (i < 0) return head + ticked();
   const { history } = countResults(all.map((x) => ({ date: x.date, value: x.value!, conditions: x.test?.conditions })), t.better);
   const me = history[i];
   if (!me.counted) {
     const clean = !l.test?.conditions || COUNT_CONDITIONS.every((c) => l.test!.conditions!.includes(c));
-    return `${head} · ${clean ? "not counted: more than 10% down, retest on a better day" : "not counted: rested and same warm-up weren't ticked"}`;
+    return `${head} · ${clean ? "not counted: more than 10% down, retest on a better day" : "not counted: rested and same warm-up weren't ticked"}${ticked(clean ? undefined : ["clean", "video"])}`;
   }
   const prev = history.slice(0, i).reverse().find((h) => h.counted);
-  if (!prev) return `${head} · first test`;
+  if (!prev) return `${head} · first test${ticked()}`;
   const diff = Math.round((me.value - prev.value) * 100) / 100;
-  if (diff === 0) return `${head} · same as ${formatDay(prev.date, false)}`;
+  if (diff === 0) return `${head} · same as ${formatDay(prev.date, false)}${ticked()}`;
   const unit = t.unit === "seconds" ? " s" : t.unit === "m" ? " m" : "";
-  return `${head} · ${diff > 0 ? "+" : "−"}${Math.abs(diff)}${unit} since ${formatDay(prev.date, false)}`;
+  return `${head} · ${diff > 0 ? "+" : "−"}${Math.abs(diff)}${unit} since ${formatDay(prev.date, false)}${ticked()}`;
 }
 
 export function testSummary(l: LogEntry, named = true): string | null {

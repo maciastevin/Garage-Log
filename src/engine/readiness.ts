@@ -27,6 +27,16 @@ export interface Readiness {
   sleepFrom?: "garmin";
 }
 
+const FEEL_TEXT: Record<Feel, string> = { good: "Good", off: "Slightly off", fatigued: "Fatigued" };
+
+/** A readiness Log row (page review, Dec 19): "Good · niggle at left elbow · some soreness · 7 h sleep". */
+export function readinessLine(r: Readiness): string {
+  const at = r.painWhere?.trim() ? ` at ${r.painWhere.trim()}` : "";
+  const pain = r.pain === "niggle" ? `niggle${at}` : r.pain === "warmup-off" ? `warm-up felt off${at}` : r.pain === "bad" ? `pain${at}` : "";
+  const sore = r.sore === "some" ? "some soreness" : r.sore === "very" ? "very sore" : "";
+  return [FEEL_TEXT[r.feel] ?? "Checked in", pain, sore, r.sleepH != null ? `${r.sleepH} h sleep` : ""].filter(Boolean).join(" · ");
+}
+
 export interface Advice {
   /** Barseagle intensity for the day, in percent. */
   intensity: 100 | 85 | 60;

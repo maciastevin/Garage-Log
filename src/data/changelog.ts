@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-log-edit-count",
+    date: "2026-12-19",
+    title: "Log edits follow the count rule",
+    items: ["Editing a test in Log without Rested and Same warm-up now asks whether to count it, and each test row lists what was ticked.", "Readiness rows say how the morning check went, and Edit can change it."],
+  },
+  {
     id: "2026-12-19-practice-max",
     date: "2026-12-19",
     title: "An unticked first max is practice",

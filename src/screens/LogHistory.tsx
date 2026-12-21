@@ -17,7 +17,8 @@ import { useData } from "../data/store";
 import { formatDay } from "../engine/dates";
 import { scalesUsed } from "../engine/body";
 import { afterPainLine, screenSummary } from "../engine/foundation";
-import { CONDITIONS, testById, testLogLine } from "../engine/tests";
+import { CONDITIONS, needsCountChoice, testById, testLogLine, withCountConditions } from "../engine/tests";
+import { readinessLine, type Feel, type Pain, type Readiness } from "../engine/readiness";
 import { liftLabel, minutesLabel, paceLabel, showDistance, showWeight } from "../lib/units";
 
 const FILTERS: { id: LogKind | "all"; label: string }[] = [
@@ -146,7 +147,7 @@ export default function LogHistory() {
 /** In "All", body and fuel entries fold into one quiet ledger per day so training stays readable. */
 const COMPACT = new Set<LogKind>(["meal", "readiness", "checkin", "weigh-in"]);
 
-function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg"; onOpen: (k: "meal" | "weigh-in") => void }) {
+function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg"; onOpen: (k: "meal" | "weigh-in" | "readiness") => void }) {
   const meals = logs.filter((l) => l.kind === "meal");
   const weigh = logs.find((l) => l.kind === "weigh-in" && l.weightLb);
   const other = logs.filter((l) => l.kind === "readiness" || l.kind === "checkin");
@@ -170,9 +171,18 @@ function DaySummary({ logs, unit, onOpen }: { logs: LogEntry[]; unit: "lb" | "kg
           <span className="chev" aria-hidden="true">›</span>
         </button>
       )}
-      {other.map((l) => (
-        <p key={l.id} className="day-summary-line muted">{l.title ?? l.kind}</p>
-      ))}
+      {other.map((l) =>
+        l.kind === "readiness" && l.readiness ? (
+          // What the morning check said, and a way to change it (page review, Dec 19).
+          <button key={l.id} className="day-summary-row" onClick={() => onOpen("readiness")}>
+            <span>Readiness</span>
+            <span className="mono muted">{readinessLine(l.readiness)}</span>
+            <span className="chev" aria-hidden="true">›</span>
+          </button>
+        ) : (
+          <p key={l.id} className="day-summary-line muted">{l.title ?? l.kind}</p>
+        )
+      )}
     </div>
   );
 }
@@ -222,6 +232,8 @@ function describe(l: LogEntry, s: Parameters<typeof showDistance>[1], logs: LogE
       const view = p.view.charAt(0).toUpperCase() + p.view.slice(1);
       return `${view} · ${n === 0 ? "all within limits" : `${n} finding${n === 1 ? "" : "s"}`}`;
     }
+    case "readiness":
+      return l.readiness ? readinessLine(l.readiness) : "Done";
     case "checkin":
       return l.checkin?.summary ?? "Weekly check-in";
     case "screen":
@@ -267,6 +279,8 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
   const qualityTest = log.kind === "benchmark" && !!testById(log.benchmarkId ?? "");
   const [testValue, setTestValue] = useState(log.value != null ? String(log.value) : "");
   const [conds, setConds] = useState<string[]>(log.test?.conditions ?? []);
+  const [askCount, setAskCount] = useState(false);
+  const [ready, setReady] = useState<Readiness | null>(log.readiness ?? null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [askBig, setAskBig] = useState<string | null>(null);
@@ -282,7 +296,8 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
     </label>
   );
 
-  async function save() {
+  /** `countAs`: the conditions chosen at "Count this result?" (page review, Dec 19). */
+  async function save(countAs?: string[]) {
     const base: Partial<LogEntry> = { date, note: note.trim() || undefined };
     let check: Check = {};
     if (log.kind === "run") {
@@ -303,7 +318,13 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
     if (qualityTest) {
       const v = Number(testValue);
       if (!(v > 0)) return setErr("Enter the result you got.");
-      Object.assign(base, { value: v, test: { ...(log.test ?? {}), conditions: conds } });
+      // Edit follows the count rule: without both ticked, ask first (never store an uncounted result silently).
+      if (!countAs && needsCountChoice(conds)) return setAskCount(true);
+      Object.assign(base, { value: v, test: { ...(log.test ?? {}), conditions: countAs ?? conds } });
+    }
+    if (log.kind === "readiness" && ready) {
+      const h = parseFloat(String(ready.sleepH ?? ""));
+      Object.assign(base, { readiness: { ...ready, sleepH: Number.isFinite(h) && h > 0 ? h : undefined, painWhere: ready.pain === "none" ? undefined : ready.painWhere?.trim() || undefined } });
     }
     if (Object.values(base).some((v) => typeof v === "number" && Number.isNaN(v))) return setErr("That isn't a number. Check the fields.");
     if (check.error) return setErr(check.error);
@@ -350,6 +371,45 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
             </div>
           </>
         )}
+        {log.kind === "readiness" && ready && (
+          <>
+            <label className="set">
+              <span>Feel</span>
+              <select aria-label="Feel" value={ready.feel} onChange={(e) => setReady({ ...ready, feel: e.target.value as Feel })}>
+                <option value="good">Good</option>
+                <option value="off">Slightly off</option>
+                <option value="fatigued">Fatigued</option>
+              </select>
+            </label>
+            <label className="set">
+              <span>Sleep (h)</span>
+              <input aria-label="Sleep hours" inputMode="decimal" value={ready.sleepH ?? ""} onChange={(e) => setReady({ ...ready, sleepH: e.target.value as unknown as number })} />
+            </label>
+            <label className="set">
+              <span>Soreness</span>
+              <select aria-label="Soreness" value={ready.sore ?? "no"} onChange={(e) => setReady({ ...ready, sore: e.target.value as Readiness["sore"] })}>
+                <option value="no">None</option>
+                <option value="some">Some</option>
+                <option value="very">Very sore</option>
+              </select>
+            </label>
+            <label className="set">
+              <span>Pain</span>
+              <select aria-label="Pain" value={ready.pain} onChange={(e) => setReady({ ...ready, pain: e.target.value as Pain })}>
+                <option value="none">None</option>
+                <option value="niggle">Niggle</option>
+                <option value="warmup-off">Warm-up felt off</option>
+                <option value="bad">Bad</option>
+              </select>
+            </label>
+            {ready.pain !== "none" && (
+              <label className="set span">
+                <span>Where</span>
+                <input aria-label="Where it hurts" value={ready.painWhere ?? ""} onChange={(e) => setReady({ ...ready, painWhere: e.target.value })} />
+              </label>
+            )}
+          </>
+        )}
         {log.kind === "meal" && [field("title", "Meal", "text"), field("kcal", "Calories"), field("proteinG", "Protein (g)"), field("carbsG", "Carbs (g)"), field("fatG", "Fat (g)"), field("time", "Time", "time")]}
         {log.kind === "strength" &&
           (rerun ? (
@@ -370,10 +430,19 @@ function EditEntry({ log, onDone }: { log: LogEntry; onDone: () => void }) {
         {msg && <p className="saved span">✓ {msg}</p>}
         {err && <p className="error span" role="alert">{err}</p>}
         {askBig && <p className="warn span" role="alert">{askBig}</p>}
-        <div className="actions span">
-          {msg ? <button onClick={onDone}>Close</button> : <button className="primary" onClick={save}>{askBig ? "Save anyway" : "Save"}</button>}
-          {!msg && <button className="link-btn" onClick={onDone}>Cancel</button>}
-        </div>
+        {askCount ? (
+          <div className="td-count span" role="group" aria-label="Count this result?">
+            <p className="fd-title">Count this result?</p>
+            <p className="muted">It counts only when you were rested and did the same warm-up, so tests compare like with like.</p>
+            <button className="primary go" onClick={() => save(withCountConditions(conds))}>Yes, rested and warmed up</button>
+            <button onClick={() => save(conds)}>Log it, don't count</button>
+          </div>
+        ) : (
+          <div className="actions span">
+            {msg ? <button onClick={onDone}>Close</button> : <button className="primary" onClick={() => save()}>{askBig ? "Save anyway" : "Save"}</button>}
+            {!msg && <button className="link-btn" onClick={onDone}>Cancel</button>}
+          </div>
+        )}
       </div>
     </div>
   );

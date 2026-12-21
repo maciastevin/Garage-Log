@@ -130,7 +130,7 @@ describe("Log rows follow the testing rules (page review, Dec 17, Log fix 1)", (
 
   it("the sample: Nov 6 is the first test, Dec 4 isn't counted", () => {
     const logs = [nov6, dec4];
-    expect(testLogLine(logs, nov6)).toBe("10 pull-ups · first test");
+    expect(testLogLine(logs, nov6)).toBe("10 pull-ups · first test · rested · same warm-up");
     expect(testLogLine(logs, dec4)).toBe("12 pull-ups · not counted: rested and same warm-up weren't ticked");
     // Progress agrees: the counted headline is still Nov 6's 10.
     expect(testResult(QUALITY_TESTS.find((t) => t.id === "t-pullups-max")!, { logs, today: "2026-12-17" }).value).toBe(10);
@@ -138,15 +138,15 @@ describe("Log rows follow the testing rules (page review, Dec 17, Log fix 1)", (
 
   it("a counted result shows the change since the last counted one; a big drop waits for a retest", () => {
     const dec10 = { ...result("t-pullups-max", "2026-12-10", 12, { conditions: ok }), id: "dec10" };
-    expect(testLogLine([nov6, dec4, dec10], dec10)).toBe("12 pull-ups · +2 since Nov 6");
+    expect(testLogLine([nov6, dec4, dec10], dec10)).toBe("12 pull-ups · +2 since Nov 6 · rested · same warm-up");
     const drop = { ...result("t-pullups-max", "2026-12-10", 8, { conditions: ok }), id: "drop" };
-    expect(testLogLine([nov6, drop], drop)).toBe("8 pull-ups · not counted: more than 10% down, retest on a better day");
+    expect(testLogLine([nov6, drop], drop)).toBe("8 pull-ups · not counted: more than 10% down, retest on a better day · rested · same warm-up");
   });
 
   it("lower is better: a faster sprint reads as a minus", () => {
     const a = { ...result("t-sprint-40", "2026-11-06", 6.2, { conditions: ok }), id: "a" };
     const b = { ...result("t-sprint-40", "2026-12-04", 6, { conditions: ok }), id: "b" };
-    expect(testLogLine([a, b], b)).toBe("6 s · −0.2 s since Nov 6");
+    expect(testLogLine([a, b], b)).toBe("6 s · −0.2 s since Nov 6 · rested · same warm-up");
   });
 });
 

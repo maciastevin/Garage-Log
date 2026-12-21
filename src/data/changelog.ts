@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-starter-weeks",
+    date: "2026-12-19",
+    title: "Starter plan ends on its test week",
+    items: [
+      "A new starter now runs foundation check, baselines, a build week, then a lighter test week, and Plan's block card names each week the same way.",
+      "An empty Plan has its own Make my plan button.",
+    ],
+  },
+  {
     id: "2026-12-19-one-pullup-number",
     date: "2026-12-19",
     title: "One pull-up number",

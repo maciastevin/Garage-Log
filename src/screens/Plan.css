@@ -27,3 +27,4 @@
 .season-blocks li.step-5 { border-left-color: var(--q-power); }
 .season-blocks li.now { background: var(--bg); }
 .season-blocks li.past .phase-title { color: var(--muted); }
+.make-plan { display: flex; flex-direction: column; gap: 12px; }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
 import { ladder, SCREEN_ITEMS, type ScreenScore } from "./foundation";
+import type { Exercise } from "./types";
 import {
   QUALITY_TESTS, cooperVo2, ffmi, sideGap, painFreeDays, qualityResults, testById, testLocked, testResult, testSummary, testLogLine,
 } from "./tests";
@@ -156,5 +157,41 @@ describe("ask before a result goes uncounted (page review, Dec 18)", () => {
     expect(needsCountChoice(["rested", "clean"])).toBe(true);
     expect(needsCountChoice(["warmup", "rested"])).toBe(false);
     expect(withCountConditions(["clean"]).sort()).toEqual(["clean", "rested", "warmup"]);
+  });
+});
+
+describe("one pull-up number, and mobility per screen (page review, Dec 19)", () => {
+  const ok = ["rested", "warmup"];
+  const pull = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "bodyweight", testedMax: 14, repsPerSet: 7, variation: "pull-ups", needsRetest: false } } as unknown as Exercise;
+  const logs = [
+    { ...result("t-pullups-max", "2026-11-06", 10, { conditions: ok }), id: "a" },
+    { ...result("t-pullups-max", "2026-12-07", 12, { conditions: ok }), id: "b" },
+  ];
+  it("the newer of the counted test and the tested max; an undated tested max is the current state", async () => {
+    const { pullupNumber, strengthFromExercises } = await import("./tests");
+    expect(pullupNumber(logs, [pull], "2026-12-19")).toEqual({ value: 14, date: "2026-12-19" });
+    // A tested max from a Dec 1 max test is older than the Dec 7 test.
+    const maxLog = { id: "m", date: "2026-12-01", kind: "strength", exerciseId: "pullups", sessionKind: "test", sets: [{ reps: 14 }], createdAt: "x", source: "app" } as unknown as LogEntry;
+    expect(pullupNumber([...logs, maxLog], [pull], "2026-12-19")).toEqual({ value: 12, date: "2026-12-07" });
+    const r = testResult(QUALITY_TESTS.find((t) => t.id === "t-pullups-max")!, { logs, today: "2026-12-19" });
+    expect(strengthFromExercises(r, [pull], logs, "2026-12-19").text).toBe("14 pull-ups");
+  });
+  it("the Pull-ups chart shows test-day results as tested maxes", async () => {
+    const { strengthSeries } = await import("./stats");
+    expect(strengthSeries(logs, "pullups", true).tests.map((p) => p.value)).toEqual([10, 12]);
+  });
+  it("mobility gets one point per screen and a change", async () => {
+    const { ladder } = await import("./foundation");
+    const mob = { overhead: 1, behind: 1, wrists: 1, hamstrings: 1, hipflexors: 1, hipswide: 1, deepsquat: 1, ankle: 1, push: 3, pull: 3, squat: 3, hinge: 3, lunge: 3 };
+    const later = { ...mob, overhead: 3, behind: 3 };
+    const screens = [
+      { id: "s1", date: "2026-11-02", kind: "screen", createdAt: "x", source: "app", screen: { scores: mob } },
+      { id: "s2", date: "2026-12-05", kind: "screen", createdAt: "y", source: "app", screen: { scores: later } },
+    ] as unknown as LogEntry[];
+    const l = ladder(screens, "2026-12-19");
+    const r = testResult(QUALITY_TESTS.find((t) => t.id === "t-mobility")!, { logs: screens, today: "2026-12-19", ladder: l });
+    expect(r.history).toHaveLength(2);
+    expect(r.change).toBe(r.history[1].value - r.history[0].value);
+    expect(r.change).toBe(4);
   });
 });

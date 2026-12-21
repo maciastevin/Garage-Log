@@ -11,7 +11,7 @@ import { formatDay } from "../engine/dates";
 import { goalProgress, raceReadiness, GOAL_MEASURES } from "../engine/plan";
 import { TenQualitiesCard } from "../components/TestDay";
 import { useLadder } from "../components/Foundation";
-import { painFreeDays } from "../engine/tests";
+import { painFreeDays, pullupNumber } from "../engine/tests";
 import { progressInsights } from "../engine/insights";
 import { BenchmarksCard, LoadCard } from "../components/Coach";
 import "./Progress.css";
@@ -36,11 +36,11 @@ export default function Progress({ onOpenBody }: { onOpenBody: () => void }) {
   const fatAvg = latestAverage(fatReadings);
   const fatTarget = settings.targets?.bodyFatPct;
   const fatProj = fatTarget != null ? projectTarget(fatReadings, fatTarget) : null;
-  const series = useMemo(() => (ex ? strengthSeries(logs, ex.id) : { tests: [], work: [] }), [logs, ex]);
+  const series = useMemo(() => (ex ? strengthSeries(logs, ex.id, ex.isPullup) : { tests: [], work: [] }), [logs, ex]);
 
   const pull = exercises.find((e) => e.isPullup);
   const dip = exercises.find((e) => e.id === "dips") ?? exercises.find((e) => /dip/i.test(e.name));
-  const maxOf = (e?: typeof pull) => (e?.state.method === "bodyweight" ? e.state.testedMax ?? 0 : null);
+  const maxOf = (e?: typeof pull) => (e?.state.method === "bodyweight" ? (e === pull ? pullupNumber(logs, exercises, today)?.value : e.state.testedMax) ?? 0 : null);
   const unlocked = pull?.state.method === "two-set" || readyForTwoSet(maxOf(pull), maxOf(dip));
 
   const km = settings.distanceUnit === "km";

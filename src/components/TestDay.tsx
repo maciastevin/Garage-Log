@@ -19,7 +19,7 @@ export function useQualityResults(today: string): TestResult[] {
   const l = useLadder(today);
   return useMemo(() => {
     const rs = qualityResults({ logs: state.logs, today, heightIn: state.settings.heightIn, ladder: l });
-    return rs.map((r) => (r.test.id === "t-pullups-max" ? strengthFromExercises(r, state.exercises) : r));
+    return rs.map((r) => (r.test.id === "t-pullups-max" ? strengthFromExercises(r, state.exercises, state.logs, today) : r));
   }, [state.logs, state.exercises, state.settings.heightIn, today, l]);
 }
 
@@ -178,7 +178,8 @@ const STEP: Record<string, number> = { reps: 1, seconds: 1, m: 0.01 };
 
 function TestEntry({ test, today, onBack, onClose }: { test: QualityTest; today: string; onBack: () => void; onClose: () => void }) {
   const { state, actions } = useData();
-  const r = testResult(test, { logs: state.logs, today, heightIn: state.settings.heightIn });
+  const raw = testResult(test, { logs: state.logs, today, heightIn: state.settings.heightIn });
+  const r = test.id === "t-pullups-max" ? strengthFromExercises(raw, state.exercises, state.logs, today) : raw;
   const decimals = test.unit === "seconds" && test.id !== "t-lsit" ? 2 : test.unit === "m" && test.id !== "t-cooper" && test.id !== "t-allout-60" ? 2 : 0;
   const [text, setText] = useState(r.value != null ? String(r.value) : "");
   const [conds, setConds] = useState<string[]>([]);

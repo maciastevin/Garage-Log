@@ -12,6 +12,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-one-pullup-number",
+    date: "2026-12-19",
+    title: "One pull-up number",
+    items: [
+      "Your pull-up number is now the same on the goal card, Ten qualities, Road to 2-Set and the test screen, and the Pull-ups chart shows your test results.",
+      "Mobility now shows how much it changed since your last screen.",
+    ],
+  },
+  {
     id: "2026-12-18-log-fix-tests",
     date: "2026-12-18",
     title: "Fix a test right in the Log",

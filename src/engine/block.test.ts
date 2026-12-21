@@ -73,3 +73,12 @@ describe("the screen session (page review, Dec 18, Today fix 1)", () => {
     expect(isScreenSession("Legs")).toBe(false);
   });
 });
+
+describe("screen sessions any saved screen finishes (page review, Dec 19)", () => {
+  it("lists today's screen sessions still to do", async () => {
+    const { screenSessionsDue } = await import("./block");
+    const s = (id: string, title: string, status = "todo") => ({ id, kind: "session", title, start: "2026-12-07", end: "2026-12-07", status }) as unknown as PlanItem;
+    expect(screenSessionsDue([s("a", "Foundation screen"), s("b", "Legs"), s("c", "Foundation screen", "done")], "2026-12-07").map((i) => i.id)).toEqual(["a"]);
+    expect(screenSessionsDue([s("a", "Foundation screen")], "2026-12-08")).toEqual([]);
+  });
+});

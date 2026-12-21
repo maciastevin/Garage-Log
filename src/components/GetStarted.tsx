@@ -4,6 +4,7 @@ import { PROGRAMS, planBreaks, starterPlan } from "../engine/planEdit";
 import { TargetsCalculator } from "./TargetsCalculator";
 import { CheckIcon } from "./Icons";
 import { ScreenFlow, StartTrue, useLadder } from "./Foundation";
+import { screenSessionsDue } from "../engine/block";
 import "./GetStarted.css";
 
 export const GET_STARTED_KEY = "garage-log:get-started-hidden";
@@ -59,6 +60,7 @@ export function GetStarted({ date }: { date: string }) {
   // Page review (Dec 18), Start fix 1: evaluate first is step 1, above the plan.
   const ladder = useLadder(date);
   const [screen, setScreen] = useState<null | "start" | "screen">(null);
+  const screenToday = screenSessionsDue(state.items, date).length > 0;
 
   const hasPlan = state.items.some((i) => i.kind === "session");
   const hasTargets = state.settings.targets?.kcal != null;
@@ -107,7 +109,15 @@ export function GetStarted({ date }: { date: string }) {
       <ol className="gs-steps">
         <Step ok={ladder.screened} title="Check your foundation">
           <p className="muted small-text">A 30-minute screen decides where each area starts, so nothing heavy lands on a weak spot.</p>
-          <button className="primary" onClick={() => setScreen("start")}>Start true</button>
+          {screenToday ? (
+            // One way in (page review, Dec 19): today's screen session carries the button.
+            <p className="small-text gs-pointer">
+              It's on today's plan, in the Foundation screen card below.{" "}
+              <button className="link-btn" onClick={() => setScreen("start")}>Start it here</button>
+            </p>
+          ) : (
+            <button className="primary" onClick={() => setScreen("start")}>Start true</button>
+          )}
         </Step>
         <Step ok={hasPlan} title="Pick how many days you train">
           <div className="coach-chips">

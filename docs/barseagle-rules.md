@@ -144,6 +144,23 @@ App-only addition, not from the program (Tevin: "I need to be able to add exerci
 - **Remove:** an added exercise comes out again while none of its sets is done (Today: until the session is done).
 - **Keep in the plan:** during a workout, an opt-in box also adds it to that session's plan. Every plan change leaves a "Plan changed in the app" note for Claude.
 
+## Exercise library and styles (app rule, Dec 21 2026)
+
+- Every exercise and Correct drill has one entry in `src/data/exerciseLibrary.ts`: setup, how to do it, when a rep
+  counts, when to stop, why it's in the plan, what it does, muscles and qualities. The How button opens it; the
+  workout shows the style line under each lift.
+- Styles follow the program: pull-ups and dips are explosive with full range; the second lift and leg lifts are
+  controlled (1–2 s down, up with intent); isolation is 1 warm-up set then 1–2 sets to failure, every other session,
+  after the compounds; core is strict, no swinging; mobility pulses before training and holds after.
+- Correct drills come from the library by screen check. In the warm-up they're pulsed (3 × 5, light → firm, no
+  holds). After the lifts, the same drills come back as "Correct holds" (2–3 × 30–60 s, or 5–10 reps with a
+  10–20 s hold). Still at most 3 drills.
+- An exercise can carry its own 2-Set targets (`targets`). Seated calf raises use 15 then 20; everything else keeps
+  the program targets. Calf raises count against the ankles area.
+- New library exercises (calf raises, shrugs, wrist curls, triceps pushdown, lateral raise, hanging leg raise) can be
+  added from Add exercise. They join scheduled sessions with the Block 2 plan build, not before.
+- Walking lunges: log the total weight held (both dumbbells).
+
 ## Not encoded yet
 - Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).

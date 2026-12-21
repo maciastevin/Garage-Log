@@ -64,7 +64,7 @@ export function applyStrength(ex: Exercise, kind: SessionKind, sets: SetResult[]
     state = r.state;
     outcome = OUTCOME_TEXT[r.outcome];
   } else {
-    const r = progressTwoSet(ex.state, !!ex.isPullup, sets);
+    const r = progressTwoSet(ex.state, !!ex.isPullup, sets, ex.targets);
     state = r.state;
     outcome =
       r.outcome === "add-weight" && r.state.weightKg != null ? `Both targets hit: next time ${weightText(r.state.weightKg, unit)}.` : OUTCOME_TEXT.repeat;
@@ -166,7 +166,7 @@ export function liftPlanLine(ex: Exercise, testSession: boolean, unit: "lb" | "k
     return `4 × ${s.repsPerSet}`;
   }
   if (s.weightKg == null) return "find your weight";
-  const [t1, t2] = twoSetTargets(!!ex.isPullup);
+  const [t1, t2] = twoSetTargets(!!ex.isPullup, ex.targets);
   // Prescriptions show what a gym loads: 5 lb steps (or 0.5 kg), the same as Start workout.
   const show = (kg: number) => (unit === "lb" ? String(Math.round(kg * LB_PER_KG / 5) * 5) : String(Math.round(kg * 2) / 2));
   return `${show(s.weightKg)} ${unit} × ${t1} · ${show(backoffWeight(s.weightKg))} × ${t2}`;

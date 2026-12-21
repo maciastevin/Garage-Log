@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
-import type { Workout, WorkoutLift } from "./workout";
+import type { Workout, WorkoutLift, WorkoutStepEntry } from "./workout";
 import {
   areaFindings,
   retestStatus,
@@ -134,7 +134,21 @@ describe("the ladder in training", () => {
     const l = ladder([screen("2027-01-05", { ...all(3), deepsquat: 1, hamstrings: 0 })], "2027-01-12");
     expect(correctDrills(l).map((d) => d.id)).toEqual(["fd-hamstrings", "fd-deepsquat"]);
     const out = withLadder(w, l, exercises);
-    expect(out.blocks.slice(0, 2).map((b) => b.type === "step" && b.name)).toEqual(["Correct: Jefferson curls", "Correct: Resting squat"]);
+    // Pulsed in the warm-up (library dose), held after training.
+    const warm = out.blocks.slice(0, 2).filter((b): b is WorkoutStepEntry => b.type === "step");
+    expect(warm.map((b) => [b.name, b.section, b.libraryId])).toEqual([
+      ["Correct: Jefferson curl", "warmup", "m-jefferson-curl"],
+      ["Correct: Resting squat", "warmup", "m-resting-squat"],
+    ]);
+    expect(warm[0].target).toBe("1 × 5 slow, no weight");
+    const holds = out.blocks.filter((b): b is WorkoutStepEntry => b.type === "step" && b.section === "finish");
+    expect(holds.map((b) => [b.id, b.name, b.target])).toEqual([
+      ["fd-hamstrings-hold", "Correct holds: Jefferson curl", "2–3 × 5–10 with a 10–20 s hold"],
+      ["fd-deepsquat-hold", "Correct holds: Resting squat", "Build to 30 s in and out, then minutes"],
+    ]);
+    // A movement check gets its slow movement drill, no holds.
+    const mv = correctDrills(ladder([screen("2027-01-05", { ...all(3), lunge: 1 })], "2027-01-12"));
+    expect(mv).toEqual([{ id: "fd-lunge", name: "Correct: supported split squat", target: "2 × 8 each leg, slow", area: "hips", libraryId: "gSplitSquat" }]);
     const [hack, pull] = out.blocks.filter((b): b is WorkoutLift => b.type === "lift");
     expect(hack.light?.why).toMatch(/Hips and legs are at Correct/);
     expect(hack.sets.map((s) => s.weightKg)).toEqual([0]);

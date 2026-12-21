@@ -98,7 +98,8 @@ export function progressBodyweight(
 
 // ---------- 2-Set Method ----------
 
-export function twoSetTargets(isPullup: boolean): [number, number] {
+export function twoSetTargets(isPullup: boolean, own?: [number, number]): [number, number] {
+  if (own) return own;
   return isPullup ? [8, 12] : [10, 15];
 }
 
@@ -112,10 +113,11 @@ export type TwoSetOutcome = "add-weight" | "repeat";
 export function progressTwoSet(
   state: TwoSetState,
   isPullup: boolean,
-  sets: SetResult[]
+  sets: SetResult[],
+  own?: [number, number]
 ): { state: TwoSetState; outcome: TwoSetOutcome } {
   if (state.weightKg == null) return { state, outcome: "repeat" };
-  const [t1, t2] = twoSetTargets(isPullup);
+  const [t1, t2] = twoSetTargets(isPullup, own);
   const hit = sets.length >= 2 && sets[0].reps >= t1 && sets[1].reps >= t2;
   if (!hit) return { state, outcome: "repeat" };
   // Progress from the weight set 1 was actually lifted at (it may differ from the prescription). Hitting the
@@ -217,7 +219,7 @@ export function prescribe(exercise: Exercise): Prescription {
     };
   }
 
-  const [t1, t2] = twoSetTargets(!!exercise.isPullup);
+  const [t1, t2] = twoSetTargets(!!exercise.isPullup, exercise.targets);
   if (s.weightKg == null) {
     return {
       kind: "find",

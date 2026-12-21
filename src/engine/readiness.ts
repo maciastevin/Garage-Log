@@ -139,7 +139,7 @@ export function applyAdvice(w: Workout, advice: Advice | null, exercises: Exerci
     // Both cuts stack: a slightly-off day is 10% lighter, and pain takes its kilos off on top (never heavier).
     const pct = advice.intensity === 85 ? 0.9 : 1;
     if (!off && pct === 1) return b;
-    const targets = twoSetTargets(!!ex?.isPullup);
+    const targets = twoSetTargets(!!ex?.isPullup, ex?.targets);
     let wi = 0;
     const sets = b.sets.map((s) => {
       if (s.tag !== "work" || s.weightKg == null) return s;
@@ -195,15 +195,15 @@ export function runAdvice(advice: Advice | null): string | null {
  * In-session 2-Set deload (Barseagle): set 1 went badly → the rest of the lift 5–10 kg lighter (7.5), about
  * 5 reps short of failure, then 3 days' rest before training it again. "Badly" = 3+ reps under target.
  */
-export function setOneWentBadly(b: WorkoutLift, isPullup: boolean): boolean {
+export function setOneWentBadly(b: WorkoutLift, isPullup: boolean, own?: [number, number]): boolean {
   if (b.method !== "two-set" || b.kind !== "work" || b.light) return false;
   const first = b.sets.find((s) => s.tag === "work");
   if (!first?.done || first.reps == null) return false;
-  return first.reps <= twoSetTargets(isPullup)[0] - 3;
+  return first.reps <= twoSetTargets(isPullup, own)[0] - 3;
 }
 
-export function deloadRest(b: WorkoutLift, isPullup: boolean): WorkoutLift {
-  const [, t2] = twoSetTargets(isPullup);
+export function deloadRest(b: WorkoutLift, isPullup: boolean, own?: [number, number]): WorkoutLift {
+  const [, t2] = twoSetTargets(isPullup, own);
   let seenFirst = false;
   const sets = b.sets.map((s) => {
     if (s.tag !== "work") return s;

@@ -51,6 +51,8 @@ export interface WorkoutStepEntry {
   target?: string;
   seconds?: number;
   done: boolean;
+  /** Exercise library entry (Correct drills): opens its How sheet. */
+  libraryId?: string;
   /**
    * Finisher with sets ("3 × 15+", "4 × 40 m"): logged set by set like a lift (optional weight, reps or metres),
    * kept in the workout record only — finishers never feed progression. `done` turns true when every set is.

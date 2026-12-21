@@ -25,6 +25,7 @@ import { adviceForDay } from "../engine/readiness";
 import { exercisesForSession } from "../engine/session";
 import type { Exercise } from "../engine/types";
 import "./WorkoutRunner.css";
+import { exerciseInfo, STYLE_CUE } from "../data/exerciseLibrary";
 
 const SECTION_LABEL = { warmup: "Warm up", main: "Main", finish: "Finisher" } as const;
 const TAG_LABEL: Record<WorkoutSet["tag"], string> = { warmup: "W", ramp: "R", work: "", find: "LOG", test: "MAX", extra: "+" };
@@ -374,6 +375,11 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                     </div>
                     <HowLink exerciseId={b.exerciseId} />
                   </div>
+                  {/* How every set is done (library style: explosive / controlled / isolation / strict). */}
+                  {(() => {
+                    const lib = exerciseInfo(b.exerciseId);
+                    return lib && b.kind !== "test" ? <p className="lift-style">{STYLE_CUE[lib.style]}</p> : null;
+                  })()}
                   {w.blocks.find((x) => x.type === "lift" && x.method === b.method) === b && <WhatsThis term={b.method === "two-set" ? "twoSet" : "bodyweight"} />}
                   {b.kind === "test" && !b.light && (
                     // The testing rules (page review, Dec 18): a max test counts only rested and after the same warm-up.
@@ -522,10 +528,10 @@ export function WorkoutRunner({ initial, onClose }: { initial: Workout; onClose:
                       );
                     })}
                   </div>
-                  {setOneWentBadly(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup) && (
+                  {setOneWentBadly(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup, state.exercises.find((e) => e.id === b.exerciseId)?.targets) && (
                     <div className="deload-prompt" role="status">
                       <p>Set 1 went badly. Deload the rest of this lift (about {unit === "lb" ? "17 lb" : "7.5 kg"} lighter, stop about 5 reps short), then give it 3 days.</p>
-                      <button onClick={() => setBlock(i, deloadRest(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup))}>Deload the rest</button>
+                      <button onClick={() => setBlock(i, deloadRest(b, !!state.exercises.find((e) => e.id === b.exerciseId)?.isPullup, state.exercises.find((e) => e.id === b.exerciseId)?.targets))}>Deload the rest</button>
                     </div>
                   )}
                   <div className="lift-foot">
@@ -758,6 +764,7 @@ function StepRow({ step, active, innerRef, onToggle, onTimer }: { step: Extract<
         {step.target && <span className="mono muted"> · {step.target}</span>}
       </span>
       {step.seconds ? <button className="timer-btn" onClick={() => onTimer(step.seconds!)}>{clock(step.seconds)}</button> : null}
+      {step.libraryId && <HowLink exerciseId={step.libraryId} />}
     </div>
   );
 }

@@ -213,7 +213,9 @@ Use it for anything destructive or unrecoverable: delete, discard, finish with s
 
 One flow: **WorkoutRunner**. The active set has a 1.5px border, steppers and a Done check (`.check`, 48², good fill when on). The rest timer is the fixed `.rest-bar`, and its fill bar counts down. Effort is a chip row. ⚑ GuidedWorkout + RestTimer (`.counter`, `.rest-ring`, `.set-strip`, `.rir-row`) and the StrengthCard quick form duplicate this. Keep the quick form only for editing past logs.
 
-**Add exercise** (Dec 16 2026): one `AddExerciseSheet` (overlay) used from Today's lift list and from the end of the workout's Main section, as a full-width secondary `.add-exercise-btn` (48 px) labelled "+ Add exercise". Your exercises first as 56 px rows (name + "Weighted · legs"), then "Something else" with sets chips and reps. Sets × reps adds show on the workout card as "Added · not part of your progression"; an added item has a red "Remove <name>" link until a set is done.
+**Add exercise** (Dec 16 2026): one `AddExerciseSheet` (overlay) used from Today's lift list and from the end of the workout's Main section, as a full-width secondary `.add-exercise-btn` (48 px) labelled "+ Add exercise". Your exercises first as 56 px rows (name + "Weighted · legs"), then library exercises you don't have yet (Dec 21: "New · Isolation · strength"), then "Something else" with sets chips and reps. Sets × reps adds show on the workout card as "Added · not part of your progression"; an added item has a red "Remove <name>" link until a set is done.
+
+**How sheet** (Dec 21 2026): the `.how-link` "How" text button on each lift card and on Correct drill rows opens `HowSheet` (full overlay): eyebrow `Style · Area`, the style cue with a 3px accent left rule (`.how-style`), a two-column `dl` (mono xs labels: Setup, Do, Counts when, Stop if; Before/After training for drills), ladder steps as a numbered list, then Why, What it does, Muscles, quality tags, the pain rule, and a Learn card button when one exists. Under each lift name the style cue shows as `.lift-style` (sm, text-2); hidden on max tests.
 
 ### 5.9 Meters, charts, tiles
 

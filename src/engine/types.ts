@@ -36,6 +36,8 @@ export interface Exercise {
   variants?: { garage?: string; gym?: string };
   /** Training qualities this exercise builds (GL-1). Missing = strength. */
   qualities?: import("./qualities").Quality[];
+  /** 2-Set rep targets [set 1, set 2] when not the program's 10 / 15 (pull-ups 8 / 12), e.g. calf raises 15 / 20. */
+  targets?: [number, number];
   /** 2-Set rest between sets in minutes, [min, max]. Defaults to the program's 5–7. */
   restMinutes?: [number, number];
   state: ExerciseState;

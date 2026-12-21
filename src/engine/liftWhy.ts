@@ -39,7 +39,7 @@ export function liftWhy(ex: Exercise, logs: LogEntry[], date: string, testSessio
     }
     return rir != null ? `Same reps: your last set had ${rir} left (2 needed to add a rep).` : "Same reps: the last set didn't leave 2 in reserve.";
   }
-  const [t1, t2] = twoSetTargets(!!ex.isPullup);
+  const [t1, t2] = twoSetTargets(!!ex.isPullup, ex.targets);
   const sets = last.sets ?? [];
   if (before?.method === "two-set" && after?.method === "two-set" && (after.weightKg ?? 0) > (before.weightKg ?? 0)) {
     return `Up ${w((after.weightKg ?? 0) - (before.weightKg ?? 0), unit)}: you hit ${t1} and ${t2} last time.`;

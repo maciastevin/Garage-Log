@@ -17,7 +17,7 @@ export interface Stall {
 
 export function stallFor(logs: LogEntry[], ex: Exercise): Stall | null {
   if (ex.state.method !== "two-set") return null;
-  const [t1] = twoSetTargets(!!ex.isPullup);
+  const [t1] = twoSetTargets(!!ex.isPullup, ex.targets);
   const work = logs
     .filter((l) => l.kind === "strength" && l.exerciseId === ex.id && (l.sessionKind ?? "work") === "work" && (l.sets?.length ?? 0) > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));

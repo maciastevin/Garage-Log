@@ -12,6 +12,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-21-exercise-library",
+    date: "2026-12-21",
+    title: "Every exercise explains itself",
+    items: [
+      "Tap How on any lift or Correct drill for setup, how to do it, when to stop, why it's in your plan, muscles and qualities.",
+      "Each lift shows how to move: explosive pull-ups and dips, controlled second lifts and legs, isolation to failure.",
+      "Correct drills are pulsed in the warm-up and held after your lifts.",
+      "Add exercise now offers calf raises, shrugs, wrist curls, triceps pushdowns, lateral raises and hanging leg raises.",
+    ],
+  },
+  {
     id: "2026-12-19-body-weigh-in",
     date: "2026-12-19",
     title: "Body: one way to weigh in",

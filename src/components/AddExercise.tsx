@@ -5,6 +5,7 @@ import { Chips } from "./Coach";
 import { useData } from "../data/store";
 import { QUICK_SETS, quickSets, searchExercises } from "../engine/addExercise";
 import { newExercise } from "../engine/planEdit";
+import { ADDABLE, libraryExercise, STYLE_LABEL } from "../data/exerciseLibrary";
 import type { Exercise, Movement } from "../engine/types";
 import "./AddExercise.css";
 
@@ -36,6 +37,14 @@ export function AddExerciseSheet({ context, exclude, keepLabel, onLift, onQuick,
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
   const found = useMemo(() => searchExercises(state.exercises, query, exclude), [state.exercises, query, exclude]);
+  const fromLibrary = useMemo(() => {
+    // Skip ones you have, by id or by name ("Hamstring curl" covers "Hamstring curl (machine)").
+    const plain = (n: string) => n.toLowerCase().replace(/\s*\(.*\)\s*/g, "").trim();
+    const have = new Set(state.exercises.map((e) => e.id));
+    const names = new Set(state.exercises.map((e) => plain(e.name)));
+    const q = query.trim().toLowerCase();
+    return ADDABLE.filter((e) => !have.has(e.id) && !names.has(plain(e.name)) && (!q || e.name.toLowerCase().includes(q)));
+  }, [state.exercises, query]);
   const name = (other ?? query).trim();
   const q = quickSets(sets, parseInt(reps, 10));
 
@@ -80,6 +89,19 @@ export function AddExerciseSheet({ context, exclude, keepLabel, onLift, onQuick,
           </ul>
         ) : (
           <p className="muted">No match in your exercises. Add it below.</p>
+        )}
+
+        {fromLibrary.length > 0 && (
+          <ul className="add-ex-list" aria-label="From the exercise library">
+            {fromLibrary.slice(0, 20).map((info) => (
+              <li key={info.id}>
+                <button className="add-ex-row" disabled={busy} onClick={() => run(() => onLift(libraryExercise(info), true, keep))}>
+                  <span className="add-ex-name">{info.name}</span>
+                  <span className="muted add-ex-meta">New · {STYLE_LABEL[info.style]} · {info.qualities.join(", ")}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
 
         <section className="card add-ex-other" aria-label="Something else">

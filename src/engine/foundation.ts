@@ -9,6 +9,7 @@ import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";
 import type { Workout, WorkoutLift, WorkoutStepEntry } from "./workout";
 import { addDays, formatDay } from "./dates";
+import { CHECK_DRILLS, exerciseInfo, movementDrill } from "../data/exerciseLibrary";
 
 export type ScreenScore = 0 | 1 | 3;
 export type BodyArea = "upper" | "hips" | "ankles";
@@ -388,21 +389,50 @@ export function screenSummary(s: ScreenData): string {
 
 // ---------- The ladder applied to training (philosophy rebuild stage 3) ----------
 
-/** Which area a lift loads: leg lifts load hips and legs, everything else the upper body. */
-export function liftArea(ex: Pick<Exercise, "movement"> | undefined): BodyArea {
+/** Which area a lift loads: the library's area when it has one (calf raises → ankles), else leg lifts load hips and legs and everything else the upper body. */
+export function liftArea(ex: { id?: string; movement: Exercise["movement"] } | undefined): BodyArea {
+  const lib = ex?.id ? exerciseInfo(ex.id) : undefined;
+  if (lib) return lib.area;
   return ex?.movement === "legs" ? "hips" : "upper";
 }
 
 /** At most this many Correct drills start a workout's warm-up (about 5 minutes). */
 export const CORRECT_DRILLS = 3;
 
-/** The drills for areas at Correct, weakest check first, as warm-up steps. */
-export function correctDrills(l: Ladder): { id: string; name: string; target: string; area: BodyArea }[] {
-  const out: { id: string; name: string; target: string; area: BodyArea }[] = [];
+export interface CorrectDrill {
+  id: string;
+  name: string;
+  /** Before training: pulses or slow reps, never long holds. */
+  target: string;
+  area: BodyArea;
+  /** Library entry for its How sheet. */
+  libraryId?: string;
+  /** After training: the loaded holds (mobility drills only). */
+  after?: string;
+}
+
+/**
+ * The drills for areas at Correct, weakest check first: the best drill for each weak check (library CHECK_DRILLS),
+ * the screen's movement drill for a movement check, and the short-foot drill for flagged arches. Mobility is pulsed
+ * before training and held after it (program warm-up rule + loaded mobility routine).
+ */
+export function correctDrills(l: Ladder): CorrectDrill[] {
+  const out: CorrectDrill[] = [];
+  const mobility = (checkId: string, area: BodyArea) => {
+    const lib = exerciseInfo(CHECK_DRILLS[checkId]?.[0] ?? "");
+    if (!lib) return;
+    out.push({ id: `fd-${checkId}`, name: `Correct: ${lib.name}`, target: lib.dose?.before ?? "3 × 5 pulses", area, libraryId: lib.id, after: lib.dose?.after });
+  };
   for (const a of l.areas.filter((x) => x.stage === 2)) {
     const weak = a.items.filter((x) => x.score != null && x.score < 3).sort((x, y) => (x.score ?? 0) - (y.score ?? 0));
-    for (const x of weak) out.push({ id: `fd-${x.item.id}`, name: `Correct: ${x.item.drills.split(",")[0].trim()}`, target: x.item.kind === "mobility" ? "2 × 45 s" : "2 × 8 slow", area: a.area });
-    if (a.feetFlag) out.push({ id: "fd-arches", name: "Correct: short-foot drill", target: "2 × 30 s each foot", area: a.area });
+    for (const x of weak) {
+      if (x.item.kind === "mobility") mobility(x.item.id, a.area);
+      else {
+        const m = movementDrill(x.item.id);
+        if (m) out.push({ id: `fd-${x.item.id}`, name: m.name, target: m.target, area: a.area, libraryId: m.libraryId });
+      }
+    }
+    if (a.feetFlag) mobility("arches", a.area);
   }
   return out.slice(0, CORRECT_DRILLS);
 }
@@ -428,9 +458,14 @@ export function withLadder(w: Workout, l: Ladder, exercises: Exercise[]): Workou
     return { ...w, blocks: w.blocks.map((b) => (b.type === "lift" && b.kind === "test" && !b.light ? { ...b, light: { why: TEST_WAITS } } : b)) };
   }
   const have = new Set(w.blocks.map((b) => (b.type === "step" ? b.id : "")));
-  const drills: WorkoutStepEntry[] = correctDrills(l)
+  const picked = correctDrills(l);
+  const drills: WorkoutStepEntry[] = picked
     .filter((d) => !have.has(d.id))
-    .map((d) => ({ type: "step", id: d.id, name: d.name, section: "warmup", target: d.target, done: false }));
+    .map((d) => ({ type: "step", id: d.id, name: d.name, section: "warmup", target: d.target, done: false, ...(d.libraryId ? { libraryId: d.libraryId } : {}) }));
+  // The loaded holds go after training (mobility drills only).
+  const holds: WorkoutStepEntry[] = picked
+    .filter((d) => d.after && !have.has(`${d.id}-hold`))
+    .map((d) => ({ type: "step", id: `${d.id}-hold`, name: `${d.name.replace(/^Correct: /, "Correct holds: ")}`, section: "finish", target: d.after, done: false, ...(d.libraryId ? { libraryId: d.libraryId } : {}) }));
   const stage = (a: BodyArea) => l.areas.find((x) => x.area === a)!.stage;
   const blocks = w.blocks.map((b) => {
     if (b.type !== "lift" || b.kind === "test" || b.light) return b;
@@ -438,7 +473,7 @@ export function withLadder(w: Workout, l: Ladder, exercises: Exercise[]): Workou
     if (stage(area) !== 2) return b;
     return lighten(b, area, GATE_WHY[area]);
   });
-  return { ...w, blocks: [...drills, ...blocks] };
+  return { ...w, blocks: [...drills, ...blocks, ...holds] };
 }
 
 /** A lighter day for one lift ("light", so progression never moves): bodyweight legs, one rep fewer for Bodyweight Method. */

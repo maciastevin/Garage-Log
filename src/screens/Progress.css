@@ -37,3 +37,7 @@
 .stat-grid.three .stat-num { font-size: var(--fs-xl); }
 .stat-grid.three .stat-cell { border-left: 0; padding-left: 0; }
 .stat-grid.three .stat-cell + .stat-cell { border-left: 1px solid var(--line); padding-left: 12px; }
+/* Body: one weigh-in path for empty and stale (page review, Dec 19). */
+.scale-summary .scale-log { width: 100%; min-height: 48px; margin-top: 10px; }
+.scale-summary .scale-stale { margin: 8px 0 0; color: var(--caution); }
+.scale-weigh { display: grid; gap: 8px; margin-top: 10px; }

@@ -621,6 +621,8 @@ button.go.secondary-go { background: var(--surface-2); color: var(--text); borde
 .chips-row.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; }
 .chips-row.scroll::-webkit-scrollbar { display: none; }
 .chips-row.scroll > * { flex: none; }
+/* Page review (Dec 19): a scrolling chip row never squeezes below its chips (44 px targets). */
+.chips-row.scroll { flex-shrink: 0; }
 .menu-sheet { padding: 8px; gap: 2px; }
 .menu-item { grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 10px; min-height: 64px; }
 .menu-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--surface-2); color: var(--text); }

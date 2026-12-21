@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-body-weigh-in",
+    date: "2026-12-19",
+    title: "Body: one way to weigh in",
+    items: ["Body now shows one Log weigh-in button when you have no weigh-ins or the last one is over a week old, says once how long ago it was, and stops projecting from old numbers."],
+  },
+  {
     id: "2026-12-19-fuel-next-step",
     date: "2026-12-19",
     title: "Fuel shows one next step",

@@ -8,7 +8,8 @@ import { useData } from "../data/store";
 import { changeOver, dailyReadings, isStale, latestAverage, projectTarget, rollingAverage, scaleChanges, scalesUsed, type ScaleField } from "../engine/body";
 import { span } from "../engine/insights";
 import "./Progress.css";
-import { formatDay, localToday } from "../engine/dates";
+import { daysBetween, formatDay, localToday } from "../engine/dates";
+import { WeighInForm } from "../components/Forms";
 import { BodyFatCheckCard } from "../components/Coach";
 import { useState } from "react";
 import { PostureCheck } from "../components/PostureCheck";
@@ -87,10 +88,13 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
           const latest = latestAverage(readings);
           const targetLb = field === "bodyFatPct" ? bfGoal?.pct : field === "weightLb" ? targets.weightLb : undefined;
           const proj = targetLb != null ? projectTarget(readings, targetLb) : null;
+          // Empty: the scale summary's one "Log weigh-in" stands in for these cards (page review, Dec 19).
+          if (!readings.length) return null;
+          // Stale: the summary says it once; cards keep the last reading and drop trend and projection.
           const stale = isStale(latest, localToday());
           const ch = stale ? null : changeOver(readings);
           const chText = stale
-            ? `No weigh-in since ${formatDay(latest!.date)}. Weigh in to see the trend again.`
+            ? null
             : ch
             ? ch.delta === 0
               ? `Flat ${span(ch.days)}.`
@@ -106,7 +110,7 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
                 <span className="headline-unit">{unit} · {stale ? `last ${formatDay(latest!.date, false)}` : "7-day avg"}</span>
               </div>
               {chText && <p className="trend-sentence">{chText}</p>}
-              {targetLb != null && (
+              {targetLb != null && !stale && (
                 <p className="projection">
                   Target {conv(targetLb)} {unit}
                   {proj === "reached"
@@ -145,7 +149,8 @@ const GOOD_WAY: Record<ScaleField, -1 | 1 | 0> = { weightLb: -1, bodyFatPct: -1,
  */
 
 function ScaleSummary() {
-  const { state } = useData();
+  const { state, actions } = useData();
+  const [weighing, setWeighing] = useState(false);
   const s = state.settings;
   const bfGoal = bodyFatGoal(state.goals, s.targets);
   const today = localToday();
@@ -163,7 +168,23 @@ function ScaleSummary() {
     return { field, title, unit, latest, stale, value: latest ? out(latest.value) : null, pill, tone, days: ch?.days };
   });
   const weight = rows.find((r) => r.field === "weightLb")!;
-  if (!weight.latest) return null;
+  // One weigh-in path for empty and stale (page review, Dec 19): a line and "Log weigh-in", above the fold.
+  const weighIn = weighing ? (
+    <div className="scale-weigh">
+      <WeighInForm settings={s} scales={scalesUsed(state.logs)} compact onSave={async (w) => { await actions.addLog({ date: today, kind: "weigh-in", title: "Weigh-in", ...w }); setWeighing(false); }} />
+      <button className="link-btn" onClick={() => setWeighing(false)}>Cancel</button>
+    </div>
+  ) : (
+    <button className="primary scale-log" onClick={() => setWeighing(true)}>Log weigh-in</button>
+  );
+  if (!weight.latest)
+    return (
+      <section className="scale-summary empty" aria-label="Scale summary">
+        <p className="eyebrow">Weight</p>
+        <p>No weigh-ins yet. Log one to see your weight, body fat and the 7-day trend.</p>
+        {weighIn}
+      </section>
+    );
   const tiles = rows.filter((r) => r.field !== "weightLb" && r.value != null);
   return (
     <section className="scale-summary" aria-label="Scale summary">
@@ -173,6 +194,12 @@ function ScaleSummary() {
         <span className="scale-unit">{weight.unit}</span>
         {weight.pill && <span className={`scale-pill${weight.tone}`}>{weight.pill}{weight.days && weight.pill !== "Flat" ? ` ${span(weight.days)}` : ""}</span>}
       </div>
+      {weight.stale && (
+        <>
+          <p className="scale-stale">Last weigh-in {formatDay(weight.latest.date, false)} · {daysBetween(weight.latest.date, today)} days ago</p>
+          {weighIn}
+        </>
+      )}
       {tiles.length > 0 && (
         <div className="scale-tiles">
           {tiles.map((t) => (
@@ -191,7 +218,7 @@ function ScaleSummary() {
               <div className="scale-tile" aria-label="Muscle index (FFMI)">
                 <span className="scale-tile-label">Muscle index</span>
                 <span className="scale-tile-num">{v ?? "–"}<span className="unit"> FFMI</span></span>
-                <span className="scale-pill">{v == null ? (s.heightIn ? "needs body fat" : "add height in Settings") : v >= 20 ? "goal 20+ · reached" : "goal 20+"}</span>
+                <span className="scale-pill">{v == null ? (s.heightIn ? "needs body fat" : "add height in Settings") : v >= 20 && !weight.stale ? "goal 20+ · reached" : "goal 20+"}</span>
               </div>
             );
           })()}

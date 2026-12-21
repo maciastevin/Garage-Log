@@ -340,9 +340,21 @@ export function ladder(logs: LogEntry[], today: string, opts: LadderOptions = {}
 }
 
 /** Settings' line for an area (page review, Dec 18): "Hips and legs · Correct · retest due" / "· retest Dec 19". */
-export function areaRungLine(a: Pick<AreaResult, "label" | "stage" | "retestOn">, today: string): string {
+export function areaRungLine(a: Pick<AreaResult, "label" | "stage" | "retestOn"> & Partial<Pick<AreaResult, "items" | "painful" | "feetFlag">>, today: string): string {
   const retest = a.retestOn ? (a.retestOn <= today ? " · retest due" : ` · retest ${formatDay(a.retestOn, false)}`) : "";
-  return `${a.label} · ${STAGE_LABEL[a.stage]}${retest}`;
+  // What holds it there, as Learn says it (page review, Dec 19): "Deep squat 1 · Knees 3/10".
+  const low = (a.items ?? []).filter((x) => x.score === 0 || x.score === 1).map((x) => `${x.item.name.replace(/ hold$/, "")} ${x.score}`);
+  const pain = (a.painful ?? []).map((p) => `${p.label} ${p.value}/10`);
+  const why = [...low, ...pain, ...(a.feetFlag ? ["Feet flagged"] : [])];
+  return `${a.label} · ${STAGE_LABEL[a.stage]}${retest}${why.length ? ` · ${why.join(" · ")}` : ""}`;
+}
+
+/** Settings' closed Foundation and testing hint (page review, Dec 19): the due area, else the last screen. */
+export function foundationHint(l: Ladder, today: string): string {
+  if (!l.screened) return "Not screened yet · screen each block, test week";
+  const due = l.areas.filter((a) => a.retestOn && a.retestOn <= today);
+  if (due.length) return `${due.map((a) => a.label).join(" and ")} · retest due`;
+  return `Last screen ${formatDay(l.lastOn!, false)} · screen each block, test week`;
 }
 
 /** What a retest covers, for its button: "3 checks", or "pain map" when only pain holds areas at Correct. */

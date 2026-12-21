@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-settings-retest-hint",
+    date: "2026-12-19",
+    title: "Settings says a retest is due",
+    items: ["Foundation and testing in Settings now says which area's retest is due before you open it, and each area line says why it's there."],
+  },
+  {
     id: "2026-12-19-ladder-first",
     date: "2026-12-19",
     title: "A due retest comes first",

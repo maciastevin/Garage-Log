@@ -46,7 +46,7 @@ export interface Point {
 }
 
 /** Strength trend for one exercise: tested maxes, working reps, or top-set kg. */
-export function strengthSeries(logs: LogEntry[], exerciseId: string): { tests: Point[]; work: Point[] } {
+export function strengthSeries(logs: LogEntry[], exerciseId: string, isPullup = false): { tests: Point[]; work: Point[] } {
   const mine = logs
     .filter((l) => l.kind === "strength" && l.exerciseId === exerciseId && l.sets?.length)
     .sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
@@ -63,6 +63,13 @@ export function strengthSeries(logs: LogEntry[], exerciseId: string): { tests: P
       const reps = Math.min(...sets.map((s) => s.reps));
       work.push({ date: l.date, value: reps, label: `${sets.length} × ${reps}` });
     }
+  }
+  // Pull-ups: test-day results are tested maxes too (page review, Dec 19), so the chart shows them.
+  if (isPullup) {
+    for (const l of logs) {
+      if (l.kind === "benchmark" && l.benchmarkId === "t-pullups-max" && l.value != null) tests.push({ date: l.date, value: l.value, label: `max ${l.value}` });
+    }
+    tests.sort((a, b) => a.date.localeCompare(b.date));
   }
   return { tests, work };
 }

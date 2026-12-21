@@ -9,7 +9,7 @@
 import type { LogEntry } from "../data/model";
 import { QUALITIES, type Quality } from "./qualities";
 import type { Exercise } from "./types";
-import type { BodyArea, Ladder } from "./foundation";
+import { ladder as ladderAt, type BodyArea, type Ladder } from "./foundation";
 import { dailyReadings, latestAverage } from "./body";
 import { addDays, formatDay } from "./dates";
 
@@ -198,7 +198,9 @@ export function testResult(t: QualityTest, m: MeasureInput): TestResult {
   let history: { date: string; value: number; note?: string; conditions?: string[]; counted?: boolean }[];
   if (t.id === "t-mobility") {
     // Mobility comes from screens: the mobility checks' running total after each screen.
-    history = m.ladder && m.ladder.screened ? [{ date: m.ladder.lastOn!, value: m.ladder.totals.mobility }] : [];
+    // One point per screen (page review, Dec 19), so the change since the last screen shows.
+    const days = [...new Set(m.logs.filter((l) => l.kind === "screen" && l.screen && l.date <= m.today).map((l) => l.date))].sort();
+    history = m.ladder && m.ladder.screened ? days.map((d) => ({ date: d, value: ladderAt(m.logs, d).totals.mobility })) : [];
   } else if (t.id === "t-ffmi") {
     const w = latestAverage(dailyReadings(m.logs, "weightLb"));
     const f = latestAverage(dailyReadings(m.logs, "bodyFatPct"));
@@ -267,13 +269,38 @@ export function painFreeDays(logs: LogEntry[], today: string, days = 30): { free
   return { free: [...byDay.values()].filter(Boolean).length, checked: byDay.size };
 }
 
-/** Strength result falls back to the Bodyweight Method's tested max when no test-day result is newer. */
-export function strengthFromExercises(r: TestResult, exercises: Exercise[]): TestResult {
-  if (r.value != null) return r;
+/**
+ * One pull-up number everywhere (page review, Dec 19): the newer of the latest counted test-day result and the
+ * Bodyweight Method's tested max. The tested max is dated by its workout max test; with no such log it is the
+ * current working state, so it counts as the newest. Ten qualities, the goal card, Road to 2-Set and the test
+ * screen all read this.
+ */
+export function pullupNumber(logs: LogEntry[], exercises: Exercise[], today: string): { value: number; date: string } | null {
+  const t = QUALITY_TESTS.find((x) => x.id === "t-pullups-max")!;
+  const tests = testLogs(logs, t.id, today);
+  const { history } = countResults(tests.map((l) => ({ date: l.date, value: l.value!, conditions: l.test?.conditions })), t.better);
+  const counted = history.filter((h) => h.counted !== false);
+  const test = counted.length ? counted[counted.length - 1] : null;
   const pull = exercises.find((e) => e.isPullup);
   const max = pull?.state.method === "bodyweight" ? pull.state.testedMax : null;
-  if (max == null) return r;
-  return { ...r, value: max, text: `${max} pull-ups`, metTarget: max >= 15 };
+  let fromMax: { value: number; date: string } | null = null;
+  if (max != null) {
+    const log = logs
+      .filter((l) => l.kind === "strength" && l.exerciseId === pull!.id && l.sessionKind === "test" && l.date <= today && l.sets?.[0]?.reps === max)
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    fromMax = { value: max, date: log?.date ?? today };
+  }
+  if (!test) return fromMax;
+  if (!fromMax) return { value: test.value, date: test.date };
+  return fromMax.date >= test.date ? fromMax : { value: test.value, date: test.date };
+}
+
+/** The strength row reads `pullupNumber`. */
+export function strengthFromExercises(r: TestResult, exercises: Exercise[], logs: LogEntry[] = [], today = "9999-12-31"): TestResult {
+  const n = pullupNumber(logs, exercises, today);
+  if (!n || (r.value === n.value && r.date === n.date)) return r;
+  if (r.value != null && r.date && r.date > n.date) return r;
+  return { ...r, value: n.value, date: n.date, text: `${n.value} pull-ups`, metTarget: n.value >= 15 };
 }
 
 /** One line for the result in Log. */

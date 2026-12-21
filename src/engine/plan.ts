@@ -5,6 +5,7 @@ const freshValue = (a: DayValue | null, today: string) => (a && !isStale(a, toda
 import { addDays, daysBetween, inRange, weekStart } from "./dates";
 import { itemQualities, QUALITIES, type Quality } from "./qualities";
 import type { Exercise, ExerciseState } from "./types";
+import { pullupNumber } from "./tests";
 
 // ---------- PL-2 week balance ----------
 
@@ -183,7 +184,8 @@ export function goalProgress(goal: Goal, logs: LogEntry[], exercises: Exercise[]
   let current: number | null = null;
   switch (goal.measure) {
     case "pullups-max":
-      current = bw(exercises.find((e) => e.isPullup)?.id ?? "pullups");
+      // The one pull-up number (page review, Dec 19): newer of the counted test and the tested max.
+      current = pullupNumber(logs, exercises, today)?.value ?? null;
       break;
     case "dips-max":
       current = bw("dips");

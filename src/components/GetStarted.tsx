@@ -39,7 +39,7 @@ export function getStartedVisible(state: { items: { kind: string }[]; settings: 
  * First-time user: a short checklist on Today until the basics are set. Each step ticks itself off from the
  * data (a plan exists, targets are set, a weigh-in is logged). Hidden for good once done or dismissed.
  */
-export function GetStarted({ date }: { date: string }) {
+export function GetStarted({ date, quiet }: { date: string; quiet?: boolean }) {
   const { state, actions } = useData();
   const [hidden, setHidden] = useState(() => {
     try {
@@ -116,7 +116,7 @@ export function GetStarted({ date }: { date: string }) {
               <button className="link-btn" onClick={() => setScreen("start")}>Start it here</button>
             </p>
           ) : (
-            <button className="primary" onClick={() => setScreen("start")}>Start true</button>
+            <button className={quiet ? undefined : "primary"} onClick={() => setScreen("start")}>Start true</button>
           )}
         </Step>
         <Step ok={hasPlan} title="Pick how many days you train">
@@ -126,7 +126,7 @@ export function GetStarted({ date }: { date: string }) {
             ))}
           </div>
           <p className="muted small-text">{PROGRAMS.find((p) => p.id === program)?.detail} You get a 4-week starter block; change any session later in Plan.</p>
-          <button className={ladder.screened ? "primary" : undefined} disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
+          <button className={ladder.screened && !quiet ? "primary" : undefined} disabled={busy} onClick={createPlan}>{busy ? "Creating…" : "Create my plan"}</button>
         </Step>
         <Step ok={hasTargets} title="Set your calories and protein">
           <button onClick={() => setCalc(true)}>Work out my targets</button>

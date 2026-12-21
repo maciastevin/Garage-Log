@@ -31,3 +31,23 @@ test("the screen day's amber button sits above the tab bar, has no Mark done, an
   await expect(page.getByText("Day done")).toBeVisible();
   await expect(page.locator(".session-row", { hasText: "Foundation screen" })).toBeVisible();
 });
+
+test("one amber button on the screen day, and saving through Get started finishes the day", async ({ page }) => {
+  page.setDefaultTimeout(5000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, { settings, items });
+  await page.goto("/");
+  await page.locator(".loading").waitFor({ state: "detached" });
+  await expect(page.locator("button.primary:visible")).toHaveCount(1);
+  await expect(page.getByText("It's on today's plan", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Start it here" }).click();
+  await page.getByRole("button", { name: "Start the foundation screen" }).last().click();
+  await page.getByRole("button", { name: "No pain anywhere" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  for (let i = 1; i <= 13; i++) {
+    await page.getByRole("button", { name: /Clean/ }).click();
+    await page.getByRole("button", { name: i === 13 ? "See results" : "Next check" }).click();
+  }
+  await page.getByRole("button", { name: "Save screen" }).click();
+  await expect(page.getByText("Day done")).toBeVisible();
+});

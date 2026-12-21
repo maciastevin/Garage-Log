@@ -1,3 +1,4 @@
+import { screenSessionsDue } from "../engine/block";
 import { useMemo, useState } from "react";
 import { useData } from "../data/store";
 import { DialogKeys } from "./DialogKeys";
@@ -110,6 +111,12 @@ export function ScreenFlow({ today, retest, onClose, onSaved }: { today: string;
       // Always the whole map: a site left at 0 clears pain an earlier screen recorded.
       const data: ScreenData = { scores, pain: fullPainMap(pain), ...(retest ? { retest: true } : {}) };
       await actions.addLog({ date: today, kind: "screen", title: retest ? "Foundation retest" : "Foundation screen", screen: data });
+      // Any saved screen finishes the day's screen session, wherever it was started from (page review, Dec 19).
+      if (!retest) {
+        for (const s of screenSessionsDue(state.items, today)) {
+          await actions.updateItem(s.id, { status: "done", doneAt: new Date().toISOString(), results: s.results ? `${s.results}\nFoundation screen saved` : "Foundation screen saved" });
+        }
+      }
       await onSaved?.();
       onClose();
     } finally {

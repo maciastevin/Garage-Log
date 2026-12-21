@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-any-screen-finishes-day",
+    date: "2026-12-19",
+    title: "The screen day finishes however you start it",
+    items: ["Saving a foundation screen from anywhere now ticks off that day's screen session, Get started points to it instead of adding a second button, and a test day starts by itself once its screen is saved."],
+  },
+  {
     id: "2026-12-19-starter-weeks",
     date: "2026-12-19",
     title: "Starter plan ends on its test week",

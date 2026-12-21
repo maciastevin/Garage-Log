@@ -53,6 +53,11 @@ export function isScreenSession(title: string): boolean {
   return /\bfoundation (screen|check)\b/i.test(title) && !/\bretest\b/i.test(title);
 }
 
+/** Page review (Dec 19), Start fix 1: the plan's screen sessions on `date` still to do, which any saved screen finishes. */
+export function screenSessionsDue(items: PlanItem[], date: string): PlanItem[] {
+  return items.filter((i) => i.kind === "session" && i.start <= date && i.end >= date && i.status !== "done" && isScreenSession(i.title));
+}
+
 /** The weeks of the phase holding `today` (or the next one), each with its job. `correcting` = an area is at Correct. */
 export function blockWeeks(items: PlanItem[], today: string, correcting: boolean, screened = true): { phase: PlanItem; weeks: BlockWeek[] } | null {
   const phases = items.filter((i) => i.kind === "phase").sort((a, b) => a.start.localeCompare(b.start));

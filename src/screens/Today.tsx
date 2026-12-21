@@ -492,7 +492,7 @@ function SessionCard({ item, date, next, onCollapse }: { item: PlanItem; date: s
         </div>
       )}
       {screening && (
-        <ScreenFlow today={date} onClose={() => setScreening(false)} onSaved={() => markDone({ results: appendResult("Foundation screen saved") })} />
+        <ScreenFlow today={date} onClose={() => setScreening(false)} />
       )}
       {done && (
         <button className="link-btn" onClick={() => setShow(!show)} aria-expanded={show}>
@@ -916,6 +916,14 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
   const role = dayRole(date, today);
 
   const [screening, setScreening] = useState(false);
+  // After the gate's screen saves, the test starts by itself (page review, Dec 19) instead of a second tap on Start.
+  const [startAfter, setStartAfter] = useState(false);
+  useEffect(() => {
+    if (startAfter && ladderNow.screened) {
+      setStartAfter(false);
+      void start();
+    }
+  }, [startAfter, ladderNow.screened]);
   // A test day waits for a saved foundation check: Start opens the screen first (page review, Dec 18, Plan fix 1).
   const gated = !existing && testNeedsScreen(item.title, ladderNow.screened);
 
@@ -943,7 +951,7 @@ function StartWorkout({ item, date, next, done }: { item: PlanItem; date: string
             {existing ? `Resume workout · ${p?.done}/${p?.total}` : "Start workout"}
           </button>
           {gated && <p className="muted test-gate">No foundation check saved yet: Start opens it first, then the test.</p>}
-          {screening && <ScreenFlow today={date} onClose={() => setScreening(false)} />}
+          {screening && <ScreenFlow today={date} onClose={() => setScreening(false)} onSaved={() => setStartAfter(true)} />}
         </div>
       ) : role === "future" ? (
         // Logging on a future day would date the work wrong and move the next weights early.

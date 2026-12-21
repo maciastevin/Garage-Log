@@ -41,3 +41,10 @@
 .scale-summary .scale-log { width: 100%; min-height: 48px; margin-top: 10px; }
 .scale-summary .scale-stale { margin: 8px 0 0; color: var(--caution); }
 .scale-weigh { display: grid; gap: 8px; margin-top: 10px; }
+/* Body posture card (page review, Dec 17, D3). */
+.posture-card { display: grid; gap: 8px; }
+.posture-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.posture-rows li { display: grid; gap: 2px; }
+.posture-next.due { color: var(--caution); }
+.posture-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.posture-actions button { flex: 1; min-height: 44px; }

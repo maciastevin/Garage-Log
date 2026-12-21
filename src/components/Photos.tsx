@@ -210,7 +210,8 @@ export function PhotosSection() {
       <h2 style={{ fontSize: "var(--fs-xl)", marginTop: 4 }}>{sets.length ? `${sets.length} set${sets.length === 1 ? "" : "s"}` : "No photos yet"}</h2>
       <LockLine />
       {due.due ? (
-        <button className="primary big" onClick={() => setCapturing(true)}>Take photo set</button>
+        // Posture's "Check my posture" is Body's one amber button (page review, Dec 17).
+        <button className="big" onClick={() => setCapturing(true)}>Take photo set</button>
       ) : (
         <button onClick={() => setCapturing(true)}>Take a set anyway</button>
       )}

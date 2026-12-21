@@ -13,8 +13,11 @@ import { addDays } from "./dates";
 
 /** At most this many drills: about 5–6 minutes, short enough to keep. */
 export const WARMUP_DRILLS = 3;
-/** Checks older than this ask for a re-check (the drills may be fixing something already fixed). */
-export const RECHECK_DAYS = 42;
+/**
+ * Re-check posture every 2 weeks, every view (Tevin, Dec 21: 14 days, matching the knowledge base and the area
+ * retest). Older checks ask for a re-check (the drills may be fixing something already fixed).
+ */
+export const RECHECK_DAYS = 14;
 
 export interface WarmupDrill { id: string; name: string; dose: string; cue: string; forLabel: string }
 export interface PostureWarmup {

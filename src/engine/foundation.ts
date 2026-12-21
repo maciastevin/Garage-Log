@@ -638,3 +638,39 @@ export function retestStatus(a: AreaResult, today: string): { due: boolean; text
   if (a.stage !== 2 || !a.retestOn) return null;
   return a.retestOn <= today ? { due: true, text: "Retest now" } : { due: false, text: `Retest due ${formatDay(a.retestOn, false)}` };
 }
+
+export interface PostureRow {
+  view: "front" | "back" | "side" | "feet";
+  date: string;
+  /** "Hips level", or "Nothing stood out" for a view with nothing flagged. */
+  label: string;
+  value: string;
+  severity: "ok" | "mild" | "notable";
+  /** The flagged finding's area and rung: "Hips and legs · Correct" (just the area before the first screen). */
+  area: string | null;
+}
+
+/**
+ * Body's posture card (page review, Dec 17, D3): the latest check of each view as rows, each flagged finding with
+ * its area's rung, and the next check `recheckDays` after the oldest of those checks (Tevin, Dec 21: 14 days).
+ */
+export function postureCard(logs: LogEntry[], l: Ladder, today: string, recheckDays: number): { rows: PostureRow[]; nextOn: string | null } {
+  const latest = new Map<string, LogEntry>();
+  for (const x of logs
+    .filter((x) => x.kind === "posture" && x.posture && x.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)))
+    if (!latest.has(x.posture!.view)) latest.set(x.posture!.view, x);
+  const rows: PostureRow[] = [];
+  for (const v of ["front", "side", "back", "feet"] as const) {
+    const x = latest.get(v);
+    if (!x) continue;
+    const off = x.posture!.findings.filter((f) => f.severity !== "ok");
+    if (!off.length) rows.push({ view: v, date: x.date, label: "Nothing stood out", value: "", severity: "ok", area: null });
+    for (const f of off) {
+      const a = FINDING_AREA[f.key] ? l.areas.find((y) => y.area === FINDING_AREA[f.key]) : undefined;
+      rows.push({ view: v, date: x.date, label: f.label, value: f.value, severity: f.severity, area: a ? (l.screened ? `${a.label} · ${STAGE_LABEL[a.stage]}` : a.label) : null });
+    }
+  }
+  const oldest = [...latest.values()].map((x) => x.date).sort()[0];
+  return { rows, nextOn: oldest ? addDays(oldest, recheckDays) : null };
+}

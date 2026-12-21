@@ -12,7 +12,10 @@ import { daysBetween, formatDay, localToday } from "../engine/dates";
 import { WeighInForm } from "../components/Forms";
 import { BodyFatCheckCard } from "../components/Coach";
 import { useState } from "react";
-import { PostureCheck } from "../components/PostureCheck";
+import { LatestBody3D, PostureCheck } from "../components/PostureCheck";
+import { useLadder } from "../components/Foundation";
+import { postureCard } from "../engine/foundation";
+import { RECHECK_DAYS } from "../engine/postureWarmup";
 import "../components/PostureCheck.css";
 import { ffmi } from "../engine/tests";
 import { bodyFatGoal } from "../engine/goals";
@@ -56,14 +59,8 @@ export default function Body({ onClose, startPosture = false }: { onClose: () =>
       </header>
       <div className="overlay-body scroll">
         <ScaleSummary />
+        <PostureCard hasCheck={!!lastPosture} onCheck={() => setPosture(true)} />
         <PhotosSection />
-        <article className="card posture-entry">
-          <div>
-            <p className="eyebrow">Posture check</p>
-            <p>{lastPosture ? `Last check ${formatDay(lastPosture.date, false)}. ${lastPosture.note ?? ""}` : "A photo shows how you stand: level shoulders and hips, head and hips over your feet, and exercises for what sits off."}</p>
-          </div>
-          <button onClick={() => setPosture(true)}>{lastPosture ? "Check again" : "Check my posture"}</button>
-        </article>
         {weighIns && <p className="muted">The bold line is your 7-day average, the number to watch. Dots are single days, which swing with water and food.</p>}
         {current ? (
           <div className="card scale-note">
@@ -225,5 +222,44 @@ function ScaleSummary() {
         </div>
       )}
     </section>
+  );
+}
+
+const SEVERITY_TEXT = { ok: "OK", mild: "mild", notable: "work on this" } as const;
+
+/**
+ * D3 posture card (page review, Dec 17): the latest check of each view as rows with each flagged area's rung, the
+ * next check 14 days after the oldest of them, "Check my posture" in amber and "See in 3D" beside it.
+ */
+function PostureCard({ hasCheck, onCheck }: { hasCheck: boolean; onCheck: () => void }) {
+  const { state } = useData();
+  const today = localToday();
+  const ladder = useLadder(today);
+  const [show3d, setShow3d] = useState(false);
+  const { rows, nextOn } = postureCard(state.logs, ladder, today, RECHECK_DAYS);
+  const can3d = state.logs.some((l) => l.kind === "posture" && l.posture?.world);
+  return (
+    <article className="card posture-entry posture-card" aria-label="Posture">
+      {show3d && <LatestBody3D onClose={() => setShow3d(false)} />}
+      <p className="eyebrow">Posture</p>
+      {hasCheck ? (
+        <ul className="posture-rows">
+          {rows.map((r, i) => (
+            <li key={`${r.view}-${r.label}-${i}`}>
+              <span className="mono muted">{formatDay(r.date, false)} · {r.view}</span>
+              <span>{r.label}{r.value ? ` ${r.value}` : ""}{r.severity !== "ok" ? ` ${SEVERITY_TEXT[r.severity]}` : ""}</span>
+              {r.area && <span className="muted">{r.area}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>A photo shows how you stand: level shoulders and hips, head and hips over your feet, and exercises for what sits off.</p>
+      )}
+      {nextOn && <p className={nextOn <= today ? "posture-next due" : "posture-next muted"}>{nextOn <= today ? `Next check due ${formatDay(nextOn, false)}` : `Next check ${formatDay(nextOn, false)}`}</p>}
+      <div className="posture-actions">
+        <button className="primary" onClick={onCheck}>Check my posture</button>
+        {can3d && <button onClick={() => setShow3d(true)}>See in 3D</button>}
+      </div>
+    </article>
   );
 }

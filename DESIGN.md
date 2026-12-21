@@ -378,7 +378,9 @@ Tevin chose Design C's layouts ("most useful"); all three looks above still appl
 - **Body:** with no weigh-ins, the scale summary is one line and an amber "Log weigh-in" (no empty cards); over 7 days
   stale, it adds "Last weigh-in Dec 8 · 10 days ago" in `--caution` and the same button, and the cards drop their trend
   line, projection and the FFMI "reached" pill (page review, Dec 19).
-  Otherwise it opens on the scale (`ScaleSummary`): 72 px 7-day weight with a 2-week change pill, then body fat,
+  Under the scale sits the posture card (D3): the latest check of each view as rows, each flagged area's rung, "Next
+  check Dec 18" (`--caution` once due), the amber "Check my posture" and "See in 3D" beside it; photos follow, with
+  "Take photo set" not amber. Otherwise it opens on the scale (`ScaleSummary`): 72 px 7-day weight with a 2-week change pill, then body fat,
   muscle and water tiles. Pill colour follows the goal direction (`GOOD_WAY`: weight and body fat down, muscle up,
   water neutral): green toward it, caution ring away, grey flat.
 - **Progress:** the four numbers are a ruled 2×2 stat grid; Road to the 2-Set Method leads with the pull-up max

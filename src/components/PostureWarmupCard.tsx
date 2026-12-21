@@ -26,7 +26,7 @@ export function PostureWarmupCard() {
           </li>
         ))}
       </ul>
-      {warm.recheck && <p className="banner subtle">That check is over {RECHECK_DAYS / 7} weeks old. Re-check in Progress → Body so the drills match how you stand now.</p>}
+      {warm.recheck && <p className="banner subtle">That check is over {RECHECK_DAYS / 7} weeks old. Re-check from Posture check in the menu so the drills match how you stand now.</p>}
       <label className="posture-warm-switch">
         <input type="checkbox" checked={on} onChange={(e) => actions.saveSettings({ postureWarmup: e.target.checked })} />
         <span>Start every workout with these</span>

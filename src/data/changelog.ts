@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-fuel-next-step",
+    date: "2026-12-19",
+    title: "Fuel shows one next step",
+    items: ["Fuel now has one amber button under the calories: log a weigh-in, work out targets, or repeat yesterday's meal for the time of day."],
+  },
+  {
     id: "2026-12-19-learn-layout",
     date: "2026-12-19",
     title: "Learn layout fixes",

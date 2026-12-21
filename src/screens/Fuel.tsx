@@ -8,9 +8,10 @@ import { MEAL_PROMPT, mealTextPrompt, parseMealEstimate, type MealEstimate } fro
 import { shrinkImage } from "../lib/photos";
 import type { LogEntry } from "../data/model";
 import { useData } from "../data/store";
-import { dailyReadings, isStale, latestAverage, weekChange } from "../engine/body";
+import { dailyReadings, isStale, latestAverage, scalesUsed, weekChange } from "../engine/body";
+import { WeighInForm } from "../components/Forms";
 import { addDays, formatDay, localToday } from "../engine/dates";
-import { averageIntake, calorieConflicts, dayTotals, likelyDuplicates, macroGoalCheck, mealAtPortion, mealFields, mealsBySlot, mealsOn, PORTIONS, portionLabel, rankFoods, scaleMeal, yesterdaysSlots } from "../engine/fuel";
+import { averageIntake, calorieConflicts, dayTotals, fuelNextStep, mealSlot, likelyDuplicates, macroGoalCheck, mealAtPortion, mealFields, mealsBySlot, mealsOn, PORTIONS, portionLabel, rankFoods, scaleMeal, yesterdaysSlots } from "../engine/fuel";
 
 const nowIsoString = () => new Date().toISOString();
 import { showWeight, formatNum, signed } from "../lib/units";
@@ -74,6 +75,7 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
   const [typed, setTyped] = useState("");
   const [recentOpen, setRecentOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
+  const [weighing, setWeighing] = useState(false);
   const [formTime, setFormTime] = useState<string | undefined>(undefined);
   const slots = useMemo(() => mealsBySlot(meals), [meals]);
   const sample = runtime?.sample ?? null;
@@ -177,6 +179,28 @@ export default function Fuel({ startPhoto = false, onPhotoStarted }: { startPhot
           return line ? <p className="muted fuel-garmin">{line}</p> : null;
         })()}
       </section>
+      {date === today && (() => {
+        // One amber next step, above the tab bar (page review, Dec 19), for the slot it is now.
+        const slot = mealSlot(nowTime());
+        const g = slots.find((x) => x.slot === slot);
+        const y = yesterday.find((x) => x.slot === slot);
+        const step = fuelNextStep({ weighedIn: weights.length > 0, hasTargets: !!targets.kcal, slotEmpty: !g?.meals.length, sameYesterday: !!y, canPhoto: !!sample });
+        const go =
+          step === "weigh-in" ? () => setWeighing(true)
+          : step === "targets" ? () => setCalcOpen(true)
+          : step === "same" && y ? () => quick(`same-${slot}`, async () => { for (const m of y.meals) await actions.logMeal({ date, ...mealFields(m), time: m.time }); })
+          : step === "photo" ? () => setShooting(true)
+          : () => openForm(nowTime());
+        const label = step === "weigh-in" ? "Log a weigh-in" : step === "targets" ? "Work out my targets" : step === "same" ? `${slot}: same as yesterday` : step === "photo" ? `Photo of ${slot.toLowerCase()}` : `Add ${slot.toLowerCase()}`;
+        return weighing ? (
+          <article className="card fuel-weigh">
+            <WeighInForm settings={state.settings} scales={scalesUsed(state.logs)} compact onSave={async (w) => { await actions.addLog({ date, kind: "weigh-in", title: "Weigh-in", ...w }); setWeighing(false); }} />
+            <button className="link-btn" onClick={() => setWeighing(false)}>Cancel</button>
+          </article>
+        ) : (
+          <button className="primary fuel-next" disabled={busy === `same-${slot}`} onClick={go}>{label}</button>
+        );
+      })()}
       <article className="card fuel-macros">
         <div className="macro-row">
           <span className="macro-label">Protein</span>

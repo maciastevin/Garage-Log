@@ -369,7 +369,10 @@ Tevin chose Design C's layouts ("most useful"); all three looks above still appl
   steppers stack full-width with 64 px numbers and 96 px −/+ buttons. The rest bar clock is 44 px.
 
 - **Fuel:** calories left is an unboxed hero (88 px number + "left"/"over"), eyebrow "Eaten X of Y kcal", Garmin
-  line in plain text; protein, carbs and fat sit in their own card.
+  line in plain text; protein, carbs and fat sit in their own card. Under the hero, today only, sits the page's one
+  amber button (`.fuel-next`, `fuelNextStep`): "Log a weigh-in", else "Work out my targets", else the current slot's
+  "Lunch: same as yesterday", else "Photo of lunch" (or "Add lunch" without photos). Nothing else on Fuel is amber
+  above the tab bar.
 - **Body:** opens on the scale (`ScaleSummary`): 72 px 7-day weight with a 2-week change pill, then body fat,
   muscle and water tiles. Pill colour follows the goal direction (`GOOD_WAY`: weight and body fat down, muscle up,
   water neutral): green toward it, caution ring away, grey flat.

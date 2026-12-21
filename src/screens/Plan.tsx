@@ -18,7 +18,8 @@ import { CopyWeek, ProgramSheet } from "../components/ProgramSheet";
 
 import { useLadder, headline } from "../components/Foundation";
 import "./Plan.css";
-import { blockWeeks, JOB_LABEL } from "../engine/block";
+import { blockWeeks } from "../engine/block";
+import { PROGRAMS, planBreaks, starterPlan } from "../engine/planEdit";
 import { phaseStep, seasonNote } from "../engine/block";
 import { STAGE_LABEL } from "../engine/foundation";
 import { Meter } from "../components/Charts";
@@ -93,7 +94,7 @@ export default function Plan() {
           </p>
         )}
         {!state.items.some((i) => i.kind === "session") && (
-          <p className="muted">No plan yet. The Get started card on Today makes a 4-week starter plan in one tap; or add sessions day by day below.</p>
+          <MakeMyPlan />
         )}
         {(() => {
           // A routine that spans days (morning mobility) is one row with a day strip, not a copy on all seven days.
@@ -504,7 +505,7 @@ function BlockCard({ today }: { today: string }) {
   const { state } = useData();
   const l = useLadder(today);
   const correcting = l.areas.some((a) => a.stage === 2);
-  const b = useMemo(() => blockWeeks(state.items, today, correcting), [state.items, today, correcting]);
+  const b = useMemo(() => blockWeeks(state.items, today, correcting, l.screened), [state.items, today, correcting, l.screened]);
   if (!b) return null;
   return (
     <article className="card block-card">
@@ -513,7 +514,7 @@ function BlockCard({ today }: { today: string }) {
         {b.weeks.map((w) => (
           <li key={w.n} className={`job-${w.job}${w.current ? " current" : ""}`} aria-current={w.current ? "true" : undefined}>
             <span className="mono">Wk {w.n}</span>
-            <span className="block-job">{JOB_LABEL[w.job]}</span>
+            <span className="block-job">{w.label}</span>
             <span className="muted">{formatDay(w.start, false)} – {formatDay(w.end, false)}</span>
           </li>
         ))}
@@ -527,5 +528,32 @@ function BlockCard({ today }: { today: string }) {
             : `Every area is past Correct. ${headline(l)}`}
       </p>
     </article>
+  );
+}
+
+/** Page review (Dec 19), Plan fix 1: the empty Plan makes the starter itself, with copy that matches it. */
+function MakeMyPlan() {
+  const { state, actions } = useData();
+  const [program, setProgram] = useState(PROGRAMS[0].id);
+  const [busy, setBusy] = useState(false);
+  async function make() {
+    setBusy(true);
+    try {
+      const p = PROGRAMS.find((x) => x.id === program)!;
+      await actions.changePlan({ creates: starterPlan(program, localToday(), planBreaks(state.items)) }, `Starter plan created: ${p.name}`, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="make-plan">
+      <p className="muted">No plan yet. Make my plan builds a starter: a foundation check week, baseline tests, a build week and a lighter test week, with any break kept to easy movement. Or add sessions day by day below.</p>
+      <div className="chips-row" role="group" aria-label="Days a week">
+        {PROGRAMS.map((p) => (
+          <button key={p.id} className={program === p.id ? "chip on" : "chip"} aria-pressed={program === p.id} onClick={() => setProgram(p.id)}>{p.name}</button>
+        ))}
+      </div>
+      <button className="primary" disabled={busy} onClick={make}>{busy ? "Making…" : "Make my plan"}</button>
+    </div>
   );
 }

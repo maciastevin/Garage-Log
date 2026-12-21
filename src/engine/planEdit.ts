@@ -152,7 +152,7 @@ export function holidayBreak(from: string): { start: string; end: string } | nul
   return b.start <= addDays(from, 84) && b.end >= from ? b : null;
 }
 
-type StarterWeek = "evaluate" | "test" | "build" | "easier" | "break";
+type StarterWeek = "evaluate" | "baselines" | "build" | "testweek" | "break";
 
 /**
  * First-time user: a starter block from a program, starting the Monday of `from`'s week (or the next Monday when
@@ -175,7 +175,8 @@ export function starterPlan(programId: string, from: string, givenBreaks: { star
 
   // Lay the four steps over the weeks, skipping break weeks.
   const plan: { mon: string; job: StarterWeek }[] = [];
-  const steps: StarterWeek[] = ["evaluate", "test", "build", "easier"];
+  // Page review (Dec 19), Plan fix 1: screen, baselines, build, then a lighter test week to end the block.
+  const steps: StarterWeek[] = ["evaluate", "baselines", "build", "testweek"];
   for (let w = 0; steps.length && w < 12; w++) {
     const wMon = addDays(mon, w * 7);
     const inBreak = breaks.some((b) => b.start <= addDays(wMon, 6) && b.end >= wMon);
@@ -183,10 +184,10 @@ export function starterPlan(programId: string, from: string, givenBreaks: { star
   }
   const end = addDays(plan[plan.length - 1].mon, 6);
   const label: Record<StarterWeek, string> = {
-    evaluate: "Foundation check week",
-    test: "Test days",
+    evaluate: "Evaluate · screen",
+    baselines: "Evaluate · baselines",
     build: "Build",
-    easier: "Easier week",
+    testweek: "Test week · lighter",
     break: "Break · easy movement",
   };
   const n = (job: StarterWeek) => plan.findIndex((p) => p.job === job) + 1;
@@ -195,7 +196,7 @@ export function starterPlan(programId: string, from: string, givenBreaks: { star
   const out: PlanItem[] = [
     {
       ...base, id: "s0", kind: "phase", area: "Plan", title: `Starter block · ${plan.length} weeks`, start: mon, end,
-      detail: `Week ${n("evaluate")} is the foundation check: it decides where each area starts. Week ${n("test")} is test days, a max test on each lift to set your numbers. Week ${n("build")} builds and week ${n("easier")} eases off.${plan.some((p) => p.job === "break") ? " Break weeks are easy movement only." : ""} Ask Claude to build the next block from your logs.`,
+      detail: `${plan.some((p) => p.job === "break") ? `Week${plan.filter((p) => p.job === "break").length > 1 ? "s" : ""} ${plan.map((p, i) => (p.job === "break" ? i + 1 : null)).filter(Boolean).join(" and ")}: break, easy movement only. ` : ""}Week ${n("evaluate")}: the foundation check, which decides where each area starts. Week ${n("baselines")}: baselines, a max test on each lift to set your numbers. Week ${n("build")}: correct or build, as the screen decides. Week ${n("testweek")}: a lighter test week to retest. Ask Claude to build the next block from your logs.`,
     },
   ];
   const strength: Record<"legs" | "pull" | "push", { title: string; exercises: string[]; detail: string }> = {
@@ -203,8 +204,8 @@ export function starterPlan(programId: string, from: string, givenBreaks: { star
     pull: { title: "Pull", exercises: ["pullups"], detail: "Pull-ups (band-assisted or negatives if needed). Rest 3–4 min." },
     push: { title: "Push", exercises: ["pushups", "dips"], detail: "Push-ups, then dips once you can do 4 × 15 push-ups. Rest 3–4 min." },
   };
-  const runMin: Record<StarterWeek, number> = { evaluate: 20, test: 20, build: 30, easier: 20, break: 20 };
-  const longMi: Record<StarterWeek, number> = { evaluate: 2, test: 2, build: 3, easier: 2.5, break: 2 };
+  const runMin: Record<StarterWeek, number> = { evaluate: 20, baselines: 20, build: 30, testweek: 20, break: 20 };
+  const longMi: Record<StarterWeek, number> = { evaluate: 2, baselines: 2, build: 3, testweek: 2.5, break: 2 };
   plan.forEach(({ mon: wMon, job }, idx) => {
     const w = idx + 1;
     const head = `Week ${w} · ${label[job].toLowerCase()}`;
@@ -233,11 +234,11 @@ export function starterPlan(programId: string, from: string, givenBreaks: { star
           id,
           kind: "session",
           area: "Strength",
-          title: job === "test" ? `${s.title} · test day` : s.title,
+          title: job === "baselines" ? `${s.title} · test day` : job === "testweek" ? `${s.title} · retest (lighter week)` : s.title,
           start: date,
           end: date,
           exercises: s.exercises,
-          detail: `${head}. ${job === "test" ? "One all-out set per lift to find your numbers, once the foundation check is saved. " : job === "easier" ? "Working sets, a little easier. " : `Working sets built from your week ${n("test")} test. `}${s.detail}`,
+          detail: `${head}. ${job === "baselines" ? "One all-out set per lift to find your numbers, once the foundation check is saved. " : job === "testweek" ? "Lighter working sets, then one all-out set per lift to retest, rested and after your usual warm-up. " : `Working sets built from your week ${n("baselines")} test. `}${s.detail}`,
           steps: [
             { id: "w1", name: "Easy jog, bike or row", section: "warmup", seconds: 300, target: "5 min" },
             { id: "w2", name: "Dynamic stretches for the muscles you'll train", section: "warmup", target: "3 rounds" },

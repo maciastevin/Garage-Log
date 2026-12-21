@@ -109,9 +109,14 @@ describe("starter plan", () => {
     expect(inBreak.filter((i) => i.area === "Strength")).toEqual([]);
     expect(inBreak.filter((i) => /test|screen/i.test(i.title))).toEqual([]);
     expect(sessions.find((i) => i.start === "2026-12-25" && /test/i.test(i.title))).toBeUndefined();
-    const weeks = blockWeeks(p, "2026-12-17", false)!.weeks;
-    expect(weeks.map((w) => w.job)).toEqual(["break", "break", "evaluate", "test", "build", "build"]);
-    expect(p[0].detail).toMatch(/^Week 3 is the foundation check/);
+    // Page review (Dec 19): Break, Break, Evaluate, baselines, Correct/Build, then the lighter test week last.
+    const weeks = blockWeeks(p, "2026-12-17", false, false)!.weeks;
+    expect(weeks.map((w) => w.job)).toEqual(["break", "break", "evaluate", "baselines", "build", "test"]);
+    expect(weeks.map((w) => w.label)).toEqual([
+      "Break · easy movement", "Break · easy movement", "Evaluate · screen", "Evaluate · baselines", "Correct / Build · the screen decides", "Test week · lighter",
+    ]);
+    // The phase card says what each row says.
+    expect(p[0].detail).toMatch(/^Weeks 1 and 2: break, easy movement only\. Week 3: the foundation check.*Week 4: baselines.*Week 5: correct or build.*Week 6: a lighter test week/);
   });
 });
 
@@ -133,5 +138,18 @@ describe("test days follow the screen and the break (page review, Dec 18, Plan f
     expect(holidayBreak("2026-12-18")).toEqual({ start: "2026-12-21", end: "2027-01-03" });
     expect(holidayBreak("2027-01-02")).toEqual({ start: "2026-12-21", end: "2027-01-03" });
     expect(holidayBreak("2027-03-01")).toBeNull();
+  });
+});
+
+describe("the starter made Dec 19 (page review, Dec 19, Plan fix 1)", () => {
+  it("reads Break, Break, Evaluate, baselines, Correct/Build, then Test week · lighter last", async () => {
+    const { starterPlan } = await import("./planEdit");
+    const { blockWeeks } = await import("./block");
+    const p = starterPlan("five", "2026-12-19");
+    const weeks = blockWeeks(p, "2026-12-19", false, false)!.weeks;
+    expect(weeks.map((w) => w.label)).toEqual([
+      "Break · easy movement", "Break · easy movement", "Evaluate · screen", "Evaluate · baselines", "Correct / Build · the screen decides", "Test week · lighter",
+    ]);
+    expect(p.filter((i) => /retest \(lighter week\)/.test(i.title)).every((i) => i.start >= weeks[5].start)).toBe(true);
   });
 });

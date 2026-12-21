@@ -69,6 +69,7 @@ export default function Today({ onOpenBody, onOpenFuel }: { onOpenBody: () => vo
 function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenFuel: (photo?: boolean) => void }) {
   const { state } = useData();
   const ladderToday = useLadder(localToday());
+  const retestDue = ladderToday.screened && ladderToday.complete && !!ladderToday.nextRetest && ladderToday.nextRetest <= localToday();
   const today = localToday();
   const [date, setDate] = useState(today);
 
@@ -139,7 +140,9 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {date === today && <IfThenLine today={today} />}
 
       <EasyModeBanner date={date} today={today} />
-      {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
+      {/* A due retest comes first, as Today's one amber action (page review, Dec 19): retest before load. */}
+      {date === today && retestDue && <LadderCard today={today} />}
+      {date === today && !sessions.some((s) => s.start === s.end) && <GetStarted date={today} quiet={retestDue} />}
       {date === today && readinessFocus && <ReadinessCard date={date} focus={readinessFocus} />}
 
       {twoSetDay && (
@@ -152,7 +155,7 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
         <FreeDay date={date} />
       ) : (
         <>
-          {hero && <SessionCard key={hero.id + date} item={hero} date={date} next />}
+          {hero && <SessionCard key={hero.id + date} item={hero} date={date} next={!(date === today && retestDue)} />}
           {allDone && (
             <DayDone date={date} count={sessions.length} />
           )}
@@ -174,9 +177,9 @@ function TodayBody({ onOpenBody, onOpenFuel }: { onOpenBody: () => void; onOpenF
       {/* Coaching cards come after the day's session, so Start workout stays near the top. */}
       {date === today && <BackOnTrackCard today={today} />}
       {date === today && <CheckInCard today={today} />}
-      {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} />}
+      {date === today && sessions.some((s) => s.start === s.end) && <GetStarted date={today} quiet={retestDue} />}
       {/* The ladder (philosophy: evaluate first, correct before load): where each area stands, and the way in. */}
-      {date === today && <LadderCard today={today} leaveStartToSetup={getStartedVisible(state, ladderToday.screened)} />}
+      {date === today && !retestDue && <LadderCard today={today} leaveStartToSetup={getStartedVisible(state, ladderToday.screened)} />}
 
       <TodayTiles date={date} isToday={date === today} onOpenFuel={onOpenFuel} onOpenBody={onOpenBody} />
 

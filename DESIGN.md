@@ -391,7 +391,9 @@ Garage Log.
   mono, step colour: muted Evaluate, caution Correct, good Build and up; retest date on its own muted line).
   Dec 18: while Get started shows, "Check your foundation" is its step 1 with the amber "Start true" (Create my plan
   turns amber only after the screen), and the ladder card hides its own unscreened "Evaluate first" card, so a new
-  user has one way in.
+  user has one way in. Dec 19: when a retest is due, the ladder card moves above the sessions and its "Retest now"
+  is Today's one amber button (Start workout and Get started go quiet); a due date reads "Retest due Sat Dec 19" in
+  `--caution`.
 - **Stage 2, measure:** Progress opens with a 3-cell stat row (pain free, foundation, body fat: the goals' order),
   then "Ten qualities": one ruled row per quality (tag in a fixed column, result bold, target muted, change vs
   last test in mono at the right: good up, caution down). Quality detail and the test day are full overlays; a

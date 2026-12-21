@@ -318,7 +318,9 @@ export function LadderCard({ today, onOpenPlan, leaveStartToSetup }: { today: st
                 <li key={id}>
                   <span>{AREA_LABEL[id]}</span>
                   <span className={`fd-rung st${a.stage}`}>{a.stage} · {STAGE_LABEL[a.stage]}</span>
-                  {a.retestOn && <span className="fd-retest">Retest {formatDay(a.retestOn)}</span>}
+                  {a.retestOn && (
+                    <span className={a.retestOn <= today ? "fd-retest due" : "fd-retest"}>{a.retestOn <= today ? "Retest due" : "Retest"} {formatDay(a.retestOn)}</span>
+                  )}
                 </li>
               );
             })}

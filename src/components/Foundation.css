@@ -68,3 +68,4 @@
 .pass-marks summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; }
 .pass-mark { display: grid; gap: 4px; margin: 8px 0; }
 .pass-mark .link-btn { justify-self: start; }
+.fd-retest.due { color: var(--caution); }

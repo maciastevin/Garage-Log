@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-19-ladder-first",
+    date: "2026-12-19",
+    title: "A due retest comes first",
+    items: ["When a retest is due, Today shows your ladder above the workout with Retest now as the main button, and the due date in amber-red."],
+  },
+  {
     id: "2026-12-19-any-screen-finishes-day",
     date: "2026-12-19",
     title: "The screen day finishes however you start it",

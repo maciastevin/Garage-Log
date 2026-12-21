@@ -12,6 +12,12 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-21-posture-card",
+    date: "2026-12-21",
+    title: "Posture on Body, every 2 weeks",
+    items: ["Body now shows your latest posture check for each view, which area each finding points to, and when the next check is due: every 2 weeks.", "Check my posture is the main button on Body, with See in 3D beside it."],
+  },
+  {
     id: "2026-12-21-exercise-library",
     date: "2026-12-21",
     title: "Every exercise explains itself",

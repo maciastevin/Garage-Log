@@ -313,3 +313,26 @@ describe("no automatic max test before a screen (page review, Dec 18)", () => {
     expect((out.blocks[0] as WorkoutLift).light?.why).toMatch(/^Do the foundation check first/);
   });
 });
+
+describe("postureCard (page review Dec 17; Tevin Dec 21: 14 days)", () => {
+  it("rows per view with the area's rung, next check 14 days after the oldest view", async () => {
+    const { postureCard, ladder: build } = await import("./foundation");
+    const ITEMS = ["overhead", "behind", "wrists", "push", "pull", "hamstrings", "hipflexors", "hipswide", "deepsquat", "squat", "hinge", "lunge", "ankle"];
+    const scores = Object.fromEntries(ITEMS.map((id) => [id, id === "deepsquat" ? 1 : 3]));
+    const logs = [
+      { id: "s", date: "2026-12-01", kind: "screen", createdAt: "2026-12-01T08:00:00Z", source: "app", screen: { scores, pain: {} } },
+      { id: "f", date: "2026-12-04", kind: "posture", createdAt: "2026-12-04T08:00:00Z", source: "app", posture: { view: "front", source: "device", findings: [
+        { key: "hipTilt", label: "Hips level", severity: "mild", value: "5.4°", detail: "" },
+        { key: "lateralShift", label: "Weight shift", severity: "mild", value: "7%", detail: "" },
+        { key: "shoulderTilt", label: "Shoulders level", severity: "ok", value: "1°", detail: "" }] } },
+      { id: "t", date: "2026-12-12", kind: "posture", createdAt: "2026-12-12T08:00:00Z", source: "app", posture: { view: "feet", source: "you", findings: [{ key: "archLow", label: "Arches", severity: "ok", value: "hold", detail: "" }] } },
+    ] as unknown as LogEntry[];
+    const card = postureCard(logs, build(logs, "2026-12-14"), "2026-12-14", 14);
+    expect(card.nextOn).toBe("2026-12-18");
+    expect(card.rows.map((r) => [r.view, r.label, r.area])).toEqual([
+      ["front", "Hips level", "Hips and legs · Correct"],
+      ["front", "Weight shift", "Hips and legs · Correct"],
+      ["feet", "Nothing stood out", null],
+    ]);
+  });
+});

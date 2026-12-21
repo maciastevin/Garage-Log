@@ -257,6 +257,12 @@ function History({ logs }: { logs: LogEntry[] }) {
 
 const CHANGE_TEXT: Record<CompareRow["change"], string> = { better: "Better", worse: "Worse", same: "About the same", new: "New", gone: "Fixed", flipped: "Switched side", unmeasured: "Not compared" };
 
+/** Body's "See in 3D" (page review, Dec 17, D3): the latest check of every view on one figure. */
+export function LatestBody3D({ onClose }: { onClose: () => void }) {
+  const { state } = useData();
+  return <Body3D views={latestWorlds(state.logs)} heightIn={state.settings.heightIn} findings={otherViews(state.logs, "none" as AnyView)} onClose={onClose} />;
+}
+
 /** Before and after: pick two dates, see what moved, morph the 3D figure between them. */
 function Compare({ days, onClose }: { days: string[]; onClose: () => void }) {
   const { state } = useData();
@@ -505,7 +511,7 @@ function Result({ stage, onMore, onRetake, onRetakeLast, onNext }: {
       {work.length > 0 && (
         <section aria-label="Exercises to help">
           <h3 className="posture-h">Exercises to help</h3>
-          <p className="muted posture-note">Three times a week is enough. The posture warm-up puts the most important ones at the start of every workout. Re-check in 4 weeks.</p>
+          <p className="muted posture-note">Three times a week is enough. The posture warm-up puts the most important ones at the start of every workout. Re-check in 2 weeks.</p>
           {groups.map((g) => (
             <div key={g.finding.key + g.finding.label} className="posture-group">
               <h4>{g.finding.label}</h4>
@@ -698,7 +704,7 @@ function FeetResult({ stage, onRetake, onBack }: { stage: Extract<Stage, { at: "
         {work.length > 0 && (
           <section aria-label="Exercises to help">
             <h3 className="posture-h">Exercises to help</h3>
-            <p className="muted posture-note">Barefoot, three times a week, for example in your warm-up. Feet change slowly: re-check in 6 weeks.</p>
+            <p className="muted posture-note">Barefoot, three times a week, for example in your warm-up. Re-check in 2 weeks.</p>
             {groups.map((g) => (
               <div key={g.finding.key + g.finding.label} className="posture-group">
                 <h4>{g.finding.label}</h4>

@@ -1,7 +1,8 @@
 import { garminIdsOf } from "../engine/garminMatch";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyStrength, findLinePrefix, isEmptyFind, replaceResultLine, summarizeSets } from "../engine/session";
-import { stateAfterRemovingFind } from "../engine/progression";
+import { stateAfterRemoving } from "../engine/plan";
+import { missingStarterLifts, rowsToRestore } from "../engine/restore";
 import type { Exercise, SessionKind, SetResult } from "../engine/types";
 import { connect, dbMessage, type Row, type Runtime } from "./backend";
 import { LESSON_PACK, type Lesson } from "./lessons";
@@ -215,6 +216,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       changePlan: async (c, note, tellClaude) => {
         const bk = need();
         const at = nowIso();
+        // A new shared database has no lifts: add the starters this plan names, never touching one that exists.
+        if (c.creates?.length)
+          for (const ex of missingStarterLifts([...state.items, ...c.creates], state.exercises))
+            await guard(bk.update("exercises", ex.id, (cur) => cur ?? (ex as unknown as Record<string, unknown>)));
         for (const id of c.removes ?? []) await guard(bk.remove("items", id));
         for (const it of c.creates ?? []) await guard(bk.set("items", it.id, { ...it, updatedAt: at, updatedBy: "me" } as unknown as Record<string, unknown>));
         for (const u of c.updates ?? []) await guard(bk.merge("items", u.id, { ...u.patch, updatedAt: at, updatedBy: "me" }));
@@ -241,11 +246,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateLog: (id, patch) => guard(need().merge("logs", id, { ...patch, updatedAt: nowIso() } as Record<string, unknown>)),
 
       removeLog: async (id) => {
-        // Deleting a "find your weight" log undoes the weight it set (if nothing changed since).
+        // Deleting a lift's latest log undoes what it did to the next prescription (if nothing changed since).
         const log = state.logs.find((l) => l.id === id);
         const ex = log?.exerciseId ? state.exercises.find((e) => e.id === log.exerciseId) : undefined;
         if (log && ex) {
-          const next = stateAfterRemovingFind(ex.state, log);
+          const next = stateAfterRemoving(log, ex, state.logs);
           if (next !== ex.state) await guard(need().set("exercises", ex.id, { ...ex, state: next } as unknown as Record<string, unknown>));
         }
         await guard(need().remove("logs", id));
@@ -520,15 +525,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
 
       // Restore adds what's missing and keeps what's here: an older backup's exercise states or settings must not
-      // roll progression back under newer logs (audit, Dec 2026). Returns how many records were added.
+      // roll progression back under newer logs (audit, Dec 2026); untouched starter data gives way (`rowsToRestore`). Returns how many records were added.
       replaceAll: async (incoming) => {
         const bk = need();
         let added = 0;
         for (const c of COLLECTIONS) {
           const list = c === "settings" ? (incoming.settings ? [incoming.settings] : []) : ((incoming[c] ?? []) as { id: string }[]);
-          const have = new Set((rows[c] ?? []).map((r) => r.id));
-          for (const row of list) {
-            if (have.has(row.id)) continue;
+          for (const row of rowsToRestore(c, rows[c] ?? [], list as { id: string }[], state.logs)) {
             await guard(bk.set(c, row.id, row as unknown as Record<string, unknown>));
             added++;
           }

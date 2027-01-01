@@ -4,6 +4,7 @@ import { dailyReadings, isStale, latestAverage, type DayValue } from "./body";
 const freshValue = (a: DayValue | null, today: string) => (a && !isStale(a, today) ? a.value : null);
 import { addDays, daysBetween, inRange, weekStart } from "./dates";
 import { itemQualities, QUALITIES, type Quality } from "./qualities";
+import { stateAfterRemovingFind } from "./progression";
 import type { Exercise, ExerciseState } from "./types";
 import { pullupNumber } from "./tests";
 
@@ -236,6 +237,23 @@ export function canRerun(log: LogEntry, exercise: Exercise | undefined, logs: Lo
     .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0];
   if (latest?.id !== log.id) return false;
   return sameState(exercise.state, log.resultState);
+}
+
+/**
+ * The exercise's state once this log is deleted: back to what it was before, when this is the lift's latest log and
+ * nothing changed since. Otherwise the same state object, unchanged.
+ */
+export function stateAfterRemoving(log: LogEntry, ex: Exercise, logs: LogEntry[]): ExerciseState {
+  if (log.sessionKind === "find") return stateAfterRemovingFind(ex.state, log);
+  return canRerun(log, ex, logs) && !sameState(log.prevState!, ex.state) ? log.prevState! : ex.state;
+}
+
+/** What the delete question adds about the lift's next session, or "" when the log never moved it. */
+export function removeNote(log: LogEntry, ex: Exercise | undefined, logs: LogEntry[]): string {
+  if (log.kind !== "strength" || !ex) return "";
+  if (stateAfterRemoving(log, ex, logs) !== ex.state) return ` ${ex.name} goes back to its numbers from before this entry.`;
+  const moved = !!log.prevState && !!log.resultState && !sameState(log.prevState, log.resultState);
+  return moved ? ` ${ex.name}'s next numbers stay as they are; change them in Settings if they're wrong.` : "";
 }
 
 function sameState(a: ExerciseState, b: ExerciseState): boolean {

@@ -66,6 +66,8 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - One way to log a planned or unplanned lift today: the workout screen (readiness, rest, test and reps-in-reserve guards). The short per-lift form stays only for past days and Log's add form; there a max test needs reps above 0 and a blank "left in tank" counts reps past the target as reserve.
 - Finishing a workout where no lift would save a result (no set has reps) asks first: "No lifts will be logged". A max-test set can't be ticked without its reps. Discard asks once more before deleting.
 - Editing a logged lift keeps the stored kg unless the weight text was changed (no drift from converting to lb and back).
+- Deleting a lift's latest log puts its next prescription back to what it was before that log (`stateAfterRemoving` in `src/engine/plan.ts`). If a later log or a change in Settings came after, the numbers stay. The delete question says which.
+- Restoring a backup adds what's missing and keeps what's here; only starter lifts with no logs or changes, and settings nobody changed, give way to the backup (`src/engine/restore.ts`). Making a plan adds any starter lift it names that doesn't exist yet.
 - Deleting a Garmin-imported run remembers its Garmin id (the last 200), so the next sync doesn't bring it back.
 - Switching a Bodyweight lift to 2-Set in Settings asks first, takes the start weight in your unit, and writes an activity line.
 

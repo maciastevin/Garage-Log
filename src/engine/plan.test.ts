@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Goal, LogEntry, PlanItem } from "../data/model";
 import { applyStrength, defaultExercises } from "./session";
-import { bySessionOrder, canRerun, goalProgress, moveSession, nextRace, openingWeek, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
+import { bySessionOrder, canRerun, removeNote, stateAfterRemoving, goalProgress, moveSession, nextRace, openingWeek, qualityHeadlines, raceMiles, raceReadiness, sessionMinutes, skippedOn, swapSessions, weekBalance } from "./plan";
 import type { Exercise } from "./types";
 
 const item = (p: Partial<PlanItem>): PlanItem => ({
@@ -81,6 +81,27 @@ describe("progress", () => {
     expect(p.pct).toBe(21); // (19 - 17.5) / (19 - 12)
     const up: Goal = { id: "u", title: "Pull-ups", measure: "manual", target: 20, current: 5, status: "active" };
     expect(goalProgress(up, [], exs, "2026-12-03")).toEqual({ current: 5, pct: 25 });
+  });
+});
+
+describe("deleting a lift", () => {
+  const before = { method: "two-set" as const, weightKg: 100, incrementKg: 5 };
+  const after = { ...before, weightKg: 105 };
+  const ex = { ...exs[0], name: "Hack squat", state: after };
+  const l = log({ id: "a", kind: "strength", sessionKind: "work", exerciseId: ex.id, prevState: before, resultState: after, date: "2026-12-01" });
+  it("takes back the increase the latest log caused, and says so", () => {
+    expect(stateAfterRemoving(l, ex, [l])).toEqual(before);
+    expect(removeNote(l, ex, [l])).toMatch(/goes back/);
+  });
+  it("leaves the numbers alone after a later log or a manual change, and says so", () => {
+    const later = log({ id: "b", kind: "strength", exerciseId: ex.id, date: "2026-12-05" });
+    expect(stateAfterRemoving(l, ex, [l, later])).toBe(after);
+    const edited = { ...ex, state: { ...after, weightKg: 90 } };
+    expect(stateAfterRemoving(l, edited, [l])).toBe(edited.state);
+    expect(removeNote(l, ex, [l, later])).toMatch(/stay as they are/);
+  });
+  it("says nothing when the log never moved the lift", () => {
+    expect(removeNote({ ...l, resultState: before }, { ...ex, state: before }, [l])).toBe("");
   });
 });
 

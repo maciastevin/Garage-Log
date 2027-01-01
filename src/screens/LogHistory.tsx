@@ -7,7 +7,7 @@ import { dotSize, groupByDay, weekGrid } from "../engine/history";
 import "./LogHistory.css";
 import { RunForm, WeighInForm } from "../components/Forms";
 import { StrengthCard } from "../components/StrengthCard";
-import { canRerun } from "../engine/plan";
+import { canRerun, removeNote } from "../engine/plan";
 import { benchmark, clockText } from "../engine/benchmarks";
 import { localToday } from "../engine/dates";
 import { editedLiftKg, editedNumber, kgToLiftUnit, shownNumber, formatNum } from "../lib/units";
@@ -125,7 +125,7 @@ export default function LogHistory() {
                   {confirm === l.id ? (
                     <Confirm
                       compact
-                      question={l.kind === "photo-set" ? "Delete this photo set from the log? The photos stay in your Drive." : "Delete this entry for good?"}
+                      question={l.kind === "photo-set" ? "Delete this photo set from the log? The photos stay in your Drive." : `Delete this entry for good?${removeNote(l, state.exercises.find((e) => e.id === l.exerciseId), state.logs)}`}
                       action="Delete for good"
                       onConfirm={() => actions.removeLog(l.id).then(() => setConfirm(null))}
                       onKeep={() => setConfirm(null)}

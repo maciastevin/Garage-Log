@@ -36,7 +36,7 @@ export function weekDays(items: PlanItem[], logs: LogEntry[], date: string, toda
 }
 
 /**
- * R10 back on track. Barseagle: a missed session moves to the next day (the cycle grows by a day); never log
+ * R10 back on track. The program: a missed session moves to the next day (the cycle grows by a day); never log
  * a skip. Missed = a single-day session in the last 7 days, before today, not done and not skipped.
  */
 export function missedSessions(items: PlanItem[], today: string, days = 7): PlanItem[] {

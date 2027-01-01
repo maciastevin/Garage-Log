@@ -1,7 +1,7 @@
 /**
  * The exercise library (Dec 21, 2026): every exercise and drill Garage Log uses, with how to do it and why, from
- * the knowledge base in Drive (Fitness Resources: Barseagle program notes 02, 07, 08, 12; the Basic Loaded
- * Mobility Routine; Recipe for Rebar for the hinge work) and the Exercise Knowledge Base doc. Exercise records in
+ * the knowledge base in Drive (program notes 02, 07, 08, 12; the loaded mobility and hinge notes) and the
+ * Exercise Knowledge Base doc. Exercise records in
  * the database hold progress; this holds the knowledge. Same id = same exercise.
  *
  * Styles follow the program: pull-ups and dips explosive; second lifts and legs controlled (1–2 s down, fast up);

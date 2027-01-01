@@ -1,6 +1,6 @@
-# Barseagle rules encoded in the app
+# Training rules encoded in the app
 
-Source: Barseagle Athlete program (customer center courses + workout PDFs), extracted 2026-11-28.
+These are the strength program Garage Log follows, plus the app's own rules. "The program" below means that strength program.
 The rules live in `src/engine/progression.ts` and are covered by `src/engine/progression.test.ts`.
 
 ## Levels
@@ -40,7 +40,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 
 - Garmin recovery (when the connector sends it): last night's sleep prefills the check's sleep chip (<5.5 h → ≤5, <6.5 → 6, <7.5 → 7, else 8+). HRV status LOW / POOR / UNBALANCED, or a resting heart rate 5+ above the previous 7 days' average, adds a line suggesting "Slightly off". Advice only; Tevin's answers decide the day. (`src/engine/recovery.ts`.)
 
-- Physical-therapy additions (Dec 2026, not Barseagle): "Bad" pain also lists red flags (numbness or tingling, swelling, pain at rest or at night, a pop when it started) → skip training it and get it checked. The same sore spot 3+ times in 14 days, or pain on 4+ of the last 7 checks → "get it checked by a physio or doctor; train around it, not through it". Pain during a 2-Set lift → "Pain? Go lighter": the sets not done yet are 10 kg lighter (the warm-up-off rule), logged as `light`.
+- Physical-therapy additions (Dec 2026, not from the program): "Bad" pain also lists red flags (numbness or tingling, swelling, pain at rest or at night, a pop when it started) → skip training it and get it checked. The same sore spot 3+ times in 14 days, or pain on 4+ of the last 7 checks → "get it checked by a physio or doctor; train around it, not through it". Pain during a 2-Set lift → "Pain? Go lighter": the sets not done yet are 10 kg lighter (the warm-up-off rule), logged as `light`.
 
 ## In-session deload (2-Set)
 - If set 1 goes badly (3+ reps under its target), the app offers to deload the rest of the lift: 7.5 kg lighter (the program says 5–10), about 5 reps short of failure, then 3 days before that lift again. Logged as `light`.
@@ -55,7 +55,7 @@ Percent of the first working-set weight: 50%, 70%. Legs: 20%, 50%, 70%.
 - Every done 2-Set working set (and the last Bodyweight set) takes "left in the tank" 0 / 1 / 2 / 3+. Progression still reads only the last Bodyweight set's RIR (2+ adds a rep); the others are kept for review. The last Bodyweight set shows the choice before it's done ("2+ adds a rep"). Not tapped: reps done past the target count as reserve (target 7, did 9 → 2 left), so a missed tap doesn't stall progression.
 
 ## Missed sessions
-- Barseagle: a missed session moves to the next day; never log a skip. From the first missed session (app rule: "never miss twice"; it used to wait for 3), Today offers to pick up: one open session gets a calm "still open" card with "Do it today" (moves only that session, to today or, if today already has a workout, the next day without one, named on the button: "Do it Mon Dec 7"; the rest of the plan stays) and "I did it, just didn't log it"; 2+ get "Pick up from today": the first missed session moves to today and every later open session shifts by the same days (spacing kept; races, routines, the weekly review and benchmark days stay put, so benchmark comparisons keep their spacing).
+- The program: a missed session moves to the next day; never log a skip. From the first missed session (app rule: "never miss twice"; it used to wait for 3), Today offers to pick up: one open session gets a calm "still open" card with "Do it today" (moves only that session, to today or, if today already has a workout, the next day without one, named on the button: "Do it Mon Dec 7"; the rest of the plan stays) and "I did it, just didn't log it"; 2+ get "Pick up from today": the first missed session moves to today and every later open session shifts by the same days (spacing kept; races, routines, the weekly review and benchmark days stay put, so benchmark comparisons keep their spacing).
 
 ## Logging (app rules)
 - Plan edits do only what they say: a routine that runs every day (Morning) is skipped one day at a time ("Skip Mon Dec 7 only"), and has no Move; copying a week names both weeks and is offered only for a week with sessions; Garage/Gym is locked while that session's workout is open, and the session and workout titles follow the place ("Legs (garage)"). Garage swaps offered in Settings are bodyweight or garage lifts only.
@@ -164,7 +164,7 @@ App-only addition, not from the program (Tevin: "I need to be able to add exerci
 - Walking lunges: log the total weight held (both dumbbells).
 
 ## Not encoded yet
-- Skill structures: Beast (80% strength), Skill Mastery 9-day (80% skills), Skill Legend (100% skills); daily intensity 50/80/100%.
+- Skill structures: mostly strength (80% strength), a 9-day skill cycle (80% skills), all skills (100%); daily intensity 50/80/100%.
 - 5-Set Method and Powerlifting Method set/rep rules (only in videos so far).
 
 ## How sessions map to exercises

@@ -22,7 +22,7 @@ const dips: Exercise = { id: "dips", name: "Dips", movement: "push", state: { me
 const pulls: Exercise = { id: "pullups", name: "Pull-ups", movement: "pull", isPullup: true, state: { method: "two-set", weightKg: 10, incrementKg: 2.5 } };
 const legDay = item("push", "2026-12-07", { title: "Push" });
 
-describe("readiness (Barseagle pain and sleep rules)", () => {
+describe("readiness (pain and sleep rules)", () => {
   it("is a full session when all is well", () => {
     const a = adviceFor({ sleepH: 8, feel: "good", pain: "none" });
     expect(a).toMatchObject({ intensity: 100, kgOff: 0, noMaxTest: false, reasons: [] });

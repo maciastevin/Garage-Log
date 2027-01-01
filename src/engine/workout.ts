@@ -282,7 +282,7 @@ export function liftResult(b: WorkoutLift): { kind: SessionKind; sets: SetResult
       reps: s.done ? s.reps ?? 0 : 0,
       weightKg: b.method === "two-set" ? s.doneWeightKg ?? s.weightKg : undefined,
       // Progression reads the last Bodyweight set's RIR; when it isn't tapped it stays unset, so the engine counts
-      // reps done past the target as reserve (docs/barseagle-rules.md). Other RIRs are kept for review (R7).
+      // reps done past the target as reserve (docs/training-rules.md). Other RIRs are kept for review (R7).
       rir: s.done ? s.rir : undefined,
     })),
   };

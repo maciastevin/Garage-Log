@@ -1,6 +1,6 @@
 # Garage Log
 
-A training app that runs the Barseagle progression rules and your season plan. Open it, see today's sessions, log your sets, runs and weigh-ins, and it works out what comes next.
+A training app that runs a set of strength progression rules and your season plan. Open it, see today's sessions, log your sets, runs and weigh-ins, and it works out what comes next.
 
 Garage Log is published as the **Garage Log dashboard** in Claude, so your phone, laptop and Claude all share one database. Claude can read your logs, answer the notes you leave it, and update the plan.
 
@@ -45,7 +45,7 @@ Claude wrote the code. Tevin directed it, and chose among other things the layou
 
 ```
 src/
-  engine/       pure logic + tests: Barseagle rules, sessions, dates, stats, Garmin CSV, sheet rows
+  engine/       pure logic + tests: training rules, sessions, dates, stats, Garmin CSV, sheet rows
   data/         model types, storage backends (Claude db / localStorage), React data provider
   components/   guided workout, rest timer, strength card, forms, charts, icons
   screens/      Today, Plan, Fuel, Progress, Log, Learn, Body, Settings
@@ -53,4 +53,4 @@ src/
 docs/           program rules
 ```
 
-The rules are written down in [docs/barseagle-rules.md](docs/barseagle-rules.md).
+The rules are written down in [docs/training-rules.md](docs/training-rules.md).

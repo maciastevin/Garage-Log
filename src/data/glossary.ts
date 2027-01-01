@@ -1,7 +1,7 @@
 /**
  * One name and one short definition per training term, shown by "What's this?" where the term first appears.
  * Week 1's lift tests have two names only: "max test" (bodyweight lifts) and "find your weight" (2-Set lifts).
- * A session holding them is a "test day". Keep these in step with docs/barseagle-rules.md.
+ * A session holding them is a "test day". Keep these in step with docs/training-rules.md.
  */
 export const TERMS = {
   maxTest: {

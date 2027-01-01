@@ -3,7 +3,7 @@
  * start of every workout's warm-up, so the corrective drills get done three or more times a week without a
  * separate session. Turned on from the posture result or Plan (settings.postureWarmup).
  *
- * Rules: docs/barseagle-rules.md, "Posture warm-up".
+ * Rules: docs/training-rules.md, "Posture warm-up".
  */
 import type { LogEntry } from "../data/model";
 import { momentAt } from "./compare";

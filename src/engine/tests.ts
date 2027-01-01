@@ -3,7 +3,7 @@
  * test week, each saved with the conditions it was done under so retests compare like with like.
  * Pure functions; Progress and the test day show what these return.
  *
- * Rules: docs/barseagle-rules.md, "Quality tests". Tests and targets: the Training Philosophy doc (Galpin's
+ * Rules: docs/training-rules.md, "Quality tests". Tests and targets: the Training Philosophy doc (a published
  * battery; marked targets are Garage Log's own).
  */
 import type { LogEntry } from "../data/model";

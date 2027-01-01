@@ -1,5 +1,5 @@
 /**
- * Barseagle progression rules (see docs/barseagle-rules.md).
+ * Strength progression rules (see docs/training-rules.md).
  * Pure functions only — no storage or UI here, so everything is unit-tested.
  */
 import type {

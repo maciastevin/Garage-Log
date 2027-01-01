@@ -30,7 +30,7 @@ export interface StrengthResult {
   summary: string;
 }
 
-/** Apply a logged strength session to an exercise using the Barseagle rules. Pure. */
+/** Apply a logged strength session to an exercise using the program's rules. Pure. */
 const LB_PER_KG = 1 / 0.45359237;
 /** Stored kg → the user's unit, for outcome text. */
 export function weightText(kg: number, unit: "lb" | "kg" = "kg"): string {

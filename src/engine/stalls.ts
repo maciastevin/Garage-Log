@@ -3,7 +3,7 @@ import { twoSetTargets } from "./progression";
 import type { Exercise } from "./types";
 
 /**
- * Stalls and drops on 2-Set lifts (audit R7), with the Barseagle deload sizes:
+ * Stalls and drops on 2-Set lifts (audit R7), with the program's deload sizes:
  * stalled (3 sessions in a row at the same weight, set 1 short of target) → 5–7.5 kg lighter for a session;
  * dropped (set 1 down 3+ reps from the session before at the same or a lighter weight) → 10–12.5 kg lighter.
  * Lighter days ("light") are left out: they're meant to be lighter.

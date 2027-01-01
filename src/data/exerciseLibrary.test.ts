@@ -1,3 +1,4 @@
+import { blockedNames } from "../engine/blockedNames";
 import { describe, expect, it } from "vitest";
 import { CHECK_DRILLS, EXERCISE_LIBRARY, STYLE_CUE, exerciseInfo, movementDrill } from "./exerciseLibrary";
 import { SCREEN_ITEMS, liftArea } from "../engine/foundation";
@@ -42,7 +43,7 @@ describe("exercise library", () => {
 
   it("shows no program or author names", () => {
     const shown = JSON.stringify(EXERCISE_LIBRARY);
-    expect(shown).not.toMatch(/bars ?eagle|calimove|cali move|galper|vitality|movement ?tom|emmet|ido portal/i);
+    expect(blockedNames(shown)).toEqual([]);
   });
 
   it("calf raises load the ankles; library-less lifts fall back to their movement", () => {

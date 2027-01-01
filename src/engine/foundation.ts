@@ -2,8 +2,8 @@
  * Foundation screen and ladder (Garage Log training philosophy, Dec 2026): evaluate first, correct what the screen
  * finds, then build, then add intensity. Pure functions; the UI shows what these return and never re-implements them.
  *
- * Rules: docs/barseagle-rules.md, "Foundation screen and ladder". Source of the rows and pass bars: the Training
- * Philosophy doc (Galpin's 0/1/3 scoring; pass bars marked "GL standard" are Garage Log's own starting bars).
+ * Rules: docs/training-rules.md, "Foundation screen and ladder". Source of the rows and pass bars: the Training
+ * Philosophy doc (0/1/3 scoring; pass bars marked "GL standard" are Garage Log's own starting bars).
  */
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";

@@ -3,6 +3,7 @@ import { LESSON_PACK, type Lesson } from "../data/lessons";
 import { AREA_LESSONS, PHILOSOPHY_LESSONS, PHILOSOPHY_SERIES } from "../data/philosophyLessons";
 import type { PlanItem } from "../data/model";
 import { dailyLesson, forTodayCards, howLesson, lessonsForDay, libraryCards, searchLessons } from "./learn";
+import { blockedNames } from "./blockedNames";
 import { defaultExercises } from "./session";
 import type { Exercise } from "./types";
 
@@ -25,7 +26,7 @@ const exFor = (i: PlanItem): Exercise[] => exs.filter((e) => (i.exercises ?? [])
 describe("learn", () => {
   it("has no program or author names in anything shown", () => {
     const shown = [...LESSON_PACK, ...PHILOSOPHY_LESSONS].flatMap((l) => [l.title, l.summary, ...l.keyRules, ...l.cues, ...l.mistakes]).join(" ");
-    expect(shown).not.toMatch(/bars ?eagle|barseagle|calimove|cali move|bigger leaner|ganbaru|stew smith|galpin|huberman/i);
+    expect(blockedNames(shown)).toEqual([]);
   });
 
   it("gives every lift in Block 1 a How card", () => {

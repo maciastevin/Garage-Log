@@ -4,7 +4,7 @@
  * A "moment" is a date: for each view (front, side, back, feet) it takes the latest check on or before that date,
  * so a front check on Monday and a side check on Wednesday read as one picture of you by Wednesday.
  * Every measured value is a distance from the textbook line (0 = aligned), so smaller is better.
- * Rules: docs/barseagle-rules.md, "Before and after".
+ * Rules: docs/training-rules.md, "Before and after".
  */
 import type { LogEntry } from "../data/model";
 import { planeSource } from "./anatomy";

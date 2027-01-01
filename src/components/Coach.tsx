@@ -205,7 +205,7 @@ export function EasyModeBanner({ date, today }: { date: string; today?: string }
   );
 }
 
-/** R10: 3+ sessions missed in the last week → pick up where you left off (Barseagle: move it, don't skip it). */
+/** R10: 3+ sessions missed in the last week → pick up where you left off (the program: move it, don't skip it). */
 export function BackOnTrackCard({ today }: { today: string }) {
   const { state, actions } = useData();
   const [hidden, setHidden] = useState(false);

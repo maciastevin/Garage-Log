@@ -12,6 +12,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2027-01-01-foundry-fixes",
+    date: "2027-01-01",
+    title: "Safer deletes and restores",
+    items: [
+      "Deleting a lift you logged by mistake takes back the weight or rep increase it caused, and the question says so.",
+      "Restoring a backup in a new browser brings back your lifts' progress and your settings too.",
+      "A starter plan made in a new Garage Log in Claude now comes with its lifts.",
+    ],
+  },
+  {
     id: "2026-12-21-posture-card",
     date: "2026-12-21",
     title: "Posture on Body, every 2 weeks",

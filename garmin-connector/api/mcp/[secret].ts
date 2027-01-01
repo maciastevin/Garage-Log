@@ -7,7 +7,12 @@ import { handleBody } from "../../lib/mcp.js";
 
 function secretOk(request: Request): boolean {
   const expected = process.env.CONNECTOR_SECRET ?? "";
-  const given = decodeURIComponent(new URL(request.url).pathname.split("/").filter(Boolean).pop() ?? "");
+  let given: string;
+  try {
+    given = decodeURIComponent(new URL(request.url).pathname.split("/").filter(Boolean).pop() ?? "");
+  } catch {
+    return false; // badly encoded address
+  }
   if (expected.length < 24) return false; // refuse to run with a weak or missing secret
   const a = Buffer.from(given);
   const b = Buffer.from(expected);

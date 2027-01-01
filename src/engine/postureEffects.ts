@@ -2,7 +2,7 @@
  * What a posture finding can lead to (app feature, not from the program): where it commonly causes pain, the usual
  * reasons it develops, and how far your bones sit from the reference body. Pain areas and causes follow standard
  * physiotherapy teaching for each pattern; they're possibilities to watch for, not a diagnosis.
- * Rules: docs/barseagle-rules.md, "Pain areas and causes".
+ * Rules: docs/training-rules.md, "Pain areas and causes".
  */
 import { LM, type FindingInput, type Side, type Vec3 } from "./anatomy";
 

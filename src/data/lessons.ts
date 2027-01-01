@@ -47,7 +47,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Going to failure on every set.", "Adding reps when the last set was a grind.", "Cutting rest short."],
     exerciseIds: ["pullups", "pushups", "dips", "squats"],
     minutes: 2,
-    sourceRef: "Bars Eagle 01 Roadmap & Core Method",
+    sourceRef: "Program notes 01 Roadmap & Core Method",
   },
   {
     id: "max-test",
@@ -65,7 +65,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Counting half reps.", "Testing cold.", "Testing two days in a row."],
     exerciseIds: ["pullups", "pushups", "dips"],
     minutes: 2,
-    sourceRef: "Bars Eagle 01, 12",
+    sourceRef: "Program notes 01, 12",
   },
   {
     id: "two-set-method",
@@ -84,7 +84,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Adding weight to both sets when only one hit.", "Short rest because the gym is busy.", "Swapping the second exercise every week."],
     exerciseIds: GYM_LIFTS,
     minutes: 2,
-    sourceRef: "Bars Eagle 01, 07 Batch 2",
+    sourceRef: "Program notes 01, 07 Batch 2",
   },
   {
     id: "find-your-weight",
@@ -102,7 +102,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Going to failure on the find.", "Jumping too fast and missing the right weight."],
     exerciseIds: GYM_LIFTS,
     minutes: 2,
-    sourceRef: "Garage Log plan, Bars Eagle 07",
+    sourceRef: "Garage Log plan, Program notes 07",
   },
   {
     id: "warm-up",
@@ -121,7 +121,7 @@ export const LESSON_PACK: Lesson[] = [
     exerciseIds: ALL_LIFTS,
     areas: ["Morning", "Mobility"],
     minutes: 2,
-    sourceRef: "Bars Eagle 08 Batch 3",
+    sourceRef: "Program notes 08 Batch 3",
   },
   {
     id: "pull-ups",
@@ -139,7 +139,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Half reps at the top or bottom.", "Kipping to finish a set.", "Grinding a rep you sensed would fail."],
     exerciseIds: ["pullups"],
     minutes: 2,
-    sourceRef: "Bars Eagle 10, 12",
+    sourceRef: "Program notes 10, 12",
   },
   {
     id: "dips",
@@ -157,7 +157,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Dropping fast into the bottom.", "Shallow reps to hit a number.", "Swinging the legs."],
     exerciseIds: ["dips"],
     minutes: 2,
-    sourceRef: "Bars Eagle 12",
+    sourceRef: "Program notes 12",
   },
   {
     id: "push-ups",
@@ -175,7 +175,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Sagging hips.", "Elbows flared straight out.", "Shortening the range as you tire."],
     exerciseIds: ["pushups"],
     minutes: 2,
-    sourceRef: "Bars Eagle 01, Garage Log plan",
+    sourceRef: "Program notes 01, Garage Log plan",
   },
   {
     id: "leg-day",
@@ -194,7 +194,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Bouncing out of the bottom.", "Rushing the lowering.", "Training legs the day before a hard pull day."],
     exerciseIds: ["hackSquat", "lunges", "hamCurl"],
     minutes: 2,
-    sourceRef: "Bars Eagle 01, 10",
+    sourceRef: "Program notes 01, 10",
   },
   {
     id: "second-lifts",
@@ -212,7 +212,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Using momentum on the row.", "Changing machines or gyms mid-progression."],
     exerciseIds: ["cableRow", "inclineBench"],
     minutes: 2,
-    sourceRef: "Bars Eagle 01, 10",
+    sourceRef: "Program notes 01, 10",
   },
   {
     id: "weird-pain",
@@ -231,7 +231,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Skipping the session entirely.", "Testing a sore joint with a heavy single."],
     exerciseIds: ALL_LIFTS,
     minutes: 2,
-    sourceRef: "Bars Eagle 11",
+    sourceRef: "Program notes 11",
   },
   {
     id: "recovery",
@@ -250,7 +250,7 @@ export const LESSON_PACK: Lesson[] = [
     exerciseIds: [],
     areas: ["Review"],
     minutes: 2,
-    sourceRef: "Bars Eagle 06, 10",
+    sourceRef: "Program notes 06, 10",
   },
   {
     id: "log-every-set",
@@ -268,7 +268,7 @@ export const LESSON_PACK: Lesson[] = [
     mistakes: ["Logging from memory hours later.", "Chasing a number with worse form."],
     exerciseIds: ["pullups", "dips", "cableRow", "inclineBench", "hackSquat"],
     minutes: 2,
-    sourceRef: "Bars Eagle 10",
+    sourceRef: "Program notes 10",
   },
   {
     id: "morning-mobility",
@@ -287,7 +287,7 @@ export const LESSON_PACK: Lesson[] = [
     exerciseIds: [],
     areas: ["Morning", "Mobility"],
     minutes: 2,
-    sourceRef: "Bars Eagle 08, Basic Loaded Mobility Routine",
+    sourceRef: "Program notes 08, loaded mobility notes",
   },
   {
     id: "building-mileage",
@@ -327,6 +327,6 @@ export const LESSON_PACK: Lesson[] = [
     exerciseIds: [],
     areas: ["Review"],
     minutes: 2,
-    sourceRef: "Bars Eagle 10",
+    sourceRef: "Program notes 10",
   },
 ];

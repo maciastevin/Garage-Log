@@ -4,7 +4,7 @@ import type { Exercise } from "./types";
 import type { Workout, WorkoutLift } from "./workout";
 
 /**
- * Readiness check (audit R4), using the Barseagle rules:
+ * Readiness check (audit R4), using the program's rules:
  * - Session intensity by readiness: 100% normal, 80–90% slightly off, ~60% clearly fatigued.
  * - ≤ 6 h sleep → no intense skill session (the app also moves max tests to a better-rested day).
  * - Pain or a "weird" feeling after the warm-up: fine once warm → −5 kg; last warm-up set felt off → −10 kg;
@@ -38,7 +38,7 @@ export function readinessLine(r: Readiness): string {
 }
 
 export interface Advice {
-  /** Barseagle intensity for the day, in percent. */
+  /** Program intensity for the day, in percent. */
   intensity: 100 | 85 | 60;
   /** Kilograms off 2-Set working weights for pain (0 when none). */
   kgOff: number;
@@ -192,7 +192,7 @@ export function runAdvice(advice: Advice | null): string | null {
 }
 
 /**
- * In-session 2-Set deload (Barseagle): set 1 went badly → the rest of the lift 5–10 kg lighter (7.5), about
+ * In-session 2-Set deload (from the program): set 1 went badly → the rest of the lift 5–10 kg lighter (7.5), about
  * 5 reps short of failure, then 3 days' rest before training it again. "Badly" = 3+ reps under target.
  */
 export function setOneWentBadly(b: WorkoutLift, isPullup: boolean, own?: [number, number]): boolean {
@@ -246,7 +246,7 @@ function shiftDays(iso: string, n: number): string {
 }
 
 /**
- * Pain during a lift (Barseagle: "last warm-up set felt off" = 10 kg lighter): the sets not done yet get 10 kg
+ * Pain during a lift (the program: "last warm-up set felt off" = 10 kg lighter): the sets not done yet get 10 kg
  * lighter, same reps, and the lift is logged as a lighter day.
  */
 export function painDuringLift(b: WorkoutLift): WorkoutLift {

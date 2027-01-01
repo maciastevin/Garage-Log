@@ -1,6 +1,6 @@
 /**
  * B1: one plain line under each lift on Today saying why today's numbers are what they are, read from the lift's
- * last log (progression before and after) and the ladder. Rules: docs/barseagle-rules.md, "Why lines".
+ * last log (progression before and after) and the ladder. Rules: docs/training-rules.md, "Why lines".
  */
 import type { LogEntry } from "../data/model";
 import type { Exercise } from "./types";

@@ -2,7 +2,7 @@ import type { LogEntry, PlanItem } from "../data/model";
 import type { Exercise } from "./types";
 
 /**
- * The ten training qualities (Q-1..Q-4, GL-1): Galpin's nine exercise adaptations plus mobility and agility,
+ * The ten training qualities (Q-1..Q-4, GL-1): nine exercise adaptations plus mobility and agility,
  * with cardio = aerobic capacity (VO2 max) and endurance = muscular + long steady endurance.
  * See the Training Philosophy and Testing doc. Agility, hypertrophy and anaerobic added Dec 9, 2026.
  */

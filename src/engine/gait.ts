@@ -5,7 +5,7 @@
  * standing (head forward, a low shoulder, a shifted trunk) is carried through every step. On top of that, the
  * findings add the gait changes they're commonly linked with: a weak glute med lets the opposite hip drop when
  * that leg is on the ground (Trendelenburg), a knee that drifts in collapses further in under load, locked-back
- * knees snap back at midstance, and so on. Rules and sizes: docs/barseagle-rules.md, "Walking view".
+ * knees snap back at midstance, and so on. Rules and sizes: docs/training-rules.md, "Walking view".
  *
  * Normal joint angles follow typical adult walking curves (sagittal plane, after Perry and Winter), simplified to
  * a few keyframes. Phase 0 = that foot's heel strike; stance runs 0–62 %, swing 62–100 %.

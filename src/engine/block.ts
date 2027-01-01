@@ -1,7 +1,7 @@
 /**
  * A training block seen through the philosophy (mockup C1): each week of the current phase gets its job —
  * break, evaluate, correct and build, or test week — read from what the plan holds that week.
- * Rules: docs/barseagle-rules.md, "Block weeks".
+ * Rules: docs/training-rules.md, "Block weeks".
  */
 import type { PlanItem } from "../data/model";
 import { addDays, inRange, weekStart } from "./dates";
